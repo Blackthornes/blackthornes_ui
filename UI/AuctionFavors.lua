@@ -27,13 +27,9 @@ local BOTTOM = S(1110)
 local FOOT = S(96)
 
 local function ItemInfo(itemID)
-    local name, _, quality = ns.CallGlobal("GetItemInfo", itemID)
-    local item = rawget(_G, "C_Item")
-    local icon
-    if type(item) == "table" and type(item.GetItemIconByID) == "function" then
-        local ok, value = pcall(item.GetItemIconByID, itemID)
-        if ok then icon = value end
-    end
+    local name, _, quality = ns.ItemInfo(itemID)
+    if not name then ns.WaitForItem("favors", itemID) end
+    local icon = ns.ItemIcon(itemID)
     return name, quality, icon
 end
 
@@ -115,7 +111,7 @@ function Favors:Build(page)
         fill = FillRow,
         onClick = function(_, step)
             if ns.CallGlobal("IsModifiedClick") then
-                local _, link = ns.CallGlobal("GetItemInfo", step.itemID)
+                local _, link = ns.ItemInfo(step.itemID)
                 if link then ns.CallGlobal("HandleModifiedItemClick", link) end
             end
         end,
@@ -176,6 +172,10 @@ function Favors.Moved()
 end
 
 function Favors:OnLoad()
+    -- A name the game loads late takes the place of "that item".
+    ns.OnItemLoaded("favors", function()
+        if Favors.list and Window():Showing("favors") then Favors.list:Refresh() end
+    end)
     ns.RegisterEvent("BAG_UPDATE_DELAYED", function()
         if Window():Showing("favors") then Favors:DrawSoon() end
     end)

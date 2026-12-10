@@ -75,7 +75,7 @@ local function NewTS()
     -- One item: what UI:SearchAuctionHouse does, its queue sending at once.
     t.UI = {}
     function t.UI:SearchAuctionHouse(itemID, quantity)
-        local name = GetItemInfo(itemID)
+        local name = C_Item.GetItemInfo(itemID)
         bq:Want(itemID, quantity)
         t.Scanner:ExpectSearch(itemID, name)
         C_AuctionHouse.SendBrowseQuery({ searchString = name, sorts = {}, filters = {},

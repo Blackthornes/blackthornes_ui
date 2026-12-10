@@ -198,6 +198,92 @@ function ns.IsPending(key)
 end
 
 --------------------------------------------------------------------------------
+-- Items: what the game knows of one, and names that come in late
+--------------------------------------------------------------------------------
+-- Forever has no GetItemInfo global, only C_Item.GetItemInfo, so every look at
+-- an item goes through here. An item the game has not loaded yet answers nil:
+-- the game is asked to load it, and GET_ITEM_INFO_RECEIVED says when it has.
+-- A list that drew an item without its name asks to hear of it
+-- (ns.WaitForItem), and is drawn again once, for a burst of loads.
+
+local function ItemApi(name)
+    local item = rawget(_G, "C_Item")
+    local fn = type(item) == "table" and item[name]
+    if type(fn) == "function" then return fn end
+    return nil
+end
+
+--- GetItemInfo's values for an item (its ID, link or name), or nil while the
+--- game has not loaded it (it is asked to).
+function ns.ItemInfo(item)
+    if item == nil or item == "" then return nil end
+    local fn = ItemApi("GetItemInfo")
+    if fn then
+        local results = { pcall(fn, item) }
+        if results[1] and type(results[2]) == "string" and results[2] ~= "" then
+            return unpack(results, 2, table.maxn(results))
+        end
+    end
+    local load = ItemApi("RequestLoadItemDataByID")
+    if load then pcall(load, item) end
+    return nil
+end
+
+--- An item's icon by its ID. The game knows it before the item has loaded.
+function ns.ItemIcon(itemID)
+    local fn = ItemApi("GetItemIconByID")
+    if fn then
+        local ok, icon = pcall(fn, itemID)
+        if ok and icon then return icon end
+    end
+    return (select(10, ns.ItemInfo(itemID)))
+end
+
+-- [key] = { [itemID] = true }: items a list drew without their names.
+local itemWaits = {}
+-- [key] = fn: draws that list again.
+local itemRedraws = {}
+-- [itemID] = loads heard, so an item that never gives a name can't keep a
+-- list drawing itself over and over.
+local itemLoads = {}
+local MOST_LOADS = 3
+
+--- List `key` drew `itemID` without its name. Once the game has loaded it,
+--- the list's redraw (ns.OnItemLoaded) runs.
+function ns.WaitForItem(key, itemID)
+    itemID = tonumber(itemID)
+    if not itemID then return end
+    local waits = itemWaits[key]
+    if not waits then
+        waits = {}
+        itemWaits[key] = waits
+    end
+    waits[itemID] = true
+end
+
+--- fn() draws list `key` again, once an item it drew without a name loads.
+function ns.OnItemLoaded(key, fn)
+    itemRedraws[key] = fn
+end
+
+local function ItemLoaded(_, itemID, success)
+    itemID = tonumber(itemID)
+    if not itemID then return end
+    local loads = (itemLoads[itemID] or 0) + 1
+    itemLoads[itemID] = loads
+    for key, waits in pairs(itemWaits) do
+        if waits[itemID] then
+            waits[itemID] = nil
+            local redraw = itemRedraws[key]
+            if redraw and success ~= false and loads <= MOST_LOADS then
+                ns.Coalesce("itemLoaded." .. key, 0.1, redraw)
+            end
+        end
+    end
+end
+ns.RegisterEvent("GET_ITEM_INFO_RECEIVED", ItemLoaded)
+
+--------------------------------------------------------------------------------
 -- Mute All Sounds
 --------------------------------------------------------------------------------
 

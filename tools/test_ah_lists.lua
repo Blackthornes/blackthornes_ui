@@ -231,6 +231,63 @@ Click(Lists.picker.rows[1])
 Click(Lists.picker.rows[2])
 suite.check("each list keeps its own amount", Lists.spendBox:GetCopper() == 50000)
 
+-- Forever has no GetItemInfo global, only C_Item's (the fake has none
+-- either). An item the game hasn't loaded yet shows its number, the game is
+-- asked to load it, and its name takes the number's place once it has.
+suite.check("no GetItemInfo global, as on Forever", rawget(_G, "GetItemInfo") == nil)
+Click(Lists.picker.rows[1])
+local function NameOf(id)
+    for _, row in ipairs(Lists.items.rows) do
+        if row:IsShown() and row.data and row.data.itemID == id then return Text(row.cells.name) end
+    end
+    return nil
+end
+suite.check("a loaded item shows its name", NameOf(2840) == "Copper Bar", NameOf(2840))
+fake.unloaded[2840] = true
+Lists:Draw()
+suite.check("one not loaded yet shows its number", NameOf(2840) == "#2840", NameOf(2840))
+suite.check("and the game is asked to load it", (fake.loadAsked[2840] or 0) > 0)
+fake.LoadItem(2840)
+env.RunTimers(0.2)
+suite.check("its name comes in once loaded", NameOf(2840) == "Copper Bar", NameOf(2840))
+-- A burst of loads draws the list once; an item that isn't on it, never.
+local refreshes = 0
+local refresh = Lists.items.Refresh
+Lists.items.Refresh = function(self) refreshes = refreshes + 1 return refresh(self) end
+fake.unloaded[2840], fake.unloaded[2589] = true, true
+Lists:Draw()
+refreshes = 0
+fake.LoadItem(2840)
+fake.LoadItem(2589)
+fake.LoadItem(9999)
+env.RunTimers(0.2)
+suite.check("a burst of loads draws it once", refreshes == 1, refreshes)
+fake.LoadItem(2840)
+env.RunTimers(0.2)
+suite.check("a load it isn't waiting on draws nothing", refreshes == 1, refreshes)
+Lists.items.Refresh = nil
+-- An item the game can't find doesn't keep the list drawing itself.
+fake.unloaded[2840] = true
+Lists:Draw()
+refreshes = 0
+Lists.items.Refresh = function(self) refreshes = refreshes + 1 return refresh(self) end
+fake.env.Fire("GET_ITEM_INFO_RECEIVED", 2840, false)
+env.RunTimers(0.2)
+suite.check("an item the game can't find draws nothing", refreshes == 0, refreshes)
+Lists.items.Refresh = nil
+fake.unloaded[2840] = nil
+
+-- A modified click on a row links the item.
+local linked
+_G.IsModifiedClick = function() return true end
+_G.HandleModifiedItemClick = function(link) linked = link end
+Lists:Draw()
+local first = Lists.items.rows[1]
+first:GetScript("OnClick")(first, "LeftButton")
+suite.check("a modified click links the item", type(linked) == "string" and linked:find("|Hitem:" .. first.data.itemID, 1, true) ~= nil,
+    tostring(linked))
+_G.IsModifiedClick, _G.HandleModifiedItemClick = nil, nil
+
 -- Without Tradeskills there is no Lists tab.
 _G.BlackthornesTS = nil
 Window.frame:Hide()

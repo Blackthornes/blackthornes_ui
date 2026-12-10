@@ -45,14 +45,9 @@ local function Big(n)
 end
 
 local function ItemInfo(itemID)
-    local name, _, quality = ns.CallGlobal("GetItemInfo", itemID)
-    local item = rawget(_G, "C_Item")
-    local icon
-    if type(item) == "table" and type(item.GetItemIconByID) == "function" then
-        local ok, value = pcall(item.GetItemIconByID, itemID)
-        if ok then icon = value end
-    end
-    return name, quality, icon
+    local name, _, quality = ns.ItemInfo(itemID)
+    if not name then ns.WaitForItem("lists", itemID) end
+    return name, quality, ns.ItemIcon(itemID)
 end
 
 local function QualityColor(quality)
@@ -410,7 +405,7 @@ function Lists:Build(page)
         fill = FillItemRow,
         onClick = function(_, line)
             if ns.CallGlobal("IsModifiedClick") then
-                local _, link = ns.CallGlobal("GetItemInfo", line.itemID)
+                local _, link = ns.ItemInfo(line.itemID)
                 if link then ns.CallGlobal("HandleModifiedItemClick", link) end
             end
         end,
@@ -708,6 +703,12 @@ function Lists:DrawSoon()
 end
 
 function Lists:OnLoad()
+    -- A name the game loads late takes the place of the item's number.
+    ns.OnItemLoaded("lists", function()
+        if not Window():Showing("lists") then return end
+        if Lists.items then Lists.items:Refresh() end
+        if Lists.sets and Lists.sets:IsShown() then Lists.sets:Refresh() end
+    end)
     ns.RegisterEvent("BAG_UPDATE_DELAYED", function()
         if Window():Showing("lists") then Lists:DrawSoon() end
     end)

@@ -271,10 +271,12 @@ end
 
 --- A row for an auction on another character, as Tradeskills last saw it.
 local function AltRow(t, order, ts)
-    local name, _, quality = ns.CallGlobal("GetItemInfo", t.link or t.itemID)
-    local item = rawget(_G, "C_Item")
-    local icon = type(item) == "table" and type(item.GetItemIconByID) == "function"
-        and select(2, pcall(item.GetItemIconByID, t.itemID)) or nil
+    local name, _, quality = ns.ItemInfo(t.link or t.itemID)
+    if not name then
+        name = type(t.link) == "string" and t.link:match("%[(.-)%]") or nil
+        if not name then ns.WaitForItem("auctions", t.itemID) end
+    end
+    local icon = ns.ItemIcon(t.itemID)
     local count = tonumber(t.quantity) or 1
     local badge, color = ts:AuctionBadge(t)
     return { alt = true, name = name or "", quality = quality, icon = icon, link = t.link,
@@ -383,6 +385,10 @@ function OwnUI:Hide(kind)
 end
 
 function OwnUI:OnLoad()
+    -- A name the game loads late fills an auction on another character.
+    ns.OnItemLoaded("auctions", function()
+        if Window():Showing("auctions") then OwnUI:Draw("auctions") end
+    end)
     Own.IsShowing = function(kind) return Window():Showing(kind) end
     Own.OnChange = function(what)
         if what == "armed" then

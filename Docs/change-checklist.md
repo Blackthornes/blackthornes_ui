@@ -67,3 +67,13 @@ Check: Buying, bidding, posting and cancelling go straight from the
   own window comes back on the switch and on any error.
 Why: A send from a timer is refused by the game, and a stuck window leaves
   the player unable to use the auction house.
+
+## Looking at an item
+Lines: GetItemInfo|GetItemIcon|GetItemCount|GetItemQualityColor|GetItemInfoInstant
+Check: Items are read through ns.ItemInfo and ns.ItemIcon (Core/Init.lua),
+  never the old globals: Forever has only C_Item's. A list that can draw an
+  item before the game has loaded it calls ns.WaitForItem, and its
+  ns.OnItemLoaded redraw puts the name in once it comes. The fake game has
+  no GetItemInfo global either.
+Why: Our auction house asked the GetItemInfo global, which Forever lacks, so
+  the Lists tab showed item numbers in place of names.

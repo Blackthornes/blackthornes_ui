@@ -47,7 +47,7 @@ function Ready:Active()
 end
 
 local function QualityColor(itemID)
-    local _, _, quality = ns.CallGlobal("GetItemInfo", itemID)
+    local _, _, quality = ns.ItemInfo(itemID)
     local colors = rawget(_G, "ITEM_QUALITY_COLORS")
     local color = type(colors) == "table" and quality and colors[quality]
     if type(color) == "table" and color.r then return color.r, color.g, color.b end
@@ -55,18 +55,13 @@ local function QualityColor(itemID)
 end
 
 local function Icon(itemID)
-    local item = rawget(_G, "C_Item")
-    if type(item) == "table" and type(item.GetItemIconByID) == "function" then
-        local ok, icon = pcall(item.GetItemIconByID, itemID)
-        if ok and icon then return icon end
-    end
-    local icon = ns.CallGlobal("GetItemIcon", itemID)
-    return icon
+    return ns.ItemIcon(itemID)
 end
 
 local function ItemName(line)
     if type(line.label) == "string" and line.label ~= "" then return line.label end
-    local name = ns.CallGlobal("GetItemInfo", line.itemID)
+    local name = ns.ItemInfo(line.itemID)
+    if not name then ns.WaitForItem("ready", line.itemID) end
     return name or ""
 end
 
@@ -450,6 +445,10 @@ function Ready:Hook()
 end
 
 function Ready:OnLoad()
+    -- A name the game loads late fills its row.
+    ns.OnItemLoaded("ready", function()
+        if Ready.shown and Ready.list then Ready.list:Refresh() end
+    end)
     self:Hook()
     ns.RegisterEvent("MODIFIER_STATE_CHANGED", function() Ready:ShiftChanged() end)
 end
