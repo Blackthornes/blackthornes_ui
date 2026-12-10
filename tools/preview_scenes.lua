@@ -120,6 +120,19 @@ scenes.bar = {
     end,
 }
 
+-- The bar at See-Through's Most, the mouse away, over the same world.
+scenes["bar-see"] = {
+    mockup = "10-glass-gold-world.png",
+    crop = { 0, 0, 3100, 110 },
+    stack = true,
+    background = "01-bar-closed.png",
+    backgroundTop = 58,
+    build = function(env)
+        local ns = LoadBar(env)
+        ns.Bar.see:SetLevel(3)
+    end,
+}
+
 -- The same bar over a night scene from the game (pass --night PATH), where
 -- dark glass on a dark world must still read as glass.
 scenes.barnight = {

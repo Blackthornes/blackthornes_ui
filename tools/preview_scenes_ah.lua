@@ -101,6 +101,17 @@ scenes["ah-buy"] = {
     end,
 }
 
+-- Buy at See-Through's More, the mouse away from the window.
+scenes["ah-buy-see"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns = ShowBuy(env)
+        ns.AuctionWindow.see:SetLevel(2)
+    end,
+}
+
 -- A search from Tradeskills' craft queue: the box filled with what the
 -- queue still needs, and Tradeskills' warning over Buy Now.
 scenes["ah-buy-warn"] = {
