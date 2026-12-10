@@ -11,7 +11,10 @@
 --
 -- Tradeskills' own code works it all out (Read/Tradeskills.lua); this file
 -- only draws it. A click on a row puts the item in our post form at
--- Tradeskills' price.
+-- Tradeskills' price; a right-click opens Tradeskills' Keep on This
+-- Character box. The hover is Tradeskills' own card, the price line ends
+-- with its trend, and Shift held over List on a row it holds back reads
+-- List Anyway.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -93,6 +96,10 @@ local function MakeRow(row)
         TS():ListLine(row.data, shift)
         Ready:DrawSoon()
     end)
+    -- Shift held over List on a row Tradeskills holds back: it reads List
+    -- Anyway and its hover says what a click does then.
+    list:HookScript("OnEnter", function() Ready:ShiftOver(row, true) end)
+    list:HookScript("OnLeave", function() Ready:ShiftOver(row, false) end)
     row.list = list
 
     local skip = Glass.Button(row, TS():Words("Skip"), { height = BUTTON, size = Z.fontSmall })
@@ -124,7 +131,7 @@ local function FillRow(row, line)
     row.detail:SetText(text)
     row.detail:SetTextColor(Theme.Unpack(Color(color)))
 
-    row.list:SetLabel(ts:LineButton(line))
+    row.list:SetLabel(Ready:ShiftOn(row) and ts:Words("List Anyway") or ts:LineButton(line))
     row.list:SetEnabled(line.unitPrice ~= nil)
     row.skip:SetShown(ts:LineState(line) == "asking")
 end
@@ -132,6 +139,13 @@ end
 local function RowEnter(row, line)
     local tip = rawget(_G, "GameTooltip")
     if type(tip) ~= "table" then return end
+    -- Tradeskills' own card, beside the row like our other hovers.
+    if TS():ShowLineCard(row, line) then
+        if type(tip.SetAnchorType) == "function" and pcall(tip.SetAnchorType, tip, "ANCHOR_RIGHT") then
+            tip:Show()
+        end
+        return
+    end
     tip:SetOwner(row, "ANCHOR_RIGHT")
     if line.link and type(tip.SetHyperlink) == "function" then
         pcall(tip.SetHyperlink, tip, line.link)
@@ -149,6 +163,63 @@ end
 local function TipLeave()
     local tip = rawget(_G, "GameTooltip")
     if type(tip) == "table" then tip:Hide() end
+end
+
+--------------------------------------------------------------------------------
+-- The Shift look
+--------------------------------------------------------------------------------
+
+--- Is the Shift look on for `row`: the mouse on its List button, Shift
+--- held, and Tradeskills holding the row back?
+function Ready:ShiftOn(row)
+    return row ~= nil and self.shiftRow == row and row.data ~= nil
+        and ns.CallGlobal("IsShiftKeyDown") and TS():HoldsBack(row.data) or false
+end
+
+--- The mouse came onto (or left) a row's List button.
+function Ready:ShiftOver(row, over)
+    if over then
+        self.shiftRow = row
+    elseif self.shiftRow == row then
+        self.shiftRow = nil
+    end
+    self:DrawShift(row)
+end
+
+--- Redraws the List button's words and, while the mouse is on it, its hover.
+function Ready:DrawShift(row)
+    if not (row and row.data) then return end
+    local ts = TS()
+    local on = self:ShiftOn(row)
+    row.list:SetLabel(on and ts:Words("List Anyway") or ts:LineButton(row.data))
+    local tip = rawget(_G, "GameTooltip")
+    if type(tip) ~= "table" then return end
+    if self.shiftRow ~= row then
+        if row.shiftTip then
+            row.shiftTip = nil
+            tip:Hide()
+        end
+        return
+    end
+    if not on then
+        if row.shiftTip then
+            row.shiftTip = nil
+            tip:Hide()
+        end
+        return
+    end
+    local line = row.data
+    local whole = ts:AnywayQuantity(line)
+    tip:SetOwner(row.list, "ANCHOR_TOP")
+    tip:AddLine(ts:Words("List Anyway"), 1, 1, 1)
+    tip:AddLine(ts:Format("List %d of %d at %s each.", whole, whole, Glass.Coins(line.unitPrice or 0) or ""), 0.9, 0.9, 0.9, true)
+    tip:AddLine(ts:Words("Lists it even though Tradeskills would hold it back. Only this one."), Theme.Unpack("accent"))
+    tip:Show()
+    row.shiftTip = true
+end
+
+function Ready:ShiftChanged()
+    if self.shiftRow then self:DrawShift(self.shiftRow) end
 end
 
 --------------------------------------------------------------------------------
@@ -238,7 +309,13 @@ function Ready:Build(page)
         },
         make = MakeRow,
         fill = FillRow,
-        onClick = function(row, line)
+        onClick = function(row, line, mouse)
+            -- Right-click: Tradeskills' Keep on This Character box.
+            if mouse == "RightButton" then
+                TipLeave()
+                TS():OpenKeepBox(line, row)
+                return
+            end
             if ns.CallGlobal("IsModifiedClick") and line.link then
                 ns.CallGlobal("HandleModifiedItemClick", line.link)
                 return
@@ -374,4 +451,5 @@ end
 
 function Ready:OnLoad()
     self:Hook()
+    ns.RegisterEvent("MODIFIER_STATE_CHANGED", function() Ready:ShiftChanged() end)
 end

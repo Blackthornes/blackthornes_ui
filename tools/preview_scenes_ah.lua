@@ -206,6 +206,7 @@ scenes["ah-ready"] = {
             wait,
         }
         tsfake.notes[9013] = { "Price checked", "profit", false }
+        tsfake.trends = { [9004] = "|cff4fd18b|TInterface\\Buttons\\Arrow-Up-Up:12:12|t12%|r" }
         tsfake.ignored = { 1, 2 }
         tsfake.labels[9016] = "Sell Anyway"
         _G.BlackthornesTS.Posting.GetIgnored = function() return tsfake.ignored end

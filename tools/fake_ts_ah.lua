@@ -36,7 +36,20 @@ function fake.New()
         if note then return note[1], note[2], note[3] end
     end
     panel.HoldsBack = function(line) return line.held ~= nil end
+    panel.AnywayQuantity = function(line) return line.held and line.count or line.postQuantity end
+    panel.TrendShort = function(id) return fake.trends and fake.trends[id] end
+    -- The drawer's own row card.
+    panel._ShowRowTooltip = function(owner, line)
+        GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
+        GameTooltip:AddLine(line.label or "")
+        GameTooltip:AddLine("In bags " .. tostring(line.count))
+        GameTooltip:AddLine(("Listing %d of %d"):format(line.postQuantity or 0, line.count or 0))
+        GameTooltip:Show()
+        Note("ShowRowTooltip", line.itemID, owner)
+    end
     ts.PostPanel = panel
+    ts.KeepBox = { Open = function(_, line, anchor) Note("KeepBox", line.itemID, anchor) end }
+    ts.PricesUI = { ShowItem = function(_, id, link) Note("ShowItem", id, link) end }
 
     ts.Posting = {
         Request = function(_, ...) Note("Request", ...) end,
@@ -47,6 +60,13 @@ function fake.New()
         SetIgnored = function(_, id, on) fake.ignored[#fake.ignored + 1] = id Note("SetIgnored", id, on) end,
         GetIgnored = function() return fake.ignored end,
         FarUnderUsual = function(_, id) return fake.farUnder == id end,
+        NormalisePrice = function(_, price, commodity)
+            if commodity == false then return math.floor(price / 100) * 100 end
+            return math.floor(price)
+        end,
+        SetChosenPrice = function(_, id, price) Note("SetChosenPrice", id, price) end,
+        SetChosenQuantity = function(_, id, n) Note("SetChosenQuantity", id, n) end,
+        ClearChosenQuantity = function(_, id) Note("ClearChosenQuantity", id) end,
     }
     ts.SisterKeeps = { SellAnyway = function(_, id) Note("SellAnyway", id) end }
     ts.HiddenItemsWindow = { Toggle = function(_, anchor) Note("ToggleHidden", anchor) end }

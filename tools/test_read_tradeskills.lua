@@ -123,6 +123,11 @@ suite.check("no Tradeskills: nothing for the buy box", TS2:BuyAmount(2840) == ni
 TS2:Want(2840, 5)
 TS2:WantMany({ [2840] = 5 })
 suite.check("no Tradeskills: telling it a count does nothing", true)
+suite.check("no Tradeskills: no card, trend or keep box", not TS2:ShowLineCard(nil, { itemID = 1 })
+    and TS2:LineTrend({ itemID = 1 }) == nil and not TS2:OpenKeepBox({ itemID = 1 }) and not TS2:HoldsBack({ itemID = 1 }))
+suite.check("no Tradeskills: no Price History", not TS2:HasPriceHistory() and not TS2:OpenPriceHistory(1))
+suite.check("no Tradeskills: nothing kept", not TS2:KeepPrice(1, 500) and not TS2:KeepQuantity(1, 5, 10))
+suite.check("no Tradeskills: a Shift-click lists the row's own amount", TS2:AnywayQuantity({ postQuantity = 4 }) == 4)
 local scanned = 0
 local watcher
 _G.BlackthornesTS = {
