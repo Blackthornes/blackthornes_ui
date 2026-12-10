@@ -191,6 +191,29 @@ def make_all():
         return phi((half - d) / math.sqrt(2) / glow_sigma) * 0.9
     art["emblem_glow"] = (64, 64, render(64, 64, emblem_glow))
 
+    # The emblem's letter: a bold B, 13 pixels tall in the 56 pixel cell,
+    # as the mockup's bold 19 pixel letter. Tinted gold in code.
+    def bold_b(x, y):
+        h = 13 * scale
+        top, bottom = 32 - h / 2, 32 + h / 2
+        mid = top + h * 0.47
+        half = 1.45 * scale
+        left = 32 - 4.4 * scale
+        hit = stroke_segment(x, y, left, top, left, bottom, half)
+        for a, b, reach in ((top, mid, 3.6 * scale), (mid, bottom, 4.2 * scale)):
+            radius = (b - a) / 2.0
+            cx, cy = left + reach, (a + b) / 2.0
+            hit = max(hit, stroke_segment(x, y, left, a, cx, a, half))
+            hit = max(hit, stroke_segment(x, y, left, b, cx, b, half))
+            for i in range(16):
+                a1 = -math.pi / 2 + i * math.pi / 16
+                a2 = a1 + math.pi / 16
+                hit = max(hit, stroke_segment(
+                    x, y, cx + radius * math.cos(a1), cy + radius * math.sin(a1),
+                    cx + radius * math.cos(a2), cy + radius * math.sin(a2), half))
+        return hit
+    art["emblem_b"] = (64, 64, render(64, 64, bold_b))
+
     # The addon list's icon: the diamond, dark inside, gold ring, gold B.
     def b_mark(x, y):
         hit = stroke_segment(x, y, 27, 21, 27, 43, 1.9)

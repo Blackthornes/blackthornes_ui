@@ -1,0 +1,563 @@
+-- The auction house scenes for tools/preview.py, with mockups 11 and 12's
+-- made-up items. tools/preview.py adds these to tools/preview_scenes.lua's.
+
+local scenes = {}
+
+-- The window's box in the mockups, taken out of the picture behind ours.
+local WINDOW = { 24, 72, 2904, 1252 }
+
+-- Mockup 11's items: name, quality, available, price, percent of value.
+local ITEMS = {
+    { "Copper Rod", 1, 111, 29, 82 }, { "Plans: Copper Chain Vest", 2, 68, 48, 61 },
+    { "Copper Bracers", 2, 104, 50, 95 }, { "Rough Copper Bomb", 1, 668, 60, 120 },
+    { "Plans: Gemmed Copper Gauntlets", 2, 21, 100, 77 }, { "Large Copper Bomb", 1, 115, 184, 104 },
+    { "Copper Chain Pants", 2, 224, 190, 88 }, { "Plans: Runed Copper Breastplate", 2, 24, 197, 71 },
+    { "Copper Chain Belt", 2, 178, 200, 93 }, { "Copper Mace", 1, 9, 200, 110 },
+    { "Rough Copper Vest", 2, 14, 200, 64 }, { "Handful of Copper Bolts", 1, 5041, 240, 97 },
+    { "Copper Ore", 1, 10467, 250, 89 }, { "Copper Tube", 1, 2138, 316, 102 },
+    { "Copper Bar", 1, 3425, 349, 89 }, { "Runed Copper Belt", 2, 69, 370, 115 },
+    { "Runed Copper Bracers", 2, 68, 394, 99 },
+}
+
+local CATEGORIES = { "Weapons", "Armor", "Containers", "Consumables",
+    { "Trade Goods", { "Metal & Stone", "Parts", "Cloth", "Leather", "Herbs" } },
+    "Ammo", "Recipes", "Quest Items", "Miscellaneous" }
+
+-- Loads the addon over the fake auction house with mockup 11's items.
+local function Load(env, withTS)
+    local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")
+    local tsfake = withTS and dofile(lfs_cwd .. "/tools/fake_ts_ah.lua") or nil
+    local values = {}
+    local ns = env.Load(nil, { before = function()
+        fake.Install(env)
+        local cats = {}
+        for i, c in ipairs(CATEGORIES) do
+            if type(c) == "table" then
+                local children = {}
+                for j, name in ipairs(c[2]) do children[j] = { name = name, filters = { { classID = 7, subClassID = j } } } end
+                cats[i] = { name = c[1], filters = { { classID = 7 } }, subCategories = children }
+            else
+                cats[i] = { name = c, filters = { { classID = 100 + i } } }
+            end
+        end
+        _G.AuctionCategories = cats
+        for i, item in ipairs(ITEMS) do
+            local id = 9000 + i
+            fake.info[id] = { name = item[1], quality = item[2], icon = "Interface\\Icons\\INV_Misc_Bag_10", commodity = item[2] == 1, vendor = 5 }
+            values[id] = math.floor(item[4] * 100 / item[5] + 0.5)
+        end
+        _G.BlackthornesTS = { Prices = { WatchScans = function() return true end }, UI = { TriggerScan = function() end }, Scanner = {} }
+        if tsfake then
+            local ts = tsfake.New()
+            ts.UI, ts.Scanner = _G.BlackthornesTS.UI, _G.BlackthornesTS.Scanner
+            _G.BlackthornesTS = ts
+            if withTS ~= true then withTS(ts, tsfake, fake) end
+        end
+        _G.BlackthornesTS_API = { version = 1, GetPrice = function(id) return values[id] end }
+    end })
+    fake.Open()
+    return ns, fake, tsfake
+end
+
+local function ShowBuy(env)
+    local ns, fake = Load(env)
+    local Buy, Search = ns.AuctionBuy, ns.AuctionSearch
+    Buy.category = Search:Categories()[5].children[1]
+    Buy.box:SetText("copper")
+    Buy:Search()
+    env.RunTimers(0.1)
+    fake.browse = {}
+    for i, item in ipairs(ITEMS) do
+        fake.browse[i] = { itemKey = C_AuctionHouse.MakeItemKey(9000 + i), totalQuantity = item[3], minPrice = item[4] }
+    end
+    env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    env.RunTimers(0.1)
+    return ns, fake
+end
+
+scenes["ah-buy"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake = ShowBuy(env)
+        local Buy = ns.AuctionBuy
+        for _, row in ipairs(Buy.results.rows) do
+            if row.data and row.data.name == "Copper Bar" then Buy:Pick(row.data) end
+        end
+        env.RunTimers(2)
+        fake.commodities[9015] = {
+            { unitPrice = 349, quantity = 20, auctionID = 1 }, { unitPrice = 350, quantity = 200, auctionID = 2 },
+            { unitPrice = 355, quantity = 1205, auctionID = 3 }, { unitPrice = 360, quantity = 2000, auctionID = 4 },
+        }
+        env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 9015)
+        ns.AuctionBuyPane.quantityBox:GetScript("OnEditFocusGained")(ns.AuctionBuyPane.quantityBox)
+        for _, row in ipairs(Buy.results.rows) do
+            if row.data and row.data.name == "Copper Ore" then row:GetScript("OnEnter")(row) end
+        end
+        Buy.box:GetScript("OnEditFocusGained")(Buy.box)
+        env.RunTimers(0.1)
+        ns.AuctionBuyPane:DrawCommodity()
+    end,
+}
+
+-- A search from Tradeskills' craft queue: the box filled with what the
+-- queue still needs, and Tradeskills' warning over Buy Now.
+scenes["ah-buy-warn"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake = Load(env, function(ts)
+            ts.Scanner.ExpectSearch = function() end
+            ts.BuyQuantity = {
+                Want = function() end, WantMany = function() end,
+                WantFor = function(_, id) return { itemID = id, quantity = 1400 } end,
+                StillNeeded = function(_, _, fallback) return fallback end,
+                OnShoppingList = function() return true end,
+                Judge = function(_, _, quantity, live)
+                    local estimate = quantity * 300
+                    return { live = live, estimate = estimate, more = live - estimate,
+                        percent = math.floor((live - estimate) / estimate * 100 + 0.5) }
+                end,
+            }
+        end)
+        local Buy, Search = ns.AuctionBuy, ns.AuctionSearch
+        ns.Read.Tradeskills.onSearch({ itemID = 9015, name = "Copper Bar" })
+        C_AuctionHouse.SendBrowseQuery({ searchString = "Copper Bar" })
+        fake.browse = { { itemKey = C_AuctionHouse.MakeItemKey(9015), totalQuantity = 3425, minPrice = 349 } }
+        env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+        env.RunTimers(2)
+        fake.commodities[9015] = {
+            { unitPrice = 349, quantity = 20, auctionID = 1 }, { unitPrice = 350, quantity = 200, auctionID = 2 },
+            { unitPrice = 355, quantity = 1205, auctionID = 3 }, { unitPrice = 360, quantity = 2000, auctionID = 4 },
+        }
+        env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 9015)
+        env.RunTimers(0.1)
+        ns.AuctionBuyPane:DrawCommodity()
+    end,
+}
+
+-- Tradeskills' "Show Percent of Value:" on: each price level's percent.
+scenes["ah-buy-percent"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake = Load(env, function(ts, tsfake)
+            tsfake.config.percentOfValue = true
+            ts.ItemTooltip = { AuctionValue = function(_, id) if id == 9015 then return 392 end end }
+        end)
+        local Buy, Search = ns.AuctionBuy, ns.AuctionSearch
+        Buy.box:SetText("copper")
+        Buy:Search()
+        env.RunTimers(0.1)
+        fake.browse = { { itemKey = C_AuctionHouse.MakeItemKey(9015), totalQuantity = 3425, minPrice = 349 } }
+        env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+        env.RunTimers(0.1)
+        for _, row in ipairs(Buy.results.rows) do
+            if row.data and row.data.itemID == 9015 then Buy:Pick(row.data) end
+        end
+        env.RunTimers(2)
+        fake.commodities[9015] = {
+            { unitPrice = 349, quantity = 20, auctionID = 1 }, { unitPrice = 380, quantity = 200, auctionID = 2 },
+            { unitPrice = 399, quantity = 1205, auctionID = 3 }, { unitPrice = 450, quantity = 2000, auctionID = 4 },
+        }
+        env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 9015)
+        env.RunTimers(0.1)
+        ns.AuctionBuyPane:DrawCommodity()
+    end,
+}
+
+-- An item's listings with the percent on.
+scenes["ah-buy-item-percent"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake = Load(env, function(ts, tsfake)
+            tsfake.config.percentOfValue = true
+            ts.ItemTooltip = { AuctionValue = function(_, id) if id == 9007 then return 20000 end end }
+        end)
+        _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
+        local Buy = ns.AuctionBuy
+        Buy.box:SetText("tube")
+        Buy:Search()
+        env.RunTimers(0.1)
+        fake.browse = { { itemKey = C_AuctionHouse.MakeItemKey(9007), totalQuantity = 4, minPrice = 18500 } }
+        env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+        env.RunTimers(0.1)
+        for _, row in ipairs(Buy.results.rows) do
+            if row.data and row.data.itemID == 9007 then Buy:Pick(row.data) end
+        end
+        env.RunTimers(2)
+        local key = C_AuctionHouse.MakeItemKey(9007)
+        fake.items[9007] = {
+            { auctionID = 1, itemKey = key, quantity = 1, minBid = 15000, buyoutAmount = 18500, timeLeft = 3 },
+            { auctionID = 2, itemKey = key, quantity = 1, minBid = 16000, bidAmount = 17000, buyoutAmount = 21000, timeLeft = 2 },
+            { auctionID = 3, itemKey = key, quantity = 1, minBid = 20000, buyoutAmount = 24000, timeLeft = 1 },
+            { auctionID = 4, itemKey = key, quantity = 1, minBid = 18000, timeLeft = 0, bidder = "Player-1-0001" },
+        }
+        env.Fire("ITEM_SEARCH_RESULTS_UPDATED", key)
+        env.RunTimers(0.1)
+        ns.AuctionBuyPane:DrawItem()
+    end,
+}
+
+-- Mockup 12's bags: name, quality, count, value each.
+local BAGS = {
+    { 15, 20, 392 }, { 13, 37, 281 }, { 4, 6, 58 }, { 7, 1, 216 }, { 6, 4, 190 }, { 14, 2, 309 }, { 16, 1, 322 },
+}
+
+scenes["ah-sell"] = {
+    mockup = "12-glass-gold-ah-sell.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake = Load(env)
+        local values = {}
+        for i, b in ipairs(BAGS) do
+            local id = 9000 + b[1]
+            fake.Bag(math.floor((i - 1) / 16), (i - 1) % 16 + 1, id, b[2])
+            values[id] = b[3]
+        end
+        _G.BlackthornesTS_API.GetPrice = function(id) return values[id] end
+        local Window, Sell = ns.AuctionWindow, ns.AuctionSell
+        Window:SelectTab("sell")
+        Sell.bagSort = nil
+        for _, row in ipairs(Sell.bags.rows) do
+            if row.data and row.data.name == "Copper Bar" then Sell:Pick(row.data) end
+        end
+        env.RunTimers(2)
+        fake.commodities[9015] = {
+            { unitPrice = 349, quantity = 20 }, { unitPrice = 350, quantity = 200 }, { unitPrice = 355, quantity = 1205 },
+            { unitPrice = 360, quantity = 2000 }, { unitPrice = 375, quantity = 40, containsOwnerItem = true, numOwnerItems = 40 },
+            { unitPrice = 399, quantity = 360 },
+        }
+        env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 9015)
+        ns.AuctionSelling:SetPrice(348, true)
+        Sell:FillForm()
+        local box = Sell.price.boxes[3]
+        box:GetScript("OnEditFocusGained")(box)
+        env.RunTimers(0.1)
+    end,
+}
+
+-- Tradeskills' Ready to Sell on our Sell tab (no mockup of its own: drawn
+-- over mockup 12's world, beside its Sell tab).
+local function Line(n, count, most, price, extra)
+    local line = { itemID = 9000 + n, label = ITEMS[n][1], count = most, maxQuantity = most,
+        postQuantity = count, unitPrice = price, postTotal = count * price }
+    for k, v in pairs(extra or {}) do line[k] = v end
+    return line
+end
+
+scenes["ah-ready"] = {
+    mockup = "12-glass-gold-ah-sell.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake, tsfake = Load(env, true)
+        for i, b in ipairs(BAGS) do
+            fake.Bag(math.floor((i - 1) / 16), (i - 1) % 16 + 1, 9000 + b[1], b[2])
+        end
+        local wait = Line(16, 1, 1, 370, { butlerWait = { short = "Equipment backup set" } })
+        local lines = {
+            Line(15, 20, 25, 348),
+            Line(13, 37, 37, 249),
+            Line(7, 1, 1, 21000, { atALoss = true }),
+            Line(4, 6, 6, 60),
+            Line(6, 4, 4, 184),
+            Line(14, 2, 2, 316, { held = "Keep on Hand: 2" }),
+            wait,
+        }
+        tsfake.notes[9013] = { "Price checked", "profit", false }
+        tsfake.trends = { [9004] = "|cff4fd18b|TInterface\\Buttons\\Arrow-Up-Up:12:12|t12%|r" }
+        tsfake.ignored = { 1, 2 }
+        tsfake.labels[9016] = "Sell Anyway"
+        _G.BlackthornesTS.Posting.GetIgnored = function() return tsfake.ignored end
+        -- Full Window and the Potential Sale Total, as Tradeskills has them.
+        _G.BlackthornesTS.UI.OpenFullHere = function() end
+        _G.BlackthornesTS.SaleTotal = {
+            listed = 6960, listings = 1,
+            Left = function(rows)
+                local total, count = 0, 0
+                for _, row in ipairs(rows) do
+                    if not row.held and not row.noted then count = count + 1 total = total + (row.postTotal or 0) end
+                end
+                return total, count
+            end,
+        }
+        tsfake.SetLines(lines, { wait })
+        local Window = ns.AuctionWindow
+        Window:UpdateScan()
+        Window:SelectTab("sell")
+        env.RunTimers(0.2)
+        local first = ns.AuctionReady.list.rows[1]
+        first:GetScript("OnClick")(first, "LeftButton")
+        env.RunTimers(2)
+        fake.commodities[9015] = {
+            { unitPrice = 349, quantity = 20 }, { unitPrice = 350, quantity = 200 }, { unitPrice = 355, quantity = 1205 },
+            { unitPrice = 360, quantity = 2000 }, { unitPrice = 375, quantity = 40, containsOwnerItem = true, numOwnerItems = 40 },
+        }
+        env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 9015)
+        env.RunTimers(0.2)
+    end,
+}
+
+-- Buy Sets under way on a list of your own (over mockup 11's world).
+scenes["ah-lists-sets"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake, tsfake = Load(env, function(ts, tsfake)
+            tsfake.unit = { [9015] = 349, [9013] = 250 }
+            tsfake.lists = {
+                { name = "Blacksmithing to 125", id = 1, items = { { id = 9015, want = 3 }, { id = 9013, want = 2 },
+                    { id = 9012, want = 1 }, { id = 9014, want = 1 } } },
+            }
+        end)
+        local Window, Lists = ns.AuctionWindow, ns.AuctionLists
+        Window:SelectTab("lists")
+        env.RunTimers(0.2)
+        local row = Lists.picker.rows[2]
+        row:GetScript("OnClick")(row, "LeftButton")
+        env.RunTimers(0.2)
+        local ts = _G.BlackthornesTS
+        ts.ListSets.run = { key = 1, phase = "ready", sets = 12, total = 251400, rows = {
+            { itemID = 9015, buy = 36, cost = 12600, quote = 12564, state = "got" },
+            { itemID = 9013, buy = 24, cost = 6000, state = "quoted", quote = 6024 },
+            { itemID = 9012, buy = 12, cost = 2880, state = "todo" },
+            { itemID = 9014, buy = 9, cost = 2844, state = "todo", short = true },
+        } }
+        Lists:Draw()
+    end,
+}
+
+-- The Auctions and Bids tabs have no mockup of their own: they are drawn
+-- over mockup 11's world, beside its Buy tab, to keep one look.
+local function OwnScene(kind)
+    return {
+        mockup = "11-glass-gold-ah-buy.png",
+        crop = { 0, 60, 2930, 1270 },
+        clear = { WINDOW },
+        build = function(env)
+            local ns, fake = Load(env)
+            _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
+            local function Key(i) return C_AuctionHouse.MakeItemKey(9000 + i) end
+            fake.owned = {
+                { auctionID = 1, itemKey = Key(7), status = 1, quantity = 1, timeLeft = 3, buyoutAmount = 21000 },
+                { auctionID = 2, itemKey = Key(15), status = 0, quantity = 20, timeLeft = 3, buyoutAmount = 6960 },
+                { auctionID = 3, itemKey = Key(13), status = 0, quantity = 40, timeLeft = 2, buyoutAmount = 11200 },
+                { auctionID = 4, itemKey = Key(16), status = 0, quantity = 1, timeLeft = 1, bidAmount = 3100, buyoutAmount = 3700 },
+                { auctionID = 5, itemKey = Key(4), status = 0, quantity = 6, timeLeft = 0, buyoutAmount = 360 },
+            }
+            fake.bids = {
+                { auctionID = 11, itemKey = Key(9), minBid = 2100, bidAmount = 2000, buyoutAmount = 2600, timeLeft = 2, bidder = "Player-1-0002" },
+                { auctionID = 12, itemKey = Key(17), minBid = 3300, bidAmount = 3150, buyoutAmount = 3940, timeLeft = 3, bidder = "Player-1-0001" },
+                { auctionID = 13, itemKey = Key(5), minBid = 105, bidAmount = 100, timeLeft = 1, bidder = "Player-1-0001" },
+            }
+            local Window, OwnUI = ns.AuctionWindow, ns.AuctionOwnTabs
+            Window:SelectTab(kind)
+            env.RunTimers(2)
+            env.Fire(kind == "bids" and "BIDS_UPDATED" or "OWNED_AUCTIONS_UPDATED")
+            env.RunTimers(0.1)
+            local tab = OwnUI.tabs[kind]
+            local row = tab.list.rows[kind == "bids" and 1 or 2]
+            row:GetScript("OnClick")(row, "LeftButton")
+            env.RunTimers(0.1)
+        end,
+    }
+end
+-- Tradeskills' shopping lists on the Lists tab (over mockup 11's world).
+scenes["ah-lists"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake, tsfake = Load(env, function(ts, tsfake)
+            tsfake.unit = { [9015] = 349, [9013] = 250, [9014] = 316, [9012] = 240 }
+            tsfake.have = { [9013] = 12 }
+            tsfake.queueLines = {
+                { itemID = 9015, want = 40, have = 6, need = 34, unit = 349, cost = 11866 },
+                { itemID = 9014, want = 6, have = 0, need = 6, unit = 316, cost = 1896 },
+            }
+            tsfake.lists = {
+                { name = "Blacksmithing to 125", id = 1, items = { { id = 9015, want = 60 }, { id = 9013, want = 40 },
+                    { id = 9012, want = 20 }, { id = 9014, want = 10 }, { id = 9011, want = 5 } } },
+                { name = "Bombs for raid night", id = 2, items = { { id = 9006, want = 20 } } },
+            }
+        end)
+        local Window, Lists = ns.AuctionWindow, ns.AuctionLists
+        Window:SelectTab("lists")
+        env.RunTimers(0.2)
+        local row = Lists.picker.rows[2]
+        row:GetScript("OnClick")(row, "LeftButton")
+        env.RunTimers(0.2)
+    end,
+}
+
+-- Tradeskills' view of your auctions on the Auctions tab.
+scenes["ah-tsauctions"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake, tsfake = Load(env, function(ts, tsfake)
+            tsfake.auctionRows = {
+                { auctionID = 3, mine = true, itemID = 9013, quantity = 40, unit = 280, state = "undercut", rival = 270, gap = 10 },
+                { auctionID = 2, mine = true, itemID = 9015, quantity = 20, unit = 348, state = "cheapest" },
+                { auctionID = 4, mine = true, itemID = 9016, quantity = 1, unit = 3700, state = "unknown" },
+                { alt = true, who = "Brannoc", itemID = 9007, quantity = 1, unit = 19500, state = "unknown" },
+            }
+            ts.AuctionsView.DetailTexts = function(row)
+                local texts = {
+                    [3] = "40 @ 2s 80c   cheapest 2s 70c   10c under   ends in 7h",
+                    [2] = "20 @ 3s 48c   next 3s 49c   First in line   ends in 20h",
+                    [4] = "1 @ 37s   scanned 2h ago   ends in 1h",
+                }
+                return { row.alt and "Brannoc   1 @ 1g 95s" or texts[row.auctionID] or "" }
+            end
+        end)
+        _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
+        local function Key(i) return C_AuctionHouse.MakeItemKey(9000 + i) end
+        fake.owned = {
+            { auctionID = 1, itemKey = Key(7), status = 1, quantity = 1, timeLeft = 3, buyoutAmount = 21000 },
+            { auctionID = 2, itemKey = Key(15), status = 0, quantity = 20, timeLeft = 3, buyoutAmount = 6960 },
+            { auctionID = 3, itemKey = Key(13), status = 0, quantity = 40, timeLeft = 2, buyoutAmount = 11200 },
+            { auctionID = 4, itemKey = Key(16), status = 0, quantity = 1, timeLeft = 1, bidAmount = 3100, buyoutAmount = 3700 },
+        }
+        local Window, OwnUI = ns.AuctionWindow, ns.AuctionOwnTabs
+        Window:SelectTab("auctions")
+        env.RunTimers(2)
+        env.Fire("OWNED_AUCTIONS_UPDATED")
+        env.RunTimers(0.2)
+        local row = OwnUI.tabs.auctions.list.rows[2]
+        row:GetScript("OnClick")(row, "LeftButton")
+        env.RunTimers(0.1)
+    end,
+}
+
+-- Tradeskills' Snipe on the Snipe tab, running, one buy waiting for a click.
+scenes["ah-snipe"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake, tsfake = Load(env, function(ts, tsfake)
+            local snipe, view = ts.Snipe, ts.SnipeView
+            snipe.running, snipe.spent = true, 12400
+            tsfake.config.snipeCap, tsfake.config.snipeConfirmOver = 50000, 20000
+            tsfake.pass = { 412, 1240 }
+            snipe.finds = {
+                { itemID = 9015, price = 210, worth = 349, qty = 20, kind = "priced" },
+                { itemID = 9013, price = 150, worth = 250, qty = 20, kind = "priced", fromScan = true },
+                { itemID = 9008, price = 9800, worth = 19700, qty = 1, kind = "priced" },
+                { itemID = 9014, price = 205, worth = 316, qty = 5, left = 3, kind = "priced" },
+                { itemID = 9012, price = 168, worth = 240, qty = 10, kind = "priced" },
+                { itemID = 9017, price = 260, worth = 394, qty = 1, kind = "priced" },
+            }
+            snipe.pending = { find = snipe.finds[1], phase = "quoted", total = 4200, count = 20 }
+            tsfake.holdShare = 0.6
+            view.RowBuyState = function(find)
+                if snipe.pending.find == find then return "Buy 20 for 42s", true end
+                return "Buy", false
+            end
+            view.BuyState = function() return "Buy Copper Bar x20 for 42s", true end
+            view.Summary = function() return "Spent: 1g 24s of 5g" end
+            view.ProgressText = function() return "Checked 412 of 1240. A full pass takes about 3m." end
+        end)
+        local Window = ns.AuctionWindow
+        Window:SelectTab("snipe")
+        env.RunTimers(0.3)
+    end,
+}
+
+-- Snipe stopped, watching My Lists, with List: shown.
+scenes["ah-snipe-lists"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns = Load(env, function(ts, tsfake)
+            local snipe, view = ts.Snipe, ts.SnipeView
+            tsfake.config.snipeWatch, tsfake.config.snipeList = "lists", 2
+            tsfake.lists = { { name = "Blacksmithing to 125", id = 1, items = {} },
+                { name = "Bombs for raid night", id = 2, items = {} } }
+            snipe.finds = {
+                { itemID = 9006, price = 150, worth = 184, qty = 20, kind = "lists" },
+                { itemID = 9004, price = 52, worth = 60, qty = 20, kind = "lists" },
+            }
+            view.Summary = function() return "Spent: 0c of 5g" end
+            view.ProgressText = function() return nil end
+        end)
+        ns.AuctionWindow:SelectTab("snipe")
+        env.RunTimers(0.3)
+    end,
+}
+
+-- Tradeskills' favor goal on the Favors tab.
+scenes["ah-favors"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns = Load(env, function(ts, tsfake)
+            tsfake.favorPlan = { goal = 40, have = 12, gold = 32400 }
+            tsfake.favorSteps = {
+                { itemID = 9003, count = 1, price = 9000, done = true, crate = true },
+                { itemID = 9015, count = 20, price = 7000, done = true },
+                { itemID = 9003, count = 1, price = 9000, done = false, crate = true },
+                { itemID = 9015, count = 20, price = 7000, done = false },
+                { itemID = 9003, count = 1, price = 9000, done = false, crate = true },
+                { itemID = 9015, count = 20, price = 7000, done = false },
+            }
+            tsfake.favorLeft = 4
+        end)
+        ns.AuctionWindow:SelectTab("favors")
+        env.RunTimers(0.3)
+    end,
+}
+
+-- A Tradeskills scan running at 42%, over a Buy list long enough to scroll.
+local function ScanScene(status, finished)
+    return {
+        mockup = "11-glass-gold-ah-buy.png",
+        crop = { 0, 60, 2930, 1270 },
+        clear = { WINDOW },
+        build = function(env)
+            local ns, fake = Load(env, function(ts)
+                ts.Scanner = {
+                    isScanning = status ~= nil,
+                    GetScanStatus = function() return status end,
+                    CanFullScan = function() return true end,
+                }
+                ts.UI = { TriggerScan = function() end }
+                ts.Util = { Comma = function(n) return tostring(n):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "") end }
+            end)
+            local Buy, Search = ns.AuctionBuy, ns.AuctionSearch
+            Buy.category = Search:Categories()[5].children[1]
+            Buy.box:SetText("copper")
+            Buy:Search()
+            env.RunTimers(0.1)
+            fake.browse = {}
+            for n = 0, 1 do
+                for i, item in ipairs(ITEMS) do
+                    fake.browse[#fake.browse + 1] = { itemKey = C_AuctionHouse.MakeItemKey(9000 + i), totalQuantity = item[3] + n, minPrice = item[4] + n }
+                end
+            end
+            env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+            env.RunTimers(0.1)
+            ns.AuctionWindow:UpdateScan()
+            if finished then ns.AuctionWindow:ScanFinished({ items = finished }) end
+        end,
+    }
+end
+scenes["ah-scan"] = ScanScene({ text = "Scanning page 4 (3 read)", fraction = 0.42 })
+scenes["ah-scan-done"] = ScanScene(nil, 12408)
+
+scenes["ah-auctions"] = OwnScene("auctions")
+scenes["ah-bids"] = OwnScene("bids")
+
+return scenes

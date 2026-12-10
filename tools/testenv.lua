@@ -105,8 +105,21 @@ function Object:GetChildren() return unpack(self._children) end
 function Object:GetNumChildren() return #self._children end
 function Object:GetRegions() return unpack(self._regions) end
 
-function Object:Show() Record(self, "Show"); self._shown = true end
-function Object:Hide() Record(self, "Hide"); self._shown = false end
+-- OnShow and OnHide run when the shown state changes, as in the game.
+function Object:Show()
+    Record(self, "Show")
+    local was = self._shown
+    self._shown = true
+    local fn = self._scripts and self._scripts.OnShow
+    if not was and fn then fn(self) end
+end
+function Object:Hide()
+    Record(self, "Hide")
+    local was = self._shown
+    self._shown = false
+    local fn = self._scripts and self._scripts.OnHide
+    if was and fn then fn(self) end
+end
 function Object:SetShown(value) if value then self:Show() else self:Hide() end end
 function Object:IsShown() return self._shown end
 function Object:IsVisible()
@@ -407,6 +420,18 @@ function Object:SetCursorPosition() end
 function Object:SetTextInsets(l, r, t, b) self._insets = { l or 0, r or 0, t or 0, b or 0 } end
 function Object:GetTextInsets() return unpack(self._insets or { 0, 0, 0, 0 }) end
 function Object:HighlightText() end
+function Object:EnableMouseWheel(value) self._wheel = value and true or false end
+function Object:IsMouseWheelEnabled() return self._wheel == true end
+
+--- Types `text` into an edit box as the player would (OnTextChanged hears
+--- it as the player's own typing).
+function env.Type(box, text)
+    box._quiet = true
+    box:SetText(text)
+    box._quiet = false
+    local fn = box._scripts.OnTextChanged
+    if fn then fn(box, true) end
+end
 
 -- Scrolling
 function Object:SetScrollChild(child) self._scrollChild = child end
@@ -655,6 +680,7 @@ function env.InstallClient()
     tip._lines = {}
     function tip:SetOwner(owner) self._owner = owner; self._lines = {}; self._shown = true end
     function tip:AddLine(text) self._lines[#self._lines + 1] = text end
+    function tip:AddDoubleLine(left, right) self._lines[#self._lines + 1] = tostring(left) .. " " .. tostring(right) end
     function tip:SetText(text) self._lines = { text } end
     function tip:ClearLines() self._lines = {} end
     function tip:NumLines() return #self._lines end
@@ -674,6 +700,15 @@ function env.InstallClient()
     _G.C_AuctionHouse = nil
     _G.AuctionHouseFrame = nil
     _G.C_PetInfo = nil
+    -- What the fake auction house (tools/fake_ah.lua) puts in place.
+    for _, name in ipairs({ "BlackthornesTSPostPanel", "BlackthornesUIAuctionHouse", "AuctionCategories",
+        "AUCTION_HOUSE_FILTER_STRINGS", "AUCTION_HOUSE_DEFAULT_FILTERS", "GetAHFilterCategoryName",
+        "AUCTION_DURATION_ONE", "AUCTION_DURATION_TWO", "AUCTION_DURATION_THREE",
+        "AUCTION_TIME_LEFT1", "AUCTION_TIME_LEFT2", "AUCTION_TIME_LEFT3", "AUCTION_TIME_LEFT4",
+        "ITEM_QUALITY_COLORS", "GetItemInfo", "C_Item", "C_Container", "ItemLocation", "C_Cursor",
+        "ClearCursor", "HandleModifiedItemClick", "IsModifiedClick", "NUM_BAG_SLOTS" }) do
+        _G[name] = nil
+    end
     _G.Enum = { AuctionHouseNotification = { AuctionSold = 3 } }
 end
 

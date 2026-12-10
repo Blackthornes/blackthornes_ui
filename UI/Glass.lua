@@ -774,10 +774,11 @@ function Glass.Emblem(parent, size)
     local ring = emblem:CreateTexture(nil, "ARTWORK")
     ring:SetAllPoints(emblem)
     Glass.Art(ring, "emblem_ring", "accent")
-    local letter = Glass.Text(emblem, S(19), "accentHi")
-    letter:SetText("B")
-    letter:SetJustifyH("CENTER")
-    letter:SetPoint("CENTER", emblem, "CENTER", 0, 0)
+    -- The B is our own art, bold as in the mockups (the game's font has no
+    -- bold face).
+    local letter = emblem:CreateTexture(nil, "OVERLAY")
+    letter:SetAllPoints(emblem)
+    Glass.Art(letter, "emblem_b", "accentHi")
     emblem.glow, emblem.fill, emblem.ring, emblem.letter = glow, fill, ring, letter
     emblem:SetScript("OnEnter", function(self) self.ring:SetVertexColor(Color("accentHi")) end)
     emblem:SetScript("OnLeave", function(self) self.ring:SetVertexColor(Color("accent")) end)
@@ -851,6 +852,11 @@ local COIN_ICONS = {
     silver = "Interface\\MoneyFrame\\UI-SilverIcon",
     copper = "Interface\\MoneyFrame\\UI-CopperIcon",
 }
+
+--- The game's own coin picture for "gold", "silver" or "copper".
+function Glass.CoinTexture(kind)
+    return COIN_ICONS[kind]
+end
 
 local function Coin(kind)
     return "|T" .. COIN_ICONS[kind] .. ":0:0:2:0|t"

@@ -1,0 +1,587 @@
+--------------------------------------------------------------------------------
+-- UI/AuctionWindow.lua: our auction house window (mockups 11 and 12).
+--
+-- One big glass panel: its name top left, the tabs as plain words (Buy,
+-- Sell, Auctions, Bids), Scan, Full Window and the worth (Potential Sale
+-- Total) when Tradeskills is loaded, the fold and close gems top right, the
+-- player's gold bottom left. Each tab is its own file and
+-- registers here; a tab's page is built the first time it is picked, and only
+-- the tab in view does any work.
+--
+--   AuctionWindow:RegisterTab(key, { order, label, build(page), show(page), hide(page) })
+--   AuctionWindow:On(event, fn)   -- fn(event, ...) while the window shows,
+--                                    guarded: an error brings back the game's
+--   AuctionWindow:SelectTab(key)
+--
+-- Sizes are the mockups' 4K pixels through Theme.S. Its spot is kept as
+-- db.windowSpots.auctionHouse.
+--------------------------------------------------------------------------------
+
+local _, ns = ...
+local L = ns.L
+
+local Window = ns.NewModule("AuctionWindow")
+local Theme, Glass = ns.Theme, ns.Glass
+local Z = Theme.sizes
+local S = Theme.S
+
+local NAME = "BlackthornesUIAuctionHouse"
+Window.WIDTH, Window.HEIGHT = S(2880), S(1180)
+Window.FOLDED = S(80)
+
+Window.defs = {}
+Window.order = {}
+Window.pages = {}
+Window.tabButtons = {}
+
+local function AH() return ns.AuctionHouse end
+
+function Window:RegisterTab(key, def)
+    def.key = key
+    self.defs[key] = def
+    self.order[#self.order + 1] = def
+    table.sort(self.order, function(a, b) return (a.order or 0) < (b.order or 0) end)
+    if self.frame then self:BuildTabs() end
+end
+
+--- fn(event, ...) while our window shows; an error brings back the game's.
+function Window:On(event, fn)
+    return ns.RegisterEvent(event, function(...)
+        if not (Window.frame and Window.frame:IsShown()) then return end
+        AH():Guard(fn, ...)
+    end)
+end
+
+--- Is the tab `key` the one in view?
+function Window:Showing(key)
+    return self.frame ~= nil and self.frame:IsShown() and self.current == key and not self.folded
+end
+
+local function Tab(parent, label)
+    local tab = CreateFrame("Button", nil, parent)
+    local text = Glass.Text(tab, Z.fontTab, "tab")
+    text:SetPoint("TOP", tab, "TOP", 0, -S(6))
+    text:SetText(label)
+    tab.text = text
+    local line = tab:CreateTexture(nil, "ARTWORK")
+    Glass.Fill(line, "accentHi")
+    line:SetHeight(Z.tabLine)
+    line:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", S(14), 0)
+    line:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -S(14), 0)
+    line:Hide()
+    tab.line = line
+    tab.glow = Glass.LineGlow(tab, line, "accent", S(6), "BORDER", 0, Z.tabLine)
+    tab.glow:SetShown(false)
+    function tab:Fit()
+        local width = (self.text:GetStringWidth() or 0) + 2 * S(22)
+        self:SetSize(width, S(6) + Z.fontTab * 1.2 + S(12))
+    end
+    function tab:SetOn(on)
+        self.text:SetTextColor(Theme.Unpack(on and "text" or "tab"))
+        self.line:SetShown(on)
+        self.glow:SetShown(on)
+    end
+    tab:SetScript("OnEnter", function() if not tab.on then tab.text:SetTextColor(Theme.Unpack("label")) end end)
+    tab:SetScript("OnLeave", function() tab:SetOn(tab.on) end)
+    tab:Fit()
+    return tab
+end
+
+--- Is the tab offered now? A tab with `when` shows only while it says so
+--- (Tradeskills' Snipe and Favors, as its drawer shows them).
+function Window:Offers(def)
+    if type(def.when) ~= "function" then return true end
+    local ok, on = pcall(def.when)
+    return ok and on == true
+end
+
+function Window:BuildTabs()
+    local x = S(300)
+    for _, def in ipairs(self.order) do
+        local tab = self.tabButtons[def.key]
+        if not tab then
+            tab = Tab(self.frame, type(def.label) == "function" and def.label() or def.label)
+            tab:SetScript("OnClick", function() AH():Guard(Window.SelectTab, Window, def.key) end)
+            self.tabButtons[def.key] = tab
+        end
+        local offered = self:Offers(def)
+        tab:SetShown(offered)
+        tab:ClearAllPoints()
+        if offered then
+            tab:SetPoint("TOPLEFT", self.frame, "TOPLEFT", x, -S(14))
+            x = x + tab:GetWidth() + S(6)
+        end
+    end
+end
+
+function Window:Build()
+    if self.frame then return self.frame end
+    local UIParent = rawget(_G, "UIParent")
+    local frame = Glass.Panel(UIParent, { big = true, name = NAME, strata = "HIGH" })
+    frame:SetSize(self.WIDTH, self.HEIGHT)
+    frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", S(24), -S(72))
+    frame:SetToplevel(true)
+    frame:Hide()
+    ns.KeepSpot(frame, "auctionHouse")
+    local special = rawget(_G, "UISpecialFrames")
+    if type(special) == "table" then table.insert(special, NAME) end
+    self.frame = frame
+
+    -- Closing ours (the gem, Escape) closes the auction house.
+    frame:SetScript("OnHide", function()
+        if Window.current and Window.defs[Window.current] then
+            local def = Window.defs[Window.current]
+            if def.hide then pcall(def.hide, Window.pages[Window.current]) end
+        end
+        if Window.quiet then return end
+        AH():Close()
+    end)
+
+    local title = Glass.Text(frame, Z.fontTitle, "accentHi")
+    title:SetPoint("TOPLEFT", frame, "TOPLEFT", S(28), -S(20))
+    title:SetText(L["Auction House"])
+    frame.title = title
+
+    local close = Glass.Gem(frame, "close", function() frame:Hide() end)
+    close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(18), -S(16))
+    frame.close = close
+    local fold = Glass.Gem(frame, "fold", function() Window:SetFolded(not Window.folded) end)
+    fold:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(68), -S(16))
+    frame.fold = fold
+
+    -- Scan, when Tradeskills' scan can be started from here. It reads Cancel
+    -- while a scan runs, at one width so nothing beside it moves.
+    local scan = Glass.Button(frame, L["Cancel"], { onClick = function()
+        local ts = ns.Read.Tradeskills
+        ts:Scan()
+        Window:UpdateScan()
+    end })
+    local cancelWidth = scan:GetWidth()
+    scan:SetLabel(L["Scan"])
+    scan.fixedWidth = math.max(cancelWidth, scan:GetWidth())
+    scan:SetLabel(L["Scan"])
+    scan:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(126), -S(12))
+    scan:HookScript("OnEnter", function(self)
+        local tip = rawget(_G, "GameTooltip")
+        local words = ns.Read.Tradeskills and ns.Try(ns.Read.Tradeskills.ScanHover, ns.Read.Tradeskills)
+        if not (tip and type(words) == "string") then return end
+        tip:SetOwner(self, "ANCHOR_BOTTOM")
+        tip:SetText(words, 1, 1, 1, 1, true)
+        tip:Show()
+    end)
+    scan:HookScript("OnLeave", function()
+        local tip = rawget(_G, "GameTooltip")
+        if tip then tip:Hide() end
+    end)
+    scan:Hide()
+    frame.scan = scan
+    self:BuildHeaderButtons(frame)
+    frame.scanLine = self:BuildScanLine(frame)
+    local ts = ns.Read.Tradeskills
+    if ts and ts.WatchScans then
+        ns.Try(ts.WatchScans, ts, function(info)
+            Window:ScanFinished(info)
+            ns.Coalesce("auctionWindow.scan", 0.1, function()
+                Window:UpdateScan()
+                if Window.OnPrices then Window:OnPrices() end
+            end)
+        end)
+    end
+    if ts and ts.WatchScanStarts then
+        ns.Try(ts.WatchScanStarts, ts, function() Window:UpdateScan() end)
+    end
+
+    local gold = Glass.Text(frame, S(27), "text")
+    gold:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", S(30), S(20))
+    frame.gold = gold
+
+    -- What Ready to Sell would bring, left of Scan, when Tradeskills is loaded.
+    local worth = CreateFrame("Frame", nil, frame)
+    worth:SetSize(S(260), S(60))
+    local worthLabel = Glass.Text(worth, Z.fontSmall, "muted")
+    worthLabel:SetPoint("TOPRIGHT", worth, "TOPRIGHT", 0, 0)
+    worthLabel:SetJustifyH("RIGHT")
+    local worthCoins = Glass.Text(worth, Z.fontRow, "text")
+    worthCoins:SetPoint("TOPRIGHT", worthLabel, "BOTTOMRIGHT", 0, -S(4))
+    worthCoins:SetJustifyH("RIGHT")
+    worth.label, worth.coins = worthLabel, worthCoins
+    worth:EnableMouse(true)
+    worth:SetScript("OnEnter", function(self) Window:ShowWorthCard(self) end)
+    worth:SetScript("OnLeave", function()
+        local tip = rawget(_G, "GameTooltip")
+        if tip then tip:Hide() end
+    end)
+    worth:Hide()
+    frame.worth = worth
+
+    self:BuildTabs()
+    return frame
+end
+
+function Window:UpdateScan()
+    local frame = self.frame
+    if not frame then return end
+    local ts = ns.Read.Tradeskills
+    local can = ts and ts:CanScan()
+    frame.scan:SetShown(can and not self.folded)
+    if can then
+        local running = ts:IsScanning()
+        frame.scan:SetPicked(running)
+        frame.scan:SetLabel(running and L["Cancel"] or L["Scan"])
+    end
+    self:LayHeader()
+    self:UpdateScanLine()
+    self:UpdateWorth()
+end
+
+--------------------------------------------------------------------------------
+-- Tradeskills' buttons beside Scan, in its words: Full Window (its full
+-- window, here) and Post Crafted (only while Tradeskills has it on). From
+-- the right: Scan, Full Window, Post Crafted; the scan line and the worth
+-- sit left of the last one shown.
+--------------------------------------------------------------------------------
+
+local function HideTip()
+    local tip = rawget(_G, "GameTooltip")
+    if tip then tip:Hide() end
+end
+
+function Window:BuildHeaderButtons(frame)
+    local ts = ns.Read.Tradeskills
+    local full = Glass.Button(frame, ts and ts:Words("Full Window") or "Full Window", { onClick = function()
+        local reader = ns.Read.Tradeskills
+        if reader then reader:OpenFullWindow() end
+    end })
+    full:Hide()
+    frame.fullWindow = full
+
+    local post = Glass.Button(frame, ts and ts:Words("Post Crafted") or "Post Crafted", { onClick = function(_, mouse)
+        local reader = ns.Read.Tradeskills
+        if not reader then return end
+        reader:PostCrafted(mouse)
+        Window:UpdatePostCrafted()
+    end })
+    post:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    post:HookScript("OnEnter", function(self)
+        local tip = rawget(_G, "GameTooltip")
+        local state = Window:UpdatePostCrafted()
+        if not (tip and state and state.hover) then return end
+        tip:SetOwner(self, "ANCHOR_BOTTOM")
+        tip:SetText(state.hover, 1, 1, 1, 1, true)
+        tip:Show()
+    end)
+    post:HookScript("OnLeave", HideTip)
+    post:Hide()
+    frame.postCrafted = post
+end
+
+--- Post Crafted's label as Tradeskills works it out; its state, or nil.
+function Window:UpdatePostCrafted()
+    local post = self.frame and self.frame.postCrafted
+    local ts = ns.Read.Tradeskills
+    if not (post and post:IsShown() and ts) then return nil end
+    local state = ns.Try(ts.PostCraftedState, ts)
+    if type(state) == "table" and state.label then post:SetLabel(state.label) end
+    return type(state) == "table" and state or nil
+end
+
+--- Places Full Window and Post Crafted left of Scan, and the scan line and
+--- the worth left of the last button shown.
+function Window:LayHeader()
+    local frame = self.frame
+    if not frame then return end
+    local ts = ns.Read.Tradeskills
+    local open = not self.folded
+    local last
+    local function Place(button, shown)
+        button:SetShown(shown)
+        if not shown then return end
+        button:ClearAllPoints()
+        if last then
+            button:SetPoint("TOPRIGHT", last, "TOPLEFT", -S(16), 0)
+        else
+            button:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(126), -S(12))
+        end
+        last = button
+    end
+    if frame.scan:IsShown() then last = frame.scan end
+    Place(frame.fullWindow, open and ts ~= nil and ts:CanOpenFullWindow() == true)
+    Place(frame.postCrafted, open and ts ~= nil and ts:PostCraftedOn() == true)
+    self:UpdatePostCrafted()
+    frame.headerLeft = last
+    for _, piece in ipairs({ frame.scanLine, frame.worth }) do
+        piece:ClearAllPoints()
+        if last then
+            piece:SetPoint("TOPRIGHT", last, "TOPLEFT", -S(24), 0)
+        else
+            piece:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(126), -S(12))
+        end
+    end
+end
+
+--------------------------------------------------------------------------------
+-- The scan line: what a running scan is doing, left of Scan, as Tradeskills'
+-- own bar showed it (the owner, 2026-12-10). Its words are Tradeskills'; a
+-- thin gold bar under them fills as the pages come in, and a glint runs
+-- along it while there is nothing to measure yet. A finished scan fills the
+-- bar and says what it found for a few seconds. It only ticks while shown.
+--------------------------------------------------------------------------------
+
+local SCAN_TICK = 0.2       -- how often a running scan is read again
+local SCAN_DONE_HOLD = 5    -- seconds a finished scan's line stays (as Tradeskills')
+local GLINT_SPEED = S(160)  -- how far the glint runs a second
+
+function Window:BuildScanLine(frame)
+    local line = CreateFrame("Frame", nil, frame)
+    line:SetSize(S(760), S(60))
+    line:SetPoint("TOPRIGHT", frame.scan, "TOPLEFT", -S(24), 0)   -- LayHeader moves it
+    local text = Glass.Text(line, Z.fontSmall, "text")
+    text:SetPoint("TOPLEFT", line, "TOPLEFT", 0, -S(2))
+    text:SetPoint("TOPRIGHT", line, "TOPRIGHT", 0, -S(2))
+    text:SetJustifyH("RIGHT")
+    text:SetWordWrap(true)
+    line.text = text
+
+    local track = CreateFrame("Frame", nil, line)
+    track:SetSize(S(420), S(6))
+    track:SetPoint("BOTTOMRIGHT", line, "BOTTOMRIGHT", 0, S(8))
+    local back = track:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints(track)
+    Glass.Fill(back, "xpBack")
+    line.track = track
+    local fill = track:CreateTexture(nil, "ARTWORK")
+    fill:SetPoint("TOPLEFT", track, "TOPLEFT", 0, 0)
+    fill:SetPoint("BOTTOMLEFT", track, "BOTTOMLEFT", 0, 0)
+    fill:SetWidth(Glass.Pixel(track))
+    Glass.Horizontal(fill, "accent", "accentHi")
+    fill:Hide()
+    line.fill = fill
+    local glint = track:CreateTexture(nil, "OVERLAY")
+    glint:SetSize(S(56), S(6))
+    Glass.Horizontal(glint, "accent", "accentHi", 0, 1)
+    glint:Hide()
+    line.glint = glint
+    line.glintAt, line.since, line.doneLeft = 0, 0, 0
+
+    line:SetScript("OnUpdate", function(self, elapsed)
+        if self.glint:IsShown() then
+            local span = math.max(1, (self.track:GetWidth() or 0) - (self.glint:GetWidth() or 0))
+            self.glintAt = (self.glintAt + elapsed * GLINT_SPEED) % span
+            self.glint:ClearAllPoints()
+            self.glint:SetPoint("LEFT", self.track, "LEFT", self.glintAt, 0)
+        end
+        if self.doneLeft > 0 then
+            self.doneLeft = math.max(0, self.doneLeft - elapsed)
+            if self.doneLeft == 0 then Window:UpdateScan() end
+            return
+        end
+        self.since = self.since + elapsed
+        if self.since >= SCAN_TICK then
+            self.since = 0
+            Window:UpdateScan()
+        end
+    end)
+    line:Hide()
+    return line
+end
+
+--- Sets the bar to `fraction` (0 to 1), or a running glint when nil.
+local function SetScanBar(line, fraction)
+    if fraction then
+        local width = (line.track:GetWidth() or 0) * fraction
+        line.fill:SetWidth(math.max(Glass.Pixel(line.track), width))
+        line.fill:SetShown(fraction > 0)
+        line.glint:Hide()
+    else
+        line.fill:Hide()
+        line.glint:Show()
+    end
+end
+
+--- Draws the scan line from Tradeskills' scanner, or puts it away.
+function Window:UpdateScanLine()
+    local line = self.frame and self.frame.scanLine
+    if not line then return end
+    local ts = ns.Read.Tradeskills
+    local status = (not self.folded) and ts and ts:CanScan() and ns.Try(ts.ScanStatus, ts) or nil
+    if type(status) == "table" then
+        line.doneLeft = 0
+        line.text:SetText(status.text or "")
+        line.text:SetTextColor(Theme.Unpack("text"))
+        SetScanBar(line, status.fraction)
+        line:Show()
+        return
+    end
+    if line.doneLeft > 0 and not self.folded then
+        line:Show()
+        return
+    end
+    line:Hide()
+end
+
+--- A scan finished with `info` ({ items }): a full bar and what it found.
+function Window:ScanFinished(info)
+    local line = self.frame and self.frame.scanLine
+    local ts = ns.Read.Tradeskills
+    if not (line and ts) then return end
+    local items = type(info) == "table" and tonumber(info.items) or nil
+    if not items then return end
+    line.doneLeft = SCAN_DONE_HOLD
+    line.text:SetText(ts:Format("Scan complete: %s prices updated", ts:Comma(items)))
+    line.text:SetTextColor(Theme.Unpack("good"))
+    SetScanBar(line, 1)
+    line:SetShown(not self.folded)
+    self:UpdateWorth()
+end
+
+--- The worth at the top right. With Tradeskills' Potential Sale Total on
+--- (its own switch), what everything ready to sell should bring this visit,
+--- holding still as things are listed and waiting while a listing is still
+--- being confirmed, as its counter does. Otherwise Ready to Sell's worth.
+function Window:UpdateWorth()
+    local frame = self.frame
+    if not frame then return end
+    local ts = ns.Read.Tradeskills
+    local sale = ts and ns.Try(ts.SaleTotal, ts) or nil
+    if type(sale) ~= "table" then sale = nil end
+    self.sale = sale
+    local copper, label
+    if sale then
+        if sale.confirming and self.saleShown then
+            copper = self.saleShown
+        else
+            copper = sale.total
+            self.saleShown = copper
+        end
+        label = ts:Words("Potential Sale Total:")
+    else
+        copper = ts and ts:HasSell() and ts:ReadyWorth() or nil
+        label = ts and ts:Words("Ready to Sell")
+    end
+    local shown = copper ~= nil and copper > 0 and not self.folded
+        and not frame.scanLine:IsShown()
+    frame.worth:SetShown(shown)
+    if not shown then return end
+    frame.worth.label:SetText(label)
+    frame.worth.coins:SetText(Glass.Coins(copper) or "")
+end
+
+--- The Potential Sale Total's card, in Tradeskills' words: what it is, how
+--- many went up, what is still to list and how many were held back.
+function Window:ShowWorthCard(owner)
+    local tip = rawget(_G, "GameTooltip")
+    local ts = ns.Read.Tradeskills
+    local sale = self.sale
+    if not (tip and ts and sale) then return end
+    tip:SetOwner(owner, "ANCHOR_BOTTOM")
+    tip:SetText(ts:Words("Potential Sale Total"), Theme.Unpack("accentHi"))
+    tip:AddLine(ts:Words("What everything ready to sell should bring in, at the prices on the list. It stays the same as you list things, and follows the prices as a scan runs."),
+        1, 1, 1, true)
+    tip:AddLine(" ")
+    local r, g, b = Theme.Unpack("muted")
+    local function Pair(left, right)
+        if tip.AddDoubleLine then
+            tip:AddDoubleLine(left, right, r, g, b, 1, 1, 1)
+        else
+            tip:AddLine(left .. " " .. right, 1, 1, 1)
+        end
+    end
+    Pair(ts:Words("Listed:"), ts:Format("%d of %d", sale.listings, sale.listings + sale.count))
+    Pair(ts:Words("Still to List:"), Glass.Coins(sale.left) or "")
+    if sale.heldBack > 0 then
+        Pair(ts:Words("Held Back:"), ts:Format("%d (not counted)", sale.heldBack))
+    end
+    tip:Show()
+end
+
+function Window:UpdateGold()
+    if not self.frame then return end
+    self.frame.gold:SetText(Glass.Coins(tonumber(ns.CallGlobal("GetMoney")) or 0) or "")
+end
+
+function Window:SelectTab(key)
+    local def = self.defs[key]
+    if not def then return end
+    self:Build()
+    local old = self.current
+    if old and old ~= key and self.pages[old] then
+        local oldDef = self.defs[old]
+        if oldDef.hide then oldDef.hide(self.pages[old]) end
+        self.pages[old]:Hide()
+    end
+    local page = self.pages[key]
+    if not page then
+        page = CreateFrame("Frame", nil, self.frame)
+        page:SetAllPoints(self.frame)
+        page:Hide()
+        self.pages[key] = page
+        if def.build then def.build(page) end
+    end
+    self.current = key
+    for tabKey, tab in pairs(self.tabButtons) do
+        tab.on = tabKey == key
+        tab:SetOn(tab.on)
+    end
+    if not self.folded then
+        page:Show()
+        if def.show then def.show(page) end
+    end
+    self:WheelSoon()
+end
+
+--- The mouse wheel follows the tab showing (Logic/AuctionWheel.lua).
+function Window:WheelSoon()
+    if ns.AuctionWheel then ns.AuctionWheel:Soon() end
+end
+
+--- Folds the window to its top strip, or opens it out again.
+function Window:SetFolded(folded)
+    self.folded = folded and true or false
+    local frame = self:Build()
+    frame:SetHeight(self.folded and self.FOLDED or self.HEIGHT)
+    frame.gold:SetShown(not self.folded)
+    local page = self.current and self.pages[self.current]
+    if page then
+        local def = self.defs[self.current]
+        if self.folded then
+            if def.hide then def.hide(page) end
+            page:Hide()
+        else
+            page:Show()
+            if def.show then def.show(page) end
+        end
+    end
+    self:UpdateScan()
+    self:WheelSoon()
+end
+
+--- Opens ours on Buy, as the game's own window opens.
+function Window:Open()
+    local frame = self:Build()
+    self.folded = false
+    frame:SetHeight(self.HEIGHT)
+    frame.gold:Show()
+    self.quiet = false
+    self.saleShown = nil
+    frame:Show()
+    self:UpdateGold()
+    self:BuildTabs()
+    self:UpdateScan()
+    local first = self.order[1] and self.order[1].key
+    self:SelectTab(first)
+end
+
+--- Hides ours without closing the auction house (the switch, a close the
+--- game already made, an error).
+function Window:HideQuietly()
+    if not (self.frame and self.frame:IsShown()) then return end
+    self.quiet = true
+    self.frame:Hide()
+    self.quiet = false
+end
+
+function Window:OnLoad()
+    self:On("PLAYER_MONEY", function() Window:UpdateGold() end)
+end
+
+-- The tab files register after this one; Buy goes first.

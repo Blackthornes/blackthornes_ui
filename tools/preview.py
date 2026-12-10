@@ -122,7 +122,13 @@ class Preview:
             return total / k
 
         self.env.TextWidth = measure
-        self.scenes = self.lua.execute("return dofile(lfs_cwd .. '/tools/preview_scenes.lua')")
+        # The auction house scenes live in their own file, added to the rest.
+        self.scenes = self.lua.execute(
+            "local scenes = dofile(lfs_cwd .. '/tools/preview_scenes.lua') "
+            "local extra = io.open(lfs_cwd .. '/tools/preview_scenes_ah.lua') "
+            "if extra then extra:close() "
+            "for k, v in pairs(dofile(lfs_cwd .. '/tools/preview_scenes_ah.lua')) do scenes[k] = v end end "
+            "return scenes")
         self.textures = {}
 
     # ------------------------------------------------------------------ draw
@@ -397,6 +403,12 @@ def main(argv):
     if "--mockups" in argv:
         mockups = argv[argv.index("--mockups") + 1]
         args = [a for a in args if a != mockups]
+    # --night PATH: a screenshot from the game at night (kept out of the
+    # repo: it is the player's own), drawn behind scenes marked night.
+    night = None
+    if "--night" in argv:
+        night = argv[argv.index("--night") + 1]
+        args = [a for a in args if a != night]
     os.makedirs(OUT, exist_ok=True)
     preview = Preview()
     names = []
@@ -411,7 +423,12 @@ def main(argv):
         background = None
         mock = scene["mockup"]
         clean = None
-        if mockups and mock:
+        if scene["night"]:
+            if not night:
+                print("skipped %s: it needs --night" % name)
+                continue
+            background = night
+        elif mockups and mock:
             mock_path = os.path.join(mockups, mock)
             if scene["background"]:
                 clean = true_background(os.path.join(mockups, scene["background"]), scene["backgroundTop"] or 0)
@@ -424,7 +441,7 @@ def main(argv):
             background = clean_path
         out, crop, _ = preview.run(name, background)
         out.save(os.path.join(OUT, name + ".png"))
-        if mockups and mock:
+        if mockups and mock and not scene["night"]:
             mock_img = Image.open(os.path.join(mockups, mock)).convert("RGB")
             if crop:
                 a, b = mock_img.crop(crop), out.crop(crop)

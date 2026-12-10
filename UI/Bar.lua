@@ -90,6 +90,27 @@ function Bar:Build()
     frame:HookScript("OnSizeChanged", FitEdge)
     FitEdge()
 
+    -- Light in the glass, so it reads as glass over a dark world too: a
+    -- lit hairline along the top and the gold edge's light rising into the
+    -- bottom, both brightest at the left and gone at the right end.
+    local topLine = frame:CreateTexture(nil, "BORDER", nil, 1)
+    Glass.VerticalOn(topLine, "fade_right", "barTopLine", "barTopLine")
+    topLine:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    topLine:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    topLine:SetHeight(px)
+    local glow = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
+    Glass.VerticalOn(glow, "fade_right", "barGlow", "barGlow", 0, C.barGlow[4])
+    glow:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+    glow:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    glow:SetHeight(Z.barGlow)
+    -- A short soft shadow under the bar, so it sits above the world.
+    local shadow = frame:CreateTexture(nil, "BACKGROUND", nil, -1)
+    Glass.VerticalOn(shadow, "fade_right", "barShadow", "barShadow", C.barShadow[4], 0)
+    shadow:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, 0)
+    shadow:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    shadow:SetHeight(Z.barShadow)
+    self.topLine, self.glow, self.shadow = topLine, glow, shadow
+
     -- The emblem at the left end, the readouts' strip right of it.
     local emblem = Glass.Emblem(frame, Z.emblemCell)
     emblem:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)

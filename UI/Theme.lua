@@ -78,6 +78,7 @@ Theme.colors = {
     buttonText = Hex("#E8ECEF"),
     good = Hex("#55E08F"),
     bad = Hex("#FF6B5E"),
+    warn = Hex("#FFB25C"),      -- a hold or a wait (Tradeskills' notes)
 
     -- Money numbers, beside the game's own coin icons.
     gold = Hex("#FFD86B"),
@@ -86,8 +87,11 @@ Theme.colors = {
 
     -- The bar along the top of the screen.
     barTop = RGB(26, 31, 38, 0.86),
-    barBottom = RGB(9, 11, 14, 0.80),
-    barSheen = White(0.06),
+    barBottom = RGB(9, 11, 14, 0.74),
+    barSheen = White(0.11),
+    barTopLine = White(0.30),   -- the lit hairline along the top
+    barGlow = { 230 / 255, 188 / 255, 92 / 255, 0.16 },
+    barShadow = { 0, 0, 0, 0.45 },  -- the soft shadow under the bar  -- the gold edge's light in the glass
     barDivider = White(0.12),
     xpBack = White(0.06),
     rested = RGB(150, 170, 255, 0.45),
@@ -103,6 +107,9 @@ Theme.colors = {
     pane = White(0.03),
     paneEdge = White(0.07),
     scrollThumb = White(0.22),
+    scrollThumbHover = White(0.40),
+    scrollTrack = White(0.05),
+    iconEdge = White(0.18),     -- the 1 px edge round an item icon
 
     -- Buttons and boxes.
     buttonTop = White(0.09),
@@ -144,7 +151,9 @@ Theme.sizes = {
 
     -- The bar.
     bar = S(56),
-    barSheen = S(28),
+    barSheen = S(30),
+    barGlow = S(22),        -- how far the gold edge's light rises
+    barShadow = S(16),      -- how far the shadow under the bar reaches
     barFade = S(180),       -- the right end fades out over this width
     emblemCell = S(56),
     emblem = S(30),
@@ -191,7 +200,8 @@ Theme.sizes = {
     input = S(52),
     inputPad = S(18),
     gem = S(40),
-    scrollWidth = S(5),
+    scrollWidth = S(14),    -- the thumb you see
+    scrollLane = S(36),     -- the lane it runs in, all of it a grab
     pickedEdge = S(3),
     tabLine = S(3),
 }

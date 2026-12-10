@@ -255,6 +255,8 @@ ns.DEFAULTS = {
     windowSpots = {},
     -- Auctions sold since the player last looked, per character GUID.
     soldSeen = {},
+    -- The Sell tab's Duration: 1, 2 or 3 (2, 8 or 24 hours on Forever).
+    sellDuration = 2,
 }
 
 local function Fill(target, defaults)
