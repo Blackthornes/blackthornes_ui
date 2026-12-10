@@ -29,6 +29,10 @@
 --   TS:AnywayQuantity(line), TS:OpenKeepBox(line, anchor),
 --   TS:OpenPriceHistory(itemID, link), TS:KeepPrice(...), TS:KeepQuantity(...)
 --                      the Sell rows' tools
+--   TS:SaleTotal(), TS:CanOpenFullWindow(), TS:OpenFullWindow(),
+--   TS:PostCraftedOn(), TS:PostCrafted(mouse), TS:PostCraftedState()
+--                      the top of the window: Potential Sale Total, Full
+--                      Window and Post Crafted
 --
 -- Every call into Tradeskills is here and goes through ns.Read.
 --------------------------------------------------------------------------------
@@ -789,6 +793,107 @@ function TS:ReadyWorth(lines)
         if not line.noted and not line.held then total = total + (Read.Number(line.postTotal) or 0) end
     end
     return total
+end
+
+--- Tradeskills' Potential Sale Total, worked out as its counter does
+--- (SaleTotal.Left on Ready to Sell, plus what went up this visit, which its
+--- Posting counts whether its counter is drawn or not): { total, listed,
+--- listings, left, count, heldBack, confirming }. Nil when its switch is
+--- off or it can't be read.
+function TS:SaleTotal(lines)
+    if not self:HasSell() then return nil end
+    if type(Read.Field(G, "SaleTotal.Left")) ~= "function" then return nil end
+    if Read.Call(G, "SaleTotal.IsOn") == false then return nil end
+    lines = lines or self:SellLines()
+    if not lines then return nil end
+    local left, count = Plain("SaleTotal.Left", lines)
+    left, count = Read.Number(left), Read.Number(count)
+    if not left then return nil end
+    local held = 0
+    for _, line in ipairs(lines) do
+        if line.held and not line.noted then held = held + 1 end
+    end
+    local listed = Read.Number(Read.Field(G, "SaleTotal.listed")) or 0
+    return {
+        total = listed + left,
+        listed = listed,
+        listings = Read.Number(Read.Field(G, "SaleTotal.listings")) or 0,
+        left = left,
+        count = count or 0,
+        heldBack = held,
+        confirming = Plain("SaleTotal.Confirming") == true,
+    }
+end
+
+--- Can Tradeskills' full window be opened from here?
+function TS:CanOpenFullWindow()
+    return self:Present() and type(Read.Field(G, "UI.OpenFullHere")) == "function"
+end
+
+--- Tradeskills' full window, here at the auction house (its Full Window
+--- button).
+function TS:OpenFullWindow() Read.Call(G, "UI.OpenFullHere") end
+
+--- Is Tradeskills' Post Crafted button on? (Off in Tradeskills today.)
+function TS:PostCraftedOn()
+    return self:Present() and Read.Field(G, "UI.POST_CRAFTED_BUTTON") == true
+        and type(Read.Field(G, "Posting.GetNextPostable")) == "function"
+end
+
+--- Post Crafted's click, as Tradeskills' button does it: lists the best
+--- stack one of your recipes makes; a right-click opens Tradeskills.
+function TS:PostCrafted(mouse)
+    if not self:PostCraftedOn() then return end
+    if mouse == "RightButton" or Read.Call(G, "Posting.IsBlocked") == true then
+        Read.Call(G, "UI.Show")
+        return
+    end
+    local line = Read.Call(G, "Posting.GetNextPostable")
+    local allowed, reason = Read.Call(G, "Posting.CanPost", type(line) == "table" and line.itemID or nil)
+    if not allowed then
+        Plain("Print", type(reason) == "string" and reason or Words("cannot post right now"))
+        return
+    end
+    if type(line) == "table" then
+        Read.Call(G, "Posting.Request", line.itemID, line.postQuantity, line.unitPrice)
+    else
+        Plain("Print", Words("nothing in your bags worth listing right now"))
+    end
+end
+
+--- Post Crafted's label and hover, as Tradeskills' button shows them: its
+--- name, a wait ("12s", "wait") while it can't list yet, and what a click
+--- lists. Reads the bags, so only while the button is on.
+function TS:PostCraftedState()
+    if not self:PostCraftedOn() then return nil end
+    local lines = Read.Call(G, "Posting.GetPostable")
+    local line = Read.Call(G, "Posting.GetNextPostable", nil, lines)
+    local name = Words("Post Crafted")
+    if type(line) ~= "table" then
+        return { label = name,
+            hover = Words("Nothing in your bags that one of your recipes makes, at a price worth listing.") }
+    end
+    local count, total = Read.Call(G, "Posting.GetSummary", nil, lines)
+    local allowed, reason = Read.Call(G, "Posting.CanPost", line.itemID)
+    local seconds, waitReason = Read.Call(G, "Posting.SecondsUntilPostable", line.itemID)
+    seconds = Read.Number(seconds)
+    local label = name
+    if seconds and seconds > 0.05 then
+        label = ("%ds"):format(math.max(1, math.ceil(seconds)))
+    elseif waitReason then
+        label = Words("wait")
+    end
+    local hover
+    if allowed then
+        hover = self:Format("Lists %d x %s at %s each.\n%d stack(s) to sell, worth about %s.\n\nRight-click for the full list.",
+            Read.Number(line.postQuantity) or 0, tostring(line.label or ""),
+            Glass.Coins(Read.Number(line.unitPrice) or 0) or "",
+            Read.Number(count) or 0, Glass.Coins(Read.Number(total) or 0) or "")
+    else
+        hover = (type(reason) == "string" and reason or Words("cannot post right now"))
+            .. "\n\n" .. Words("Right-click for the full list and prices.")
+    end
+    return { label = label, hover = hover }
 end
 
 --- Ready to Sell's words when it is empty.

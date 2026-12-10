@@ -210,8 +210,21 @@ scenes["ah-ready"] = {
         tsfake.ignored = { 1, 2 }
         tsfake.labels[9016] = "Sell Anyway"
         _G.BlackthornesTS.Posting.GetIgnored = function() return tsfake.ignored end
+        -- Full Window and the Potential Sale Total, as Tradeskills has them.
+        _G.BlackthornesTS.UI.OpenFullHere = function() end
+        _G.BlackthornesTS.SaleTotal = {
+            listed = 6960, listings = 1,
+            Left = function(rows)
+                local total, count = 0, 0
+                for _, row in ipairs(rows) do
+                    if not row.held and not row.noted then count = count + 1 total = total + (row.postTotal or 0) end
+                end
+                return total, count
+            end,
+        }
         tsfake.SetLines(lines, { wait })
         local Window = ns.AuctionWindow
+        Window:UpdateScan()
         Window:SelectTab("sell")
         env.RunTimers(0.2)
         local first = ns.AuctionReady.list.rows[1]
