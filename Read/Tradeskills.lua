@@ -22,6 +22,9 @@
 --                      the auction house, closed by its own close for it
 --   TS:WheelOn(), TS:SnipeWheelOn(), TS:WheelGap(), TS:DrawerView(),
 --   TS:SetDrawerView(view), TS:WatchConfig(fn)  the mouse wheel
+--   TS:WatchSearches(fn), TS:Want(id, n), TS:WantMany(counts),
+--   TS:BuyAmount(itemID), TS:BuyWarning(itemID, n, copper)  Tradeskills'
+--                      searches and buy box, in our Buy tab
 --
 -- Every call into Tradeskills is here and goes through ns.Read.
 --------------------------------------------------------------------------------
@@ -366,6 +369,104 @@ end
 --- fn() runs each time a Tradeskills setting is changed.
 function TS:WatchConfig(fn)
     return self:After("Config", "Set", fn)
+end
+
+--------------------------------------------------------------------------------
+-- Tradeskills' searches and its buy box, in our Buy tab
+--------------------------------------------------------------------------------
+--
+-- Tradeskills' search buttons (Alt-click, the Queue, Gather, Level Up, Deals
+-- and Writs tabs, a list's Search) send their own search. While ours covers
+-- the game's window, that answer belongs in our Buy tab: Logic/AuctionSearch
+-- takes it as ours when it goes out. Tradeskills says which search is the
+-- player's just before sending it, so nothing else is taken.
+
+local argHooks = {}
+
+--- fn(...) runs after Tradeskills' module `module` runs its `method`, with
+--- the call's values (self left out). Hooked once per pair.
+function TS:AfterArgs(module, method, fn)
+    local key = module .. ":" .. method
+    argHooks[key] = argHooks[key] or {}
+    local list = argHooks[key]
+    local known = false
+    for _, each in ipairs(list) do if each == fn then known = true end end
+    if not known then list[#list + 1] = fn end
+    if list.on then return true end
+    local owner = Read.Field(G, module)
+    local hook = rawget(_G, "hooksecurefunc")
+    if type(owner) ~= "table" or type(owner[method]) ~= "function" or type(hook) ~= "function" then
+        return false
+    end
+    local ok = pcall(hook, owner, method, function(_, ...)
+        for _, each in ipairs(list) do ns.Try(each, ...) end
+    end)
+    list.on = ok or nil
+    return ok
+end
+
+local function SearchedOne(itemID, name)
+    if TS.onSearch and type(itemID) == "number" and type(name) == "string" and name ~= "" then
+        TS.onSearch({ itemID = itemID, name = name })
+    end
+end
+
+local function SearchedMany(itemIDs)
+    if not TS.onSearch or type(itemIDs) ~= "table" then return end
+    local ids = {}
+    for _, id in ipairs(itemIDs) do
+        if type(id) == "number" then ids[#ids + 1] = id end
+    end
+    if #ids > 0 then TS.onSearch({ items = ids }) end
+end
+
+--- fn(search) as Tradeskills searches for the player: { itemID, name } just
+--- before it sends a search for one item by name (Scanner:ExpectSearch,
+--- which its UI:SearchAuctionHouse calls), or { items = { itemID, ... } }
+--- when a list's Search queues a search for several (ShoppingLists:SearchMany).
+function TS:WatchSearches(fn)
+    self.onSearch = fn
+    if not self:Present() then return false end
+    local one = self:AfterArgs("Scanner", "ExpectSearch", SearchedOne)
+    local many = self:AfterArgs("ShoppingLists", "SearchMany", SearchedMany)
+    return one or many
+end
+
+--- Tells Tradeskills what a search from our own list is for, so the buy box
+--- fills as it would for its own: how many of one item, or [itemID] = count.
+function TS:Want(itemID, quantity) Read.Call(G, "BuyQuantity.Want", itemID, quantity) end
+function TS:WantMany(counts) Read.Call(G, "BuyQuantity.WantMany", counts) end
+
+--- How many Tradeskills puts in the buy box for this item, as its
+--- BuyQuantity:Fill works it out: after a search from one of its lists,
+--- what the queue is still short of, no more than are listed at the list's
+--- Most I'll Pay. nil when it fills nothing.
+function TS:BuyAmount(itemID)
+    if not self:Present() or type(itemID) ~= "number" then return nil end
+    if Setting("fillBuyQuantity") == false then return nil end
+    local want = Read.Call(G, "BuyQuantity.WantFor", itemID)
+    if type(want) ~= "table" or want.itemID ~= itemID then return nil end
+    local needed = Read.Number(Read.Call(G, "BuyQuantity.StillNeeded", itemID, want.quantity))
+    if not needed or needed < 1 then return nil end
+    local most = Read.Number(Read.Call(G, "ShoppingLists.MaxPayFor", itemID))
+        or Read.Number(Read.Call(G, "ListRules.Rule", itemID, "maxPay"))
+    if most then
+        local listings = Read.Call(G, "BuyQuantity.LiveListings", itemID)
+        local cheap = Read.Number(Plain("BuyQuantity.UnitsUpTo", listings, most))
+        if not cheap or cheap < 1 then return nil end
+        needed = math.min(needed, cheap)
+    end
+    return math.floor(needed)
+end
+
+--- Tradeskills' warning for buying `quantity` of a shopping list item for
+--- `live` copper, in its words, or nil when it costs about what the list said.
+function TS:BuyWarning(itemID, quantity, live)
+    if not self:Present() or not live or live <= 0 or not quantity or quantity < 1 then return nil end
+    if Read.Call(G, "BuyQuantity.OnShoppingList", itemID) ~= true then return nil end
+    local warning = Read.Call(G, "BuyQuantity.Judge", itemID, quantity, live)
+    if type(warning) ~= "table" or not (warning.estimate and warning.more and warning.percent) then return nil end
+    return warning
 end
 
 --------------------------------------------------------------------------------

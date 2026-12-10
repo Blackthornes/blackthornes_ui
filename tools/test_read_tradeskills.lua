@@ -118,6 +118,11 @@ suite.check("no Tradeskills: no scan watch", not TS2:WatchScanStarts(function() 
 suite.check("no Tradeskills: no wheel", not TS2:WheelOn() and not TS2:SnipeWheelOn())
 suite.check("no Tradeskills: no drawer to move", TS2:SetDrawerView("buy") == false and TS2:DrawerView() == nil)
 suite.check("no Tradeskills: the wheel gap still has a value", TS2:WheelGap() == 0.35)
+suite.check("no Tradeskills: no searches to watch", not TS2:WatchSearches(function() end))
+suite.check("no Tradeskills: nothing for the buy box", TS2:BuyAmount(2840) == nil and TS2:BuyWarning(2840, 5, 500) == nil)
+TS2:Want(2840, 5)
+TS2:WantMany({ [2840] = 5 })
+suite.check("no Tradeskills: telling it a count does nothing", true)
 local scanned = 0
 local watcher
 _G.BlackthornesTS = {
@@ -148,6 +153,22 @@ suite.check("no drawer yet", TS2:Drawer() == nil)
 _G.BlackthornesTSPostPanel = env.New("Frame", UIParent, "BlackthornesTSPostPanel")
 suite.check("the drawer", TS2:Drawer() == _G.BlackthornesTSPostPanel)
 _G.BlackthornesTSPostPanel = nil
+
+-- The buy box: a call that raises or is missing fills nothing.
+_G.BlackthornesTS.BuyQuantity = { WantFor = function() error("renamed inside") end }
+suite.check("a buy box call that raises fills nothing", TS2:BuyAmount(2840) == nil)
+_G.BlackthornesTS.BuyQuantity = {
+    WantFor = function(_, id) return { itemID = id, quantity = 7 } end,
+    StillNeeded = function(_, id, fallback) return fallback end,
+}
+suite.check("what the list still needs", TS2:BuyAmount(2840) == 7)
+suite.check("only for the item it searched for", TS2:BuyAmount("2840") == nil)
+_G.BlackthornesTS.ShoppingLists = { MaxPayFor = function() return 100 end }
+suite.check("a Most I'll Pay with no listings to count fills nothing", TS2:BuyAmount(2840) == nil)
+_G.BlackthornesTS.BuyQuantity.OnShoppingList = function() return true end
+suite.check("a missing Judge gives no warning", TS2:BuyWarning(2840, 5, 500) == nil)
+_G.BlackthornesTS.BuyQuantity.Judge = function() return { live = 500, estimate = 100 } end
+suite.check("a warning missing its numbers is left out", TS2:BuyWarning(2840, 5, 500) == nil)
 _G.BlackthornesTS, _G.BlackthornesTS_API = nil, nil
 
 suite.done()

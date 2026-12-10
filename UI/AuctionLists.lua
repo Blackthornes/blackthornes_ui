@@ -113,7 +113,10 @@ local function MakeItemRow(row)
     local search = Glass.Button(row, ts:Words("Search"), { height = S(44), size = Z.fontSmall })
     search:SetPoint("RIGHT", remove, "LEFT", -S(12), 0)
     search:SetScript("OnClick", function()
-        if row.data then ns.AuctionBuy:SearchItems({ row.data.itemID }) end
+        if row.data then
+            TS():Want(row.data.itemID, row.data.need)
+            ns.AuctionBuy:SearchItems({ row.data.itemID })
+        end
     end)
     row.search = search
 
@@ -409,6 +412,11 @@ function Lists:SearchAll()
         Say(TS():Words("Nothing on this list to look for on the auction house."))
         return
     end
+    local counts = {}
+    for _, line in ipairs(group.lines or {}) do
+        if line.itemID and (line.need or 0) > 0 then counts[line.itemID] = line.need end
+    end
+    TS():WantMany(counts)
     ns.AuctionBuy:SearchItems(ids)
 end
 

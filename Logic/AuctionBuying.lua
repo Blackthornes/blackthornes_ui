@@ -19,6 +19,9 @@
 --   AuctionBuying:Rows()              -- commodity: { price, count, mine, auctionID }
 --                                     -- item: { auctionID, count, bid, minBid, buyout, timeLeft, mine, mineBid, link }
 --   AuctionBuying:SetQuantity(n)      AuctionBuying:Total(n) -> copper, enough
+--                                     -- a commodity starts at its first price, or at what
+--                                     -- Tradeskills' list still needs (TS:BuyAmount),
+--                                     -- until the player sets a number
 --   AuctionBuying:BuyNow()            -- first click: the quote; second: buy
 --   AuctionBuying:Bid(auctionID, amount, kind)  -- kind "bid" or "buyout"; first click arms
 --   AuctionBuying:Cancel()            -- drops a quote or an armed Confirm
@@ -40,6 +43,7 @@ Buying.quantity = 0
 Buying.token = 0
 
 local function Api() return rawget(_G, "C_AuctionHouse") end
+local function TS() return ns.Read and ns.Read.Tradeskills end
 
 local function Call(name, ...)
     local api = Api()
@@ -86,6 +90,7 @@ function Buying:Load(row)
     self.item = row
     self.rows = {}
     self.quantity = 0
+    self.typed = false
     self.state = "waiting"
     self.picked = nil
     Tell("rows")
@@ -115,10 +120,10 @@ function Buying:Reload()
     local item = self.item
     if not item then return end
     local picked = self.picked
-    local quantity = self.quantity
+    local quantity, typed = self.quantity, self.typed
     self:Load(item)
     self.picked = picked
-    self.quantity = quantity
+    self.quantity, self.typed = quantity, typed
 end
 
 function Buying:IsCommodity()
@@ -185,6 +190,13 @@ function Buying:OnCommodities(itemID)
                 break
             end
         end
+    end
+    -- After a search from a Tradeskills list: what the queue still needs,
+    -- as Tradeskills fills the game's box. Never over a number typed.
+    if not self.typed and not self.armed then
+        local ts = TS()
+        local want = ts and ts:BuyAmount(itemID)
+        if want and want > 0 then self.quantity = want end
     end
     Tell("rows")
 end
@@ -277,8 +289,10 @@ function Buying:QuantityTo(index)
     return quantity
 end
 
+--- The player's own number (typed, or a price row clicked).
 function Buying:SetQuantity(n)
     n = math.max(0, math.floor(tonumber(n) or 0))
+    self.typed = true
     if n == self.quantity then return end
     self.quantity = n
     if self.armed then self:Cancel() end
@@ -400,6 +414,7 @@ function Buying:OnBought()
     self.armed = nil
     self.quote = nil
     self.quantity = 0
+    self.typed = false
     Tell("armed")
     self:Reload()
 end

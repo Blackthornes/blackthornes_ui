@@ -101,6 +101,43 @@ scenes["ah-buy"] = {
     end,
 }
 
+-- A search from Tradeskills' craft queue: the box filled with what the
+-- queue still needs, and Tradeskills' warning over Buy Now.
+scenes["ah-buy-warn"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake = Load(env, function(ts)
+            ts.Scanner.ExpectSearch = function() end
+            ts.BuyQuantity = {
+                Want = function() end, WantMany = function() end,
+                WantFor = function(_, id) return { itemID = id, quantity = 1400 } end,
+                StillNeeded = function(_, _, fallback) return fallback end,
+                OnShoppingList = function() return true end,
+                Judge = function(_, _, quantity, live)
+                    local estimate = quantity * 300
+                    return { live = live, estimate = estimate, more = live - estimate,
+                        percent = math.floor((live - estimate) / estimate * 100 + 0.5) }
+                end,
+            }
+        end)
+        local Buy, Search = ns.AuctionBuy, ns.AuctionSearch
+        ns.Read.Tradeskills.onSearch({ itemID = 9015, name = "Copper Bar" })
+        C_AuctionHouse.SendBrowseQuery({ searchString = "Copper Bar" })
+        fake.browse = { { itemKey = C_AuctionHouse.MakeItemKey(9015), totalQuantity = 3425, minPrice = 349 } }
+        env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+        env.RunTimers(2)
+        fake.commodities[9015] = {
+            { unitPrice = 349, quantity = 20, auctionID = 1 }, { unitPrice = 350, quantity = 200, auctionID = 2 },
+            { unitPrice = 355, quantity = 1205, auctionID = 3 }, { unitPrice = 360, quantity = 2000, auctionID = 4 },
+        }
+        env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 9015)
+        env.RunTimers(0.1)
+        ns.AuctionBuyPane:DrawCommodity()
+    end,
+}
+
 -- Mockup 12's bags: name, quality, count, value each.
 local BAGS = {
     { 15, 20, 392 }, { 13, 37, 281 }, { 4, 6, 58 }, { 7, 1, 216 }, { 6, 4, 190 }, { 14, 2, 309 }, { 16, 1, 322 },
