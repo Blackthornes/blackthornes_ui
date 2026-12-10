@@ -26,3 +26,6 @@ L["%d upgrades"] = "%d Verbesserungen"
 L["Pet: %s"] = "Begleiter: %s"
 L["1 job"] = "1 Aufgabe"
 L["%d jobs"] = "%d Aufgaben"
+
+-- The emblem menu
+L["Settings"] = "Einstellungen"

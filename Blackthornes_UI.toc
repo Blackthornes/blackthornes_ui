@@ -32,3 +32,4 @@ Read\Tradeskills.lua
 Read\Equipment.lua
 Read\Pets.lua
 Read\Butler.lua
+UI\Menu.lua

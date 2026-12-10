@@ -151,6 +151,15 @@ Theme.sizes = {
     groupPad = S(6),
     dividerInset = S(14),
     xpLine = S(3),
+
+    -- The emblem's menu and its flyout (mockup 03).
+    menuWidth = S(330),
+    flyoutWidth = S(300),
+    menuRow = S(44),
+    fontMenu = S(20),
+    menuIcon = S(26),
+    menuArrow = S(16),
+    menuGap = S(8),
     pickedLine = S(2),
     pickedInset = S(10),
 

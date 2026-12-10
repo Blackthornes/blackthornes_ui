@@ -26,3 +26,6 @@ L["%d upgrades"] = "%d个升级"
 L["Pet: %s"] = "宠物：%s"
 L["1 job"] = "1 项待办"
 L["%d jobs"] = "%d 项待办"
+
+-- The emblem menu
+L["Settings"] = "设置"
