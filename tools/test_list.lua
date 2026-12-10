@@ -82,6 +82,59 @@ suite.check("the name starts after the icon", nameLeft and iconRight and nameLef
 local countRight = list.rows[1].cells.count:GetRight()
 suite.check("the count sits at the right", countRight and countRight > S(1300), countRight)
 
+-- The scroll bar: wide enough to grab, in a lane of its own so it never
+-- sits over the rows, and its track pages (the owner, 2026-12-10: the thin
+-- bar over the rows was hard to hit, and clicks landed on items).
+list:SetData(data)
+list:ScrollToTop()
+env.Layout()
+suite.check("the scroll bar is wide enough to grab", list.bar:GetWidth() >= S(36), list.bar:GetWidth())
+suite.check("its thumb is as wide as the bar", math.abs(list.thumb:GetWidth() - list.bar:GetWidth()) < 0.01)
+local barLeft = list.bar:GetLeft()
+suite.check("rows stop before the scroll bar", list.rows[1]:GetRight() <= barLeft + 0.01,
+    tostring(list.rows[1]:GetRight()) .. " vs " .. tostring(barLeft))
+suite.check("the right column stops before it", list.rows[1].cells.count:GetRight() <= barLeft)
+suite.check("so does its heading", list.headings.count:GetRight() <= barLeft)
+suite.check("the bar reaches the list's right edge", math.abs(list.bar:GetRight() - list:GetRight()) < 0.01)
+local function ClickTrack(y)
+    local old = _G.GetCursorPosition
+    _G.GetCursorPosition = function() return barLeft + 1, y end
+    list.bar:GetScript("OnMouseDown")(list.bar, "LeftButton")
+    _G.GetCursorPosition = old
+end
+ClickTrack(list.bar:GetBottom() + 2)
+suite.check("a click below the thumb goes down a page", list.offset == list.visible, list.offset)
+env.Layout()
+ClickTrack(list.bar:GetTop() - 2)
+suite.check("a click above it goes back up a page", list.offset == 0, list.offset)
+list.bar:GetScript("OnMouseWheel")(list.bar, -1)
+suite.check("the wheel works over the bar", list.offset == 3)
+list:ScrollToTop()
+env.Layout()
+-- Dragging the thumb.
+do
+    local old = _G.GetCursorPosition
+    local top = list.thumb:GetTop()
+    _G.GetCursorPosition = function() return barLeft + 1, top - 2 end
+    list.thumb:GetScript("OnMouseDown")(list.thumb, "LeftButton")
+    local track = list.bar:GetHeight() - list.thumb:GetHeight()
+    _G.GetCursorPosition = function() return barLeft + 1, top - 2 - track / 2 end
+    list.thumb:GetScript("OnUpdate")(list.thumb, 0.1)
+    suite.check("dragging the thumb halfway goes halfway", math.abs(list.offset - 52) <= 1, list.offset)
+    list.thumb:GetScript("OnMouseUp")(list.thumb, "LeftButton")
+    _G.GetCursorPosition = old
+end
+list.thumb:GetScript("OnEnter")(list.thumb)
+suite.check("the thumb lights under the mouse", list.thumb.lit == true)
+list.thumb:GetScript("OnLeave")(list.thumb)
+suite.check("and goes back after", list.thumb.lit == false)
+-- Nothing to scroll: no bar, and the rows take the whole width again.
+list:SetData({ data[1], data[2] })
+env.Layout()
+suite.check("no bar when everything fits", not list.bar:IsShown())
+suite.check("rows reach the right edge again", math.abs(list.rows[1]:GetRight() - list:GetRight()) < 0.01,
+    tostring(list.rows[1]:GetRight()) .. " vs " .. tostring(list:GetRight()))
+
 -- Money boxes.
 local money = Glass.MoneyInput(UIParent)
 local heard

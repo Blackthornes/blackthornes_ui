@@ -107,6 +107,8 @@ Theme.colors = {
     pane = White(0.03),
     paneEdge = White(0.07),
     scrollThumb = White(0.22),
+    scrollThumbHover = White(0.40),
+    scrollTrack = White(0.05),
     iconEdge = White(0.18),     -- the 1 px edge round an item icon
 
     -- Buttons and boxes.
@@ -198,7 +200,8 @@ Theme.sizes = {
     input = S(52),
     inputPad = S(18),
     gem = S(40),
-    scrollWidth = S(5),
+    scrollWidth = S(14),    -- the thumb you see
+    scrollLane = S(36),     -- the lane it runs in, all of it a grab
     pickedEdge = S(3),
     tabLine = S(3),
 }

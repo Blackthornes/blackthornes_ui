@@ -112,6 +112,9 @@ local TS2 = ns2.Read.Tradeskills
 suite.check("no Tradeskills: no price", TS2:Price(2840) == nil)
 suite.check("no Tradeskills: no gate", TS2:Gate() == nil)
 suite.check("no Tradeskills: no scan", not TS2:CanScan())
+suite.check("no Tradeskills: no scan line", TS2:ScanStatus() == nil)
+suite.check("no Tradeskills: no window to close", TS2:CloseItsAuctionWindow() == false)
+suite.check("no Tradeskills: no scan watch", not TS2:WatchScanStarts(function() end))
 local scanned = 0
 local watcher
 _G.BlackthornesTS = {
@@ -130,6 +133,14 @@ suite.check("not scanning", not TS2:IsScanning())
 _G.BlackthornesTS.Scanner.isScanning = true
 suite.check("scanning", TS2:IsScanning())
 suite.check("scans can be watched", TS2:WatchScans(function() end) and type(watcher) == "function")
+suite.check("a scan with no status call still shows as scanning", TS2:ScanStatus() and TS2:ScanStatus().text == "Scanning")
+_G.BlackthornesTS.Scanner.GetScanStatus = function() error("renamed inside") end
+suite.check("a status call that raises still shows as scanning", TS2:ScanStatus() and TS2:ScanStatus().text == "Scanning")
+_G.BlackthornesTS.Scanner.GetScanStatus = function() return { text = "Scanning page 2 (1 read)", fraction = 7 } end
+suite.check("a share past the end is kept to a full bar", TS2:ScanStatus().fraction == 1)
+_G.BlackthornesTS.Scanner.GetScanStatus = nil
+suite.check("a missing hover call gives words, not an error", type(TS2:ScanHover()) == "string")
+suite.check("no window opened for the auction house: nothing closed", TS2:CloseItsAuctionWindow() == false)
 suite.check("no drawer yet", TS2:Drawer() == nil)
 _G.BlackthornesTSPostPanel = env.New("Frame", UIParent, "BlackthornesTSPostPanel")
 suite.check("the drawer", TS2:Drawer() == _G.BlackthornesTSPostPanel)

@@ -373,6 +373,43 @@ scenes["ah-favors"] = {
     end,
 }
 
+-- A Tradeskills scan running at 42%, over a Buy list long enough to scroll.
+local function ScanScene(status, finished)
+    return {
+        mockup = "11-glass-gold-ah-buy.png",
+        crop = { 0, 60, 2930, 1270 },
+        clear = { WINDOW },
+        build = function(env)
+            local ns, fake = Load(env, function(ts)
+                ts.Scanner = {
+                    isScanning = status ~= nil,
+                    GetScanStatus = function() return status end,
+                    CanFullScan = function() return true end,
+                }
+                ts.UI = { TriggerScan = function() end }
+                ts.Util = { Comma = function(n) return tostring(n):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "") end }
+            end)
+            local Buy, Search = ns.AuctionBuy, ns.AuctionSearch
+            Buy.category = Search:Categories()[5].children[1]
+            Buy.box:SetText("copper")
+            Buy:Search()
+            env.RunTimers(0.1)
+            fake.browse = {}
+            for n = 0, 1 do
+                for i, item in ipairs(ITEMS) do
+                    fake.browse[#fake.browse + 1] = { itemKey = C_AuctionHouse.MakeItemKey(9000 + i), totalQuantity = item[3] + n, minPrice = item[4] + n }
+                end
+            end
+            env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+            env.RunTimers(0.1)
+            ns.AuctionWindow:UpdateScan()
+            if finished then ns.AuctionWindow:ScanFinished({ items = finished }) end
+        end,
+    }
+end
+scenes["ah-scan"] = ScanScene({ text = "Scanning page 4 (3 read)", fraction = 0.42 })
+scenes["ah-scan-done"] = ScanScene(nil, 12408)
+
 scenes["ah-auctions"] = OwnScene("auctions")
 scenes["ah-bids"] = OwnScene("bids")
 
