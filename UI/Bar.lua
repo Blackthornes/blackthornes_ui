@@ -19,6 +19,9 @@ local FIT_EVENTS = {
     "EDIT_MODE_LAYOUTS_UPDATED",
     "UI_SCALE_CHANGED",
     "DISPLAY_SIZE_CHANGED",
+    -- A widget shown or gone at the top center (a zone event's bar).
+    "UPDATE_UI_WIDGET",
+    "UPDATE_ALL_UI_WIDGETS",
 }
 
 local function Parent()

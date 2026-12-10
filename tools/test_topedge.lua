@@ -62,6 +62,50 @@ suite.check("a scaled frame is read", found ~= nil)
 suite.near("a scaled frame's left in screen units", found and found.left, 600)
 suite.near("a scaled frame's right in screen units", found and found.right, 800)
 
+-- The game keeps an empty widget holder at the top center, shown but a
+-- unit across. In game it cut the bar off at the screen's middle.
+scaled._scale = 1
+scaled._rect = { W / 2 - 0.5, H - 16, 1, 1 }
+local function Named(name)
+    for _, b in ipairs(TopEdge.Blockers(band)) do
+        if b.name == name then return b end
+    end
+end
+suite.check("an empty widget holder a unit across doesn't block", Named("UIWidgetTopCenterContainerFrame") == nil)
+local l2, r2 = Free(W, TopEdge.Blockers(band), TopEdge.GAP, TopEdge.MIN_WIDTH)
+suite.near("with only the empty holder at the middle, the bar runs to the buffs", r2, W - 600 - TopEdge.GAP)
+
+scaled._rect = { W / 2 - 100, H - 30, 200, 30 }
+scaled.numWidgetsShowing = 0
+suite.check("a widget holder showing no widgets doesn't block", Named("UIWidgetTopCenterContainerFrame") == nil)
+scaled.numWidgetsShowing = 1
+suite.check("a widget holder showing a widget blocks", Named("UIWidgetTopCenterContainerFrame") ~= nil)
+scaled.numWidgetsShowing = nil
+suite.check("a widget holder that doesn't say blocks by its size", Named("UIWidgetTopCenterContainerFrame") ~= nil)
+scaled._shown = false
+
+-- The buff frame can be wider than the buffs it shows. When it lists its
+-- buttons, only the shown ones block.
+local buffs = _G.BuffFrame
+buffs._rect = { W - 1100, H - 90, 880, 88 }
+local function Button(left, shown)
+    local b = env.GameFrame("TestAuraButton" .. tostring(left), left, H - 40, 30, 30)
+    b._shown = shown
+    return b
+end
+buffs.auraFrames = { Button(W - 330, true), Button(W - 295, true), Button(W - 260, true), Button(W - 700, false) }
+local bb = Named("BuffFrame")
+suite.near("buffs: the leftmost shown buff is the left end", bb and bb.left, W - 330)
+suite.near("buffs: the rightmost shown buff is the right end", bb and bb.right, W - 230)
+for _, b in ipairs(buffs.auraFrames) do b._shown = false end
+suite.check("no buffs shown: the buff frame doesn't block", Named("BuffFrame") == nil)
+buffs.auraFrames = { Button(W - 400, true) }
+buffs.auraFrames[1].GetRect = function() error("secret") end
+bb = Named("BuffFrame")
+suite.near("a buff that can't be read: the buff frame's own size", bb and bb.left, W - 1100)
+buffs.auraFrames = nil
+buffs._rect = { W - 600, H - 90, 380, 88 }
+
 -- Nothing here ever touches a game frame.
 for _, name in ipairs({ "MinimapCluster", "BuffFrame", "PlayerFrame", "TargetFrame", "DebuffFrame", "UIWidgetTopCenterContainerFrame" }) do
     local frame = _G[name]

@@ -70,6 +70,8 @@ local function Sisters(env)
     local k = K(env)
     env.GameFrame("BuffFrame", 3050 / k, env.SCREEN_H - 110 / k, 310 / k, 110 / k)
     env.GameFrame("MinimapCluster", 3400 / k, env.SCREEN_H - 480 / k, 440 / k, 480 / k)
+    -- The game's empty widget holder at the top center, as in game.
+    env.GameFrame("UIWidgetTopCenterContainerFrame", env.SCREEN_W / 2 - 0.5, env.SCREEN_H - 16, 1, 1)
     _G.BlackthornesFarmer = {
         L = Words(), db = {},
         TrackerUI = { PerHour = function() return 193000 end },

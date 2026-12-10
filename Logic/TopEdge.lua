@@ -13,6 +13,7 @@ ns.TopEdge = TopEdge
 
 TopEdge.GAP = 8          -- game units kept clear on each side of a frame
 TopEdge.MIN_WIDTH = 200  -- narrower than this, the bar waits out of sight
+TopEdge.MIN_SIZE = 4     -- a frame smaller than this across or tall is an empty holder
 
 -- The game's frames that can sit along the top edge.
 TopEdge.FRAMES = {
@@ -54,13 +55,48 @@ function TopEdge.FreeStretch(screenWidth, blockers, gap, minWidth)
     return bestL, bestR
 end
 
--- One game frame's left and right in UIParent's units, and its top, or nil.
+-- One frame's left and right in UIParent's units, and its top, or nil when
+-- it is hidden or smaller than MIN_SIZE (an empty holder).
 local function Read(frame, parentScale)
     if not frame.IsVisible(frame) then return nil end
     local left, bottom, width, height = frame:GetRect()
     if not (left and bottom and width and height) then return nil end
+    if width < TopEdge.MIN_SIZE or height < TopEdge.MIN_SIZE then return nil end
     local scale = frame:GetEffectiveScale() / parentScale
     return left * scale, (left + width) * scale, (bottom + height) * scale
+end
+
+-- The shown buttons of a frame that lists them (the buff frame's
+-- auraFrames): true and their left, right and top together, or true alone
+-- when none is shown. False when a button can't be read.
+local function ReadButtons(list, parentScale)
+    local left, right, top
+    for _, button in ipairs(list) do
+        if type(button) ~= "table" then return false end
+        local ok, l, r, t = pcall(Read, button, parentScale)
+        if not ok then return false end
+        if l then
+            left = left and math.min(left, l) or l
+            right = right and math.max(right, r) or r
+            top = top and math.max(top, t) or t
+        end
+    end
+    return true, left, right, top
+end
+
+-- Where one of the game's frames covers the top edge, or nil. A widget
+-- holder showing no widgets covers nothing; a buff frame covers only the
+-- buffs it shows.
+local function Place(frame, parentScale)
+    if not frame.IsVisible(frame) then return nil end
+    local count = frame.numWidgetsShowing
+    if type(count) == "number" and count <= 0 then return nil end
+    local list = frame.auraFrames
+    if type(list) == "table" then
+        local readable, left, right, top = ReadButtons(list, parentScale)
+        if readable then return left, right, top end
+    end
+    return Read(frame, parentScale)
 end
 
 --- The game frames shown at the top edge: each one whose top is within
@@ -77,7 +113,7 @@ function TopEdge.Blockers(band)
     for _, name in ipairs(TopEdge.FRAMES) do
         local frame = rawget(_G, name)
         if type(frame) == "table" then
-            local ok, left, right, top = pcall(Read, frame, parentScale)
+            local ok, left, right, top = pcall(Place, frame, parentScale)
             if ok and left and top >= screenTop - band then
                 list[#list + 1] = { name = name, left = left, right = right }
             end
