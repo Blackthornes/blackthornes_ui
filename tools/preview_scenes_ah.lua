@@ -94,4 +94,43 @@ scenes["ah-buy"] = {
     end,
 }
 
+-- Mockup 12's bags: name, quality, count, value each.
+local BAGS = {
+    { 15, 20, 392 }, { 13, 37, 281 }, { 4, 6, 58 }, { 7, 1, 216 }, { 6, 4, 190 }, { 14, 2, 309 }, { 16, 1, 322 },
+}
+
+scenes["ah-sell"] = {
+    mockup = "12-glass-gold-ah-sell.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake = Load(env)
+        local values = {}
+        for i, b in ipairs(BAGS) do
+            local id = 9000 + b[1]
+            fake.Bag(math.floor((i - 1) / 16), (i - 1) % 16 + 1, id, b[2])
+            values[id] = b[3]
+        end
+        _G.BlackthornesTS_API.GetPrice = function(id) return values[id] end
+        local Window, Sell = ns.AuctionWindow, ns.AuctionSell
+        Window:SelectTab("sell")
+        Sell.bagSort = nil
+        for _, row in ipairs(Sell.bags.rows) do
+            if row.data and row.data.name == "Copper Bar" then Sell:Pick(row.data) end
+        end
+        env.RunTimers(2)
+        fake.commodities[9015] = {
+            { unitPrice = 349, quantity = 20 }, { unitPrice = 350, quantity = 200 }, { unitPrice = 355, quantity = 1205 },
+            { unitPrice = 360, quantity = 2000 }, { unitPrice = 375, quantity = 40, containsOwnerItem = true, numOwnerItems = 40 },
+            { unitPrice = 399, quantity = 360 },
+        }
+        env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 9015)
+        ns.AuctionSelling:SetPrice(348, true)
+        Sell:FillForm()
+        local box = Sell.price.boxes[3]
+        box:GetScript("OnEditFocusGained")(box)
+        env.RunTimers(0.1)
+    end,
+}
+
 return scenes
