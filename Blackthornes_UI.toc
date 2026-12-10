@@ -22,3 +22,4 @@ UI\Theme.lua
 UI\Glass.lua
 Logic\TopEdge.lua
 UI\Bar.lua
+UI\XPLine.lua
