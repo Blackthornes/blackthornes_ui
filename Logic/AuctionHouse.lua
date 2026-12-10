@@ -7,7 +7,9 @@
 -- the same way while ours is open: the one sister panel we may fade. The
 -- window Tradeskills opens by itself for the auction house (its own, or the
 -- one window) is closed by Tradeskills' own close for that, as ours stands
--- in for it; one the player opened stays (the owner, 2026-12-10).
+-- in for it; one the player opened stays (the owner, 2026-12-10). Its
+-- Auction House tab, which holds the drawer, is off its row while ours is
+-- open (the owner, 2026-12-10).
 -- Closing ours closes the auction house.
 --
 -- "Use the Game's Auction House:" (db.useGameAH) turns ours off: the game's
@@ -67,6 +69,13 @@ local function CoverDrawer()
     Veil:Cover(drawer)
 end
 
+-- Tradeskills' Auction House tab holds the drawer, so it would be empty
+-- while ours is open: off its row then, back after (the owner, 2026-12-10).
+local function KeepOffTab(on, putBack)
+    local ts = TS()
+    if ts and ts.KeepOffAuctionTab then ns.Try(ts.KeepOffAuctionTab, ts, on, putBack) end
+end
+
 -- Tradeskills' window opened for the auction house, closed by its own close.
 local function CloseTradeskillsWindow()
     local ts = TS()
@@ -102,6 +111,7 @@ function AH:Cover()
         Veil:Cover(game)
     end
     CoverDrawer()
+    KeepOffTab(true)
 end
 
 --- Puts the game's window and the drawer back as they were.
@@ -111,6 +121,9 @@ function AH:Uncover()
     local game = self:GameFrame()
     if game then Veil:Uncover(game) end
     UncoverDrawer()
+    -- Still at the auction house (the switch, an error): the drawer shows
+    -- in Tradeskills' Auction House tab again, so it opens again.
+    KeepOffTab(false, self.open)
 end
 
 --- Shows ours or the game's, as the switch and this visit say.
