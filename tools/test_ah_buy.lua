@@ -261,6 +261,31 @@ Click(Buy.filterButton)
 suite.check("Filter again closes it", not menu:IsShown())
 suite.check("defaults: the button is plain again", Buy.filterButton.style == "plain")
 
+-- Enter in a Level Range box keeps the level, closes the menu and searches
+-- with it. In game it searched with the menu still open over the results and
+-- the box still being typed in, so the level looked lost.
+Click(Buy.filterButton)
+suite.check("the menu is as solid as the window", menu.bodyAlpha >= 0.95, menu.bodyAlpha)
+env.Type(Buy.minLevel, "20")
+Buy.minLevel:SetFocus()
+local sent = fake.Count("SendBrowseQuery")
+Buy.minLevel:GetScript("OnEnterPressed")(Buy.minLevel)
+env.RunTimers(2.5)
+suite.check("Enter closes the menu", not menu:IsShown())
+suite.check("and stops typing in the box", not Buy.minLevel:HasFocus())
+suite.check("the level is kept", Buy.minLevel:GetText() == "20" and Buy.filterButton.style == "picked")
+query = fake.Called("SendBrowseQuery")[1]
+suite.check("Enter searches with it", fake.Count("SendBrowseQuery") == sent + 1
+    and query.minLevel == 20 and query.maxLevel == 0)
+Click(Buy.filterButton)
+suite.check("it is still there when the menu opens again", Buy.minLevel:GetText() == "20")
+Buy.minLevel:SetFocus()
+Buy.minLevel:GetScript("OnTabPressed")(Buy.minLevel)
+suite.check("Tab goes to the other box", Buy.maxLevel:HasFocus() and not Buy.minLevel:HasFocus())
+Buy.maxLevel:ClearFocus()
+Click(Buy.resetButton)
+Click(Buy.filterButton)
+
 -- Without Tradeskills the Value column takes no room.
 _G.BlackthornesTS, _G.BlackthornesTS_API = nil, nil
 Buy:Redraw()
