@@ -10,8 +10,10 @@
 -- Sizes are written as the mockups' 4K pixels and turned into game units by
 -- Theme.S, so the whole look is tuned in game with one number,
 -- PIXELS_PER_UNIT. At the owner's UI scale on his 4K screen one game unit is
--- about 2.46 screen pixels (measured from his screenshot, where the
--- Equipment quest panel, 250 units wide, spans 614 pixels). A player with
+-- 1.8 screen pixels: the game's smallest UI scale, where the screen is 1200
+-- units tall. It was measured from the bar itself in his game (22.8 units
+-- drew 41 pixels when this number was a guessed 2.456). The mockups' text,
+-- 22 pixels, is then 12 units, the game's own text size, so a player with
 -- another UI scale gets the bar bigger or smaller with the rest of the game.
 
 local _, ns = ...
@@ -19,7 +21,7 @@ local _, ns = ...
 local Theme = {}
 ns.Theme = Theme
 
-Theme.PIXELS_PER_UNIT = 2.456
+Theme.PIXELS_PER_UNIT = 1.8
 
 --- Mockup pixels (at 4K) to game units.
 function Theme.S(px)

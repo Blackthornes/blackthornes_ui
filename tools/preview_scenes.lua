@@ -67,8 +67,9 @@ local function Words() return setmetatable({}, { __index = function(_, k) return
 local function Sisters(env)
     env.class, env.xp, env.xpMax = "WARRIOR", 90, 1000
     _G.GetXPExhaustion = function() return 65 end
-    env.GameFrame("BuffFrame", 1240, env.SCREEN_H - 40, 130, 40)
-    env.GameFrame("MinimapCluster", 1384, env.SCREEN_H - 200, 179, 200)
+    local k = K(env)
+    env.GameFrame("BuffFrame", 3050 / k, env.SCREEN_H - 110 / k, 310 / k, 110 / k)
+    env.GameFrame("MinimapCluster", 3400 / k, env.SCREEN_H - 480 / k, 440 / k, 480 / k)
     _G.BlackthornesFarmer = {
         L = Words(), db = {},
         TrackerUI = { PerHour = function() return 193000 end },

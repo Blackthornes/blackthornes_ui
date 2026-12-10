@@ -55,7 +55,15 @@ suite.check("under a gold shows silver and copper", Text("farmer.hour") == "42s 
 perHour = nil
 env.Fire("LOOT_CLOSED")
 env.RunTimers(1)
-suite.check("no rate yet: hidden", Text("farmer.hour") == nil)
+suite.check("no rate yet: it says Kills & Loot, still first", Text("farmer.hour") == "Kills & Loot", Text("farmer.hour"))
+local list = Readouts.list
+local firstFarmer
+for _, def in ipairs(list) do if def.group == "farmer" then firstFarmer = def.key; break end end
+suite.check("Kills & Loot comes before the level readout", firstFarmer == "farmer.hour", firstFarmer)
+local w = Readouts.widgets["farmer.hour"]
+calls = {}
+w:GetScript("OnClick")(w, "LeftButton")
+suite.check("with no rate a click still shows or hides Kills & Loot", calls[1] and calls[1]:find("tracker") ~= nil, calls[1])
 perHour = 193000
 env.Fire("LOOT_CLOSED")
 env.RunTimers(1)
