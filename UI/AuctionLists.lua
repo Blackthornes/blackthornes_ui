@@ -1,0 +1,488 @@
+--------------------------------------------------------------------------------
+-- UI/AuctionLists.lua: the Lists tab, Tradeskills' shopping lists in our
+-- auction house (shown only when Tradeskills is loaded).
+--
+-- Left: every list, as Tradeskills keeps them: what the craft queue needs,
+-- the crates in your bags, your own lists and your other account's, with New
+-- List and Paste a List above. Right: the list picked, its tools (Rename,
+-- Copy, Rules, Delete; Save as a list for the queue), a row per item (Have,
+-- Want, Cost, Search, and an x on your own lists), Add Item: at the foot of
+-- your own lists, then Total: and Search All.
+--
+-- Search looks the item up on our Buy tab and opens it there; Search All
+-- looks up every item still needed. Tradeskills' own code keeps the lists
+-- (Read/Tradeskills.lua); this file only draws them.
+--------------------------------------------------------------------------------
+
+local _, ns = ...
+local L = ns.L
+
+local Lists = ns.NewModule("AuctionLists")
+local Theme, Glass = ns.Theme, ns.Glass
+local Z = Theme.sizes
+local S = Theme.S
+
+local function TS() return ns.Read and ns.Read.Tradeskills end
+local function Window() return ns.AuctionWindow end
+
+local PICKER_LEFT, PICKER_WIDTH = S(14), S(470)
+local RIGHT_LEFT = S(510)
+local TOP = S(90)
+local BOTTOM = S(1110)
+local BUTTON = S(52)
+
+local function Big(n)
+    local fn = rawget(_G, "BreakUpLargeNumbers")
+    if type(fn) == "function" then
+        local ok, text = pcall(fn, n)
+        if ok then return text end
+    end
+    return tostring(n)
+end
+
+local function ItemInfo(itemID)
+    local name, _, quality = ns.CallGlobal("GetItemInfo", itemID)
+    local item = rawget(_G, "C_Item")
+    local icon
+    if type(item) == "table" and type(item.GetItemIconByID) == "function" then
+        local ok, value = pcall(item.GetItemIconByID, itemID)
+        if ok then icon = value end
+    end
+    return name, quality, icon
+end
+
+local function QualityColor(quality)
+    local colors = rawget(_G, "ITEM_QUALITY_COLORS")
+    local color = type(colors) == "table" and quality and colors[quality]
+    if type(color) == "table" and color.r then return color.r, color.g, color.b end
+    return Theme.Unpack("text")
+end
+
+local function Tip(owner, words)
+    local tip = rawget(_G, "GameTooltip")
+    if type(tip) ~= "table" or not words then return end
+    tip:SetOwner(owner, "ANCHOR_TOP")
+    tip:SetText(words, 1, 1, 1, 1, true)
+    tip:Show()
+end
+
+local function TipLeave()
+    local tip = rawget(_G, "GameTooltip")
+    if type(tip) == "table" then tip:Hide() end
+end
+
+local function Hover(control, words)
+    if not words then return end
+    control:HookScript("OnEnter", function(self) Tip(self, words) end)
+    control:HookScript("OnLeave", TipLeave)
+end
+
+local function Say(text)
+    if type(text) == "string" and text ~= "" then ns.Print(text) end
+end
+
+--------------------------------------------------------------------------------
+-- The picked list
+--------------------------------------------------------------------------------
+
+function Lists:Picked()
+    for _, group in ipairs(self.groups or {}) do
+        if group.key == self.pickedKey then return group end
+    end
+    return self.groups and self.groups[1] or nil
+end
+
+--------------------------------------------------------------------------------
+-- Item rows
+--------------------------------------------------------------------------------
+
+local function MakeItemRow(row)
+    local ts = TS()
+    local remove = Glass.Button(row, "x", { width = S(42), height = S(42), size = Z.fontSmall })
+    remove:SetPoint("RIGHT", row, "RIGHT", -Z.rowPad, 0)
+    remove:SetScript("OnClick", function()
+        local group = Lists:Picked()
+        if row.data and group and group.own then
+            TS():RemoveItem(group.index, row.data.itemID)
+            Lists:Draw()
+        end
+    end)
+    Hover(remove, ts:Words("Take this off the list."))
+    row.remove = remove
+
+    local search = Glass.Button(row, ts:Words("Search"), { height = S(44), size = Z.fontSmall })
+    search:SetPoint("RIGHT", remove, "LEFT", -S(12), 0)
+    search:SetScript("OnClick", function()
+        if row.data then ns.AuctionBuy:SearchItems({ row.data.itemID }) end
+    end)
+    row.search = search
+
+    -- How many you want, a box on your own lists.
+    local want = Glass.Input(row, { numeric = true, width = S(130), height = S(44), size = Z.fontSmall })
+    want:SetJustifyH("RIGHT")
+    want:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    want:HookScript("OnEditFocusLost", function(self)
+        local group = Lists:Picked()
+        local n = tonumber(self:GetText())
+        if row.data and group and group.own and n and n > 0 and n ~= row.data.want then
+            TS():SetWant(group.index, row.data.itemID, n)
+            Lists:Draw()
+        end
+    end)
+    row.want = want
+end
+
+local function FillItemRow(row, line)
+    local group = Lists:Picked()
+    local own = group ~= nil and group.own == true
+    local name, quality, icon = ItemInfo(line.itemID)
+    row.icon:SetTexture(icon)
+    row.cells.name:SetText(name or ("#" .. tostring(line.itemID)))
+    row.cells.name:SetTextColor(QualityColor(quality))
+    row.cells.have:SetText(Big(line.have or 0))
+    row.want:SetShown(own)
+    row.want:ClearAllPoints()
+    row.want:SetPoint("RIGHT", row.cells.want, "RIGHT", 0, 0)
+    if own then
+        if not row.want:HasFocus() then row.want:SetText(tostring(line.want or 0)) end
+        row.cells.want:SetText("")
+    else
+        row.cells.want:SetText(Big(line.want or 0))
+    end
+    local ts = TS()
+    if (line.need or 0) <= 0 then
+        row.cells.cost:SetText(ts:Words("Got"))
+        row.cells.cost:SetTextColor(Theme.Unpack("good"))
+    elseif line.cost then
+        row.cells.cost:SetText(Glass.Coins(line.cost) or "")
+        row.cells.cost:SetTextColor(Theme.Unpack("text"))
+    else
+        row.cells.cost:SetText(ts:Words("no price"))
+        row.cells.cost:SetTextColor(Theme.Unpack("muted"))
+    end
+    row.search:SetShown(ts:CanSearchLine(line))
+    row.remove:SetShown(own)
+end
+
+local function ItemEnter(row, line)
+    local tip = rawget(_G, "GameTooltip")
+    if type(tip) ~= "table" then return end
+    tip:SetOwner(row, "ANCHOR_RIGHT")
+    if type(tip.SetItemByID) == "function" then pcall(tip.SetItemByID, tip, line.itemID) end
+    tip:Show()
+end
+
+--------------------------------------------------------------------------------
+-- Building
+--------------------------------------------------------------------------------
+
+function Lists:Build(page)
+    self.page = page
+    local ts = TS()
+
+    local newList = Glass.Button(page, ts:Words("New List"), { height = BUTTON, size = Z.fontSmall })
+    newList:SetPoint("TOPLEFT", page, "TOPLEFT", PICKER_LEFT, -TOP)
+    newList:SetScript("OnClick", function() Lists:StartNaming("new") end)
+    Hover(newList, ts:Words("Make a list, then add items to it."))
+    self.newList = newList
+    local paste = Glass.Button(page, ts:Words("Paste a List"), { height = BUTTON, size = Z.fontSmall })
+    paste:SetPoint("LEFT", newList, "RIGHT", S(12), 0)
+    paste:SetScript("OnClick", function() Lists:StartNaming("paste") end)
+    Hover(paste, ts:Words("Makes a new list from a line someone copied with Copy."))
+    self.paste = paste
+
+    local picker = Glass.List(page, {
+        noHeading = true,
+        columns = {
+            { key = "name", label = "" },
+            { key = "count", label = "", width = S(130), align = "RIGHT" },
+        },
+        fill = function(row, group)
+            row.cells.name:SetText(group.name)
+            row.cells.name:SetTextColor(Theme.Unpack(group.key == Lists.pickedKey and "accentHi" or "label"))
+            row.cells.count:SetText(#group.lines > 0 and Big(#group.lines) or "")
+            row.cells.count:SetTextColor(Theme.Unpack("muted"))
+        end,
+        onClick = function(_, group)
+            Lists.pickedKey = group.key
+            Lists.naming = nil
+            Lists.armedDelete = nil
+            Lists:Draw()
+        end,
+    })
+    picker:SetPoint("TOPLEFT", page, "TOPLEFT", PICKER_LEFT, -(TOP + BUTTON + S(18)))
+    picker:SetSize(PICKER_WIDTH, BOTTOM - TOP - BUTTON - S(18))
+    picker:SetPicked(function(group) return group.key == Lists.pickedKey end)
+    self.picker = picker
+
+    -- The picked list's name, or the naming row in its place.
+    local title = Glass.Text(page, Z.fontItem, "text")
+    title:SetPoint("TOPLEFT", page, "TOPLEFT", RIGHT_LEFT + S(18), -(TOP + S(6)))
+    title:SetJustifyH("LEFT")
+    self.title = title
+
+    local nameLabel = Glass.Text(page, Z.fontRow, "label")
+    nameLabel:SetPoint("TOPLEFT", page, "TOPLEFT", RIGHT_LEFT + S(18), -(TOP + S(14)))
+    nameLabel:SetText(ts:Words("List Name:"))
+    self.nameLabel = nameLabel
+    local nameBox = Glass.Input(page, { width = S(720), height = BUTTON, size = Z.fontRow })
+    nameBox:SetPoint("LEFT", nameLabel, "RIGHT", S(18), 0)
+    nameBox:SetScript("OnEnterPressed", function() Lists:FinishNaming() end)
+    self.nameBox = nameBox
+    local make = Glass.Button(page, ts:Words("Make List"), { main = true, height = BUTTON, size = Z.fontSmall })
+    make:SetPoint("LEFT", nameBox, "RIGHT", S(14), 0)
+    make:SetScript("OnClick", function() Lists:FinishNaming() end)
+    self.make = make
+    local cancel = Glass.Button(page, ts:Words("Cancel"), { height = BUTTON, size = Z.fontSmall })
+    cancel:SetPoint("LEFT", make, "RIGHT", S(12), 0)
+    cancel:SetScript("OnClick", function() Lists.naming = nil Lists:Draw() end)
+    self.cancel = cancel
+    self.namingParts = { nameLabel, nameBox, make, cancel }
+
+    -- The list's tools, at the right end of its name.
+    local function Tool(words, hover, onClick)
+        local button = Glass.Button(page, ts:Words(words), { height = BUTTON, size = Z.fontSmall })
+        button:SetScript("OnClick", onClick)
+        Hover(button, hover and ts:Words(hover) or nil)
+        return button
+    end
+    self.tools = {
+        rename = Tool("Rename", nil, function() Lists:StartNaming("rename") end),
+        copy = Tool("Copy", "Gives you a line of text to paste in chat or Discord. Paste a list turns it back into a list.",
+            function() Lists:StartNaming("copy") end),
+        rules = Tool("Rules", "Set prices and amounts for everything on this list.", function(button)
+            local group = Lists:Picked()
+            if group and group.own then TS():ToggleRules(group.index, button) end
+        end),
+        delete = Tool("Delete", "Deletes this list. Click twice to be sure.", function() Lists:Delete() end),
+        save = Tool("Save as a list", "Saves a copy of what the queue needs now as a list you can change.",
+            function() Lists:StartNaming("save") end),
+    }
+
+    local items = Glass.List(page, {
+        icon = true,
+        columns = {
+            { key = "name", label = L["Item"] },
+            { key = "have", label = ts:Words("Have"), width = S(160), align = "RIGHT" },
+            { key = "want", label = L["Want"], width = S(180), align = "RIGHT" },
+            { key = "cost", label = L["Cost"], width = S(250), align = "RIGHT" },
+            { key = "act", label = "", width = S(300) },
+        },
+        make = MakeItemRow,
+        fill = FillItemRow,
+        onClick = function(_, line)
+            if ns.CallGlobal("IsModifiedClick") then
+                local _, link = ns.CallGlobal("GetItemInfo", line.itemID)
+                if link then ns.CallGlobal("HandleModifiedItemClick", link) end
+            end
+        end,
+        onEnter = ItemEnter,
+        onLeave = TipLeave,
+    })
+    items:SetPoint("TOPLEFT", page, "TOPLEFT", RIGHT_LEFT, -(TOP + BUTTON + S(18)))
+    items:SetSize(S(2866) - RIGHT_LEFT, BOTTOM - TOP - BUTTON - S(18) - S(90))
+    self.items = items
+
+    -- The foot: Add Item: on your own lists; Total: and Search All.
+    local addLabel = Glass.Text(page, Z.fontRow, "label")
+    addLabel:SetPoint("BOTTOMLEFT", page, "TOPLEFT", RIGHT_LEFT + S(18), -(BOTTOM - S(16)))
+    addLabel:SetText(ts:Words("Add Item:"))
+    self.addLabel = addLabel
+    local addBox = Glass.Input(page, { width = S(640), height = BUTTON, size = Z.fontRow })
+    addBox:SetPoint("LEFT", addLabel, "RIGHT", S(18), 0)
+    addBox:SetScript("OnEnterPressed", function() Lists:AddTyped() end)
+    Hover(addBox, ts:Words("Type a name, or Shift-click an item"))
+    self.addBox = addBox
+    local add = Glass.Button(page, ts:Words("Add"), { height = BUTTON, size = Z.fontSmall })
+    add:SetPoint("LEFT", addBox, "RIGHT", S(12), 0)
+    add:SetScript("OnClick", function() Lists:AddTyped() end)
+    self.add = add
+
+    local searchAll = Glass.Button(page, ts:Words("Search All"), { main = true, height = S(60) })
+    searchAll:SetPoint("BOTTOMRIGHT", page, "TOPLEFT", S(2866), -BOTTOM)
+    searchAll:SetScript("OnClick", function() Lists:SearchAll() end)
+    self.searchAll = searchAll
+    local total = Glass.Text(page, Z.fontRow, "text")
+    total:SetPoint("RIGHT", searchAll, "LEFT", -S(28), 0)
+    self.total = total
+    local totalLabel = Glass.Text(page, Z.fontRow, "label")
+    totalLabel:SetPoint("RIGHT", total, "LEFT", -S(14), 0)
+    totalLabel:SetText(ts:Words("Total:"))
+    self.totalLabel = totalLabel
+
+    -- Shift-click an item anywhere while one of your lists shows: it goes in
+    -- the Add Item: box, as Tradeskills' own list does.
+    local hook = rawget(_G, "hooksecurefunc")
+    if type(hook) == "function" and type(rawget(_G, "ChatEdit_InsertLink")) == "function" then
+        pcall(hook, "ChatEdit_InsertLink", function(link)
+            if Window():Showing("lists") and Lists.addBox:IsShown() and type(link) == "string" then
+                Lists.addBox:SetText(link)
+                Lists.addBox:SetFocus()
+            end
+        end)
+    end
+end
+
+--------------------------------------------------------------------------------
+-- Naming (New List, Rename, Save as a list), Copy and Paste
+--------------------------------------------------------------------------------
+
+function Lists:StartNaming(mode)
+    local group = self:Picked()
+    self.naming = mode
+    self.armedDelete = nil
+    local ts = TS()
+    local text = ""
+    if mode == "rename" and group then text = group.name end
+    if mode == "copy" and group and group.own then text = ts:ExportList(group.index) or "" end
+    self.nameBox:SetText(text)
+    local words = { new = "Make List", rename = "Save", save = "Save", paste = "Make List", copy = "Cancel" }
+    self.make:SetLabel(ts:Words(words[mode] or "Make List"))
+    self.nameLabel:SetText(ts:Words(mode == "paste" and "Paste a copied list here"
+        or mode == "copy" and "Press Ctrl+C to copy, then Escape" or "List Name:"))
+    self:Draw()
+    self.nameBox:SetFocus()
+    if mode == "copy" and self.nameBox.HighlightText then self.nameBox:HighlightText() end
+end
+
+function Lists:FinishNaming()
+    local mode = self.naming
+    local ts = TS()
+    local text = self.nameBox:GetText() or ""
+    local group = self:Picked()
+    local ok, why
+    if mode == "new" then
+        ok, why = ts:MakeList(text)
+        if ok then self.pickedIndex = ok end
+    elseif mode == "rename" and group and group.own then
+        ok, why = ts:RenameList(group.index, text)
+    elseif mode == "save" then
+        ok, why = ts:SaveQueue(text)
+        if ok then self.pickedIndex = ok end
+    elseif mode == "paste" then
+        ok, why = ts:ImportList(text)
+        if ok then self.pickedIndex = ok end
+    elseif mode == "copy" then
+        ok = true
+    end
+    if not ok then
+        Say(why)
+        return
+    end
+    self.naming = nil
+    self.nameBox:ClearFocus()
+    self:Draw()
+end
+
+--- Delete, twice to be sure: the first click reads Confirm.
+function Lists:Delete()
+    local group = self:Picked()
+    if not (group and group.own) then return end
+    if self.armedDelete ~= group.key then
+        self.armedDelete = group.key
+        self:Draw()
+        return
+    end
+    self.armedDelete = nil
+    TS():DeleteList(group.index)
+    self.pickedKey = nil
+    self:Draw()
+end
+
+function Lists:AddTyped()
+    local group = self:Picked()
+    if not (group and group.own) then return end
+    local ok, why = TS():AddItem(group.index, self.addBox:GetText() or "")
+    if not ok then
+        Say(why)
+        return
+    end
+    self.addBox:SetText("")
+    self:Draw()
+end
+
+function Lists:SearchAll()
+    local group = self:Picked()
+    if not group then return end
+    local ids = TS():SearchableIDs(group.lines)
+    if #ids == 0 then
+        Say(TS():Words("Nothing on this list to look for on the auction house."))
+        return
+    end
+    ns.AuctionBuy:SearchItems(ids)
+end
+
+--------------------------------------------------------------------------------
+-- Drawing
+--------------------------------------------------------------------------------
+
+function Lists:Draw()
+    if not self.page or not Window():Showing("lists") then return end
+    local ts = TS()
+    self.groups = ts:ListGroups()
+    -- A list just made or saved is picked by its index.
+    if self.pickedIndex then
+        for _, group in ipairs(self.groups) do
+            if group.own and group.index == self.pickedIndex then self.pickedKey = group.key end
+        end
+        self.pickedIndex = nil
+    end
+    local group = self:Picked()
+    self.pickedKey = group and group.key or nil
+    self.picker:SetData(self.groups)
+
+    local naming = self.naming ~= nil
+    for _, part in ipairs(self.namingParts) do part:SetShown(naming) end
+    self.title:SetShown(not naming)
+    self.title:SetText(group and group.name or "")
+
+    -- The tools for this kind of list, right to left from the window's edge.
+    local shown = {}
+    if not naming and group then
+        if group.own then shown = { "delete", "rules", "copy", "rename" } end
+        if group.queue and #group.lines > 0 then shown = { "save" } end
+    end
+    for _, button in pairs(self.tools) do button:Hide() end
+    local right = S(2866)
+    for _, key in ipairs(shown) do
+        local button = self.tools[key]
+        button:ClearAllPoints()
+        button:SetPoint("TOPRIGHT", self.page, "TOPLEFT", right, -TOP)
+        button:Show()
+        right = right - (button:GetWidth() or 0) - S(12)
+    end
+    self.tools.delete:SetLabel(ts:Words(self.armedDelete == (group and group.key) and "Confirm" or "Delete"))
+    self.title:SetPoint("TOPRIGHT", self.page, "TOPLEFT", right - S(18), -(TOP + S(6)))
+
+    local lines = group and group.lines or {}
+    self.items:SetData(lines)
+    self.items:SetEmpty(#lines == 0 and (group and group.own and ts:Words("Make a list, then add items to it.")
+        or ts:Words("That's everything on the list.")) or nil)
+
+    local own = group ~= nil and group.own == true
+    for _, part in ipairs({ self.addLabel, self.addBox, self.add }) do part:SetShown(own) end
+    local total = ts:ListTotal(lines)
+    self.total:SetText(Glass.Coins(total) or "")
+    self.total:SetShown(total > 0)
+    self.totalLabel:SetShown(total > 0)
+    self.searchAll:SetEnabled(#ts:SearchableIDs(lines) > 0)
+end
+
+function Lists:DrawSoon()
+    ns.Coalesce("auctionLists.draw", 0.1, function() Lists:Draw() end)
+end
+
+function Lists:OnLoad()
+    ns.RegisterEvent("BAG_UPDATE_DELAYED", function()
+        if Window():Showing("lists") then Lists:DrawSoon() end
+    end)
+end
+
+Window():RegisterTab("lists", {
+    order = 5,
+    label = function() return TS():Words("Lists") end,
+    when = function() return TS() ~= nil and TS():HasLists() end,
+    build = function(page) Lists:Build(page) end,
+    show = function() Lists:Draw() end,
+    hide = function() TipLeave() end,
+})

@@ -17,9 +17,13 @@ Locale\ruRU.lua
 Locale\zhCN.lua
 
 Core\Init.lua
+Core\AHQueue.lua
 
 UI\Theme.lua
 UI\Glass.lua
+UI\Veil.lua
+UI\List.lua
+UI\MoneyInput.lua
 UI\Duration.lua
 Logic\TopEdge.lua
 UI\Bar.lua
@@ -34,3 +38,18 @@ Read\Pets.lua
 Read\Butler.lua
 UI\Menu.lua
 UI\Settings.lua
+Logic\AuctionHouse.lua
+UI\AuctionWindow.lua
+Logic\AuctionSearch.lua
+UI\AuctionBuy.lua
+Logic\AuctionBuying.lua
+UI\AuctionBuyPane.lua
+Logic\SellBags.lua
+Logic\AuctionSelling.lua
+UI\AuctionReady.lua
+UI\AuctionSell.lua
+Logic\AuctionOwn.lua
+UI\AuctionOwn.lua
+UI\AuctionLists.lua
+UI\AuctionFavors.lua
+UI\AuctionSnipe.lua

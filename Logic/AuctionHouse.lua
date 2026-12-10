@@ -1,0 +1,155 @@
+--------------------------------------------------------------------------------
+-- Logic/AuctionHouse.lua: our auction house in place of the game's.
+--
+-- When the auction house opens, our window opens and the game's window
+-- (AuctionHouseFrame) is faded with its mouse off through Veil, never hidden,
+-- so the game keeps the auction house open. The Tradeskills drawer is faded
+-- the same way while ours is open: the one sister panel we may touch.
+-- Closing ours closes the auction house.
+--
+-- "Use the Game's Auction House:" (db.useGameAH) turns ours off: the game's
+-- window and the drawer come back as they were. So does any error inside
+-- our window, for the rest of that visit, so the player is never stuck.
+--------------------------------------------------------------------------------
+
+local _, ns = ...
+
+local AH = ns.NewModule("AuctionHouse")
+local Veil = ns.Veil
+
+AH.open = false
+
+local function Window() return ns.AuctionWindow end
+local function TS() return ns.Read and ns.Read.Tradeskills end
+
+--- Is ours the one in use (switch off, no error this visit)?
+function AH:IsOurs()
+    local db = ns.DB()
+    return db.useGameAH ~= true and not self.failedThisVisit
+end
+
+function AH:GameFrame()
+    local frame = rawget(_G, "AuctionHouseFrame")
+    if type(frame) == "table" and type(frame.SetAlpha) == "function" then return frame end
+    return nil
+end
+
+-- Covers the drawer again whenever Tradeskills shows it while ours is open.
+local hookedDrawers = setmetatable({}, { __mode = "k" })
+local function CoverDrawer()
+    local ts = TS()
+    local drawer = ts and ns.Try(ts.Drawer, ts)
+    if not drawer then return end
+    if not hookedDrawers[drawer] and type(drawer.HookScript) == "function" then
+        hookedDrawers[drawer] = true
+        pcall(drawer.HookScript, drawer, "OnShow", function(self)
+            if AH.covering then Veil:Cover(self) end
+        end)
+    end
+    Veil:Cover(drawer)
+end
+
+local function UncoverDrawer()
+    local ts = TS()
+    local drawer = ts and ns.Try(ts.Drawer, ts)
+    if drawer then Veil:Uncover(drawer) end
+end
+
+--- Fades the game's window and the drawer.
+function AH:Cover()
+    self.covering = true
+    local game = self:GameFrame()
+    if game then
+        if not self.hookedPost and type(game.SetPostItem) == "function" then
+            self.hookedPost = true
+            -- A bag item the game sends to its own Sell tab comes to ours.
+            pcall(hooksecurefunc, game, "SetPostItem", function(_, location)
+                if AH.covering and ns.AuctionSell and ns.AuctionSell.PickFromGame then
+                    AH:Guard(ns.AuctionSell.PickFromGame, ns.AuctionSell, location)
+                end
+            end)
+        end
+        Veil:Cover(game)
+    end
+    CoverDrawer()
+end
+
+--- Puts the game's window and the drawer back as they were.
+function AH:Uncover()
+    self.covering = false
+    local game = self:GameFrame()
+    if game then Veil:Uncover(game) end
+    UncoverDrawer()
+end
+
+--- Shows ours or the game's, as the switch and this visit say.
+function AH:Apply()
+    if not self.open then
+        self:Uncover()
+        return
+    end
+    if self:IsOurs() then
+        self:Guard(function()
+            AH:Cover()
+            Window():Open()
+        end)
+    else
+        if Window() then Window():HideQuietly() end
+        self:Uncover()
+    end
+end
+
+--- Runs fn(...) and falls back to the game's window if it raises.
+function AH:Guard(fn, ...)
+    local ok, err = pcall(fn, ...)
+    if not ok then self:Fallback(err) end
+    return ok
+end
+
+--- Something in ours went wrong: the game's window comes back at once and
+--- stays for the rest of this visit. The error still reaches the game's
+--- error handler.
+function AH:Fallback(err)
+    self.failedThisVisit = true
+    pcall(function() if Window() then Window():HideQuietly() end end)
+    self:Uncover()
+    local handler = ns.CallGlobal("geterrorhandler")
+    if type(handler) == "function" then pcall(handler, err) end
+end
+
+--- Our window was closed by the player: close the auction house.
+function AH:Close()
+    if not self.open then return end
+    local api = rawget(_G, "C_AuctionHouse")
+    if type(api) == "table" and type(api.CloseAuctionHouse) == "function" then
+        pcall(api.CloseAuctionHouse)
+    end
+end
+
+function AH:OnOpened()
+    self.open = true
+    self.failedThisVisit = false
+    self:Apply()
+    -- The game builds its window on the same event; look again once it has.
+    ns.Coalesce("auctionHouse.open", 0, function()
+        if AH.open and AH:IsOurs() then AH:Guard(AH.Cover, AH) end
+    end)
+end
+
+function AH:OnClosed()
+    if not self.open then return end
+    self.open = false
+    if Window() then pcall(Window().HideQuietly, Window()) end
+    self:Uncover()
+    self.failedThisVisit = false
+end
+
+function AH:OnLoad()
+    ns.RegisterEvent("AUCTION_HOUSE_SHOW", function() AH:OnOpened() end)
+    ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function() AH:OnClosed() end)
+    ns.RegisterEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(_, kind)
+        local types = rawget(_G, "Enum") and Enum.PlayerInteractionType
+        local auctioneer = type(types) == "table" and types.Auctioneer or 21
+        if kind == auctioneer then AH:OnClosed() end
+    end)
+end

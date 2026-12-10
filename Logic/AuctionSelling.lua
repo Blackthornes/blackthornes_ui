@@ -1,0 +1,339 @@
+--------------------------------------------------------------------------------
+-- Logic/AuctionSelling.lua: the Sell tab's item, its listings now, and
+-- putting it up.
+--
+-- Picking an item asks for its listings through the gate. Price Each starts
+-- at the lowest listing that is not the player's own, else Tradeskills'
+-- value, else blank, and stays as the player typed it once they type.
+-- Quantity starts at all of a commodity and one of an item.
+--
+-- Post goes straight from the player's click. PostCommodity and PostItem
+-- answer whether the game wants a confirm; when it does, the matching
+-- ConfirmPost call with the same values goes in the same click (the player
+-- already said yes with it). Their answer is not a success flag: the game's
+-- AUCTION_HOUSE_AUCTION_CREATED says it went up. Gear takes copper on
+-- Forever and is listed to the copper.
+--
+--   AuctionSelling:Pick(row)        -- a row from SellBags
+--   AuctionSelling:Listings()       -- { price, count, mine }
+--   AuctionSelling:SetPrice(copper, byPlayer)   :SetBid(copper)
+--   AuctionSelling:SetQuantity(n)   :Max()      :SetDuration(value)
+--   AuctionSelling:Durations()      -- { { value, label } } from the game's words
+--   AuctionSelling:Deposit()        :Total()    :CanPost()   :Post()
+--   AuctionSelling.OnChange = function(what) end   -- "item", "listings", "form", "posted"
+--------------------------------------------------------------------------------
+
+local _, ns = ...
+local L = ns.L
+
+local Selling = ns.NewModule("AuctionSelling")
+
+local KEY = "bui.sellSearch"
+
+-- Forever's auction house, as its own Sell tab offers: 2, 8 and 24 hours.
+local HOURS = { 2, 8, 24 }
+local WORDS = { "AUCTION_DURATION_ONE", "AUCTION_DURATION_TWO", "AUCTION_DURATION_THREE" }
+
+Selling.listings = {}
+Selling.token = 0
+
+local function Api() return rawget(_G, "C_AuctionHouse") end
+
+local function Call(name, ...)
+    local api = Api()
+    local fn = type(api) == "table" and api[name]
+    if type(fn) ~= "function" then return nil end
+    local ok, a, b = pcall(fn, ...)
+    if ok then return a, b end
+    return nil
+end
+
+local function Tell(what)
+    if Selling.OnChange then
+        local ok, err = pcall(Selling.OnChange, what)
+        if not ok then ns.Debug("selling redraw:", tostring(err)) end
+    end
+end
+
+local function TS() return ns.Read and ns.Read.Tradeskills end
+local function Bags() return ns.SellBags end
+
+local function Priority(kind)
+    local gate = ns.Gate()
+    local p = type(gate.PRIORITY) == "table" and gate.PRIORITY[kind]
+    return p or ({ urgent = 10, normal = 50 })[kind]
+end
+
+--------------------------------------------------------------------------------
+-- Durations
+--------------------------------------------------------------------------------
+
+--- The three lengths, named in the game's own words when they name these
+--- hours, else by the hour mark.
+function Selling:Durations()
+    local out = {}
+    for i, hours in ipairs(HOURS) do
+        local words = rawget(_G, WORDS[i])
+        if type(words) ~= "string" or not words:find("%f[%d]" .. hours .. "%f[%D]") then
+            words = L.Format("%dh", hours)
+        end
+        out[i] = { value = i, label = words, hours = hours }
+    end
+    return out
+end
+
+function Selling:Duration()
+    -- With Tradeskills loaded, its own length, so List, List Next and Post
+    -- all list for as long.
+    local ts = TS()
+    local theirs = ts and ts.Duration and ts:Duration()
+    if theirs then return theirs end
+    local db = ns.DB()
+    local value = tonumber(db.sellDuration) or 2
+    if value < 1 or value > 3 then value = 2 end
+    return value
+end
+
+function Selling:SetDuration(value)
+    value = tonumber(value)
+    if not value or value < 1 or value > 3 then return end
+    ns.DB().sellDuration = value
+    local ts = TS()
+    if ts and ts.Duration and ts:Duration() then ts:SetDuration(value) end
+    Tell("form")
+end
+
+--------------------------------------------------------------------------------
+-- The item
+--------------------------------------------------------------------------------
+
+--- How many of the item can go up now.
+function Selling:Available()
+    local item = self.item
+    if not item then return 0 end
+    local loc = Bags():Find(item.key) or item.location
+    local n = loc and tonumber(Call("GetAvailablePostCount", loc))
+    return n or item.count or 0
+end
+
+function Selling:Pick(row)
+    self.token = self.token + 1
+    local token = self.token
+    self.item = row
+    self.listings = {}
+    self.state = nil
+    self.priceTouched = false
+    self.bid = nil
+    self.price = nil
+    if not row then
+        Tell("item")
+        return
+    end
+    self.quantity = row.commodity and self:Available() or 1
+    local ts = TS()
+    self.price = ts and ts:Present() and ts:Price(row.itemID) or nil
+    self.state = "waiting"
+    Tell("item")
+    local key = row.itemKey
+    ns.Gate():Request({
+        name = "listings of the item to sell",
+        key = KEY,
+        priority = Priority("urgent"),
+        send = function()
+            if token ~= Selling.token then return true end
+            local api = Api()
+            local enum = rawget(_G, "Enum")
+            local order = type(enum) == "table" and type(enum.AuctionHouseSortOrder) == "table" and enum.AuctionHouseSortOrder
+            api.SendSearchQuery(key, { { sortOrder = order and order.Price or 0, reverseSort = false } }, true)
+            return true
+        end,
+        onGiveUp = function()
+            if token == Selling.token and Selling.state == "waiting" then
+                Selling.state = "done"
+                Tell("listings")
+            end
+        end,
+    })
+end
+
+local function ReadCommodities(itemID)
+    local rows = {}
+    for i = 1, tonumber(Call("GetNumCommoditySearchResults", itemID)) or 0 do
+        local info = Call("GetCommoditySearchResultInfo", itemID, i)
+        if type(info) == "table" then
+            rows[#rows + 1] = {
+                price = tonumber(info.unitPrice),
+                count = tonumber(info.quantity) or 0,
+                mine = info.containsOwnerItem == true or (tonumber(info.numOwnerItems) or 0) > 0,
+            }
+        end
+    end
+    return rows
+end
+
+local function ReadItems(key)
+    local rows = {}
+    for i = 1, tonumber(Call("GetNumItemSearchResults", key)) or 0 do
+        local info = Call("GetItemSearchResultInfo", key, i)
+        if type(info) == "table" then
+            rows[#rows + 1] = {
+                price = tonumber(info.buyoutAmount) or tonumber(info.bidAmount) or tonumber(info.minBid),
+                count = tonumber(info.quantity) or 1,
+                mine = info.containsOwnerItem == true,
+            }
+        end
+    end
+    return rows
+end
+
+local function Lowest(rows)
+    for _, row in ipairs(rows) do
+        if not row.mine and row.price and row.price > 0 then return row.price end
+    end
+    return nil
+end
+
+function Selling:OnListings(rows)
+    self.listings = rows
+    self.state = "done"
+    if not self.priceTouched then
+        local lowest = Lowest(rows)
+        if lowest then self.price = lowest end
+    end
+    Tell("listings")
+end
+
+function Selling:Listings() return self.listings end
+
+--------------------------------------------------------------------------------
+-- The form
+--------------------------------------------------------------------------------
+
+function Selling:SetPrice(copper, byPlayer)
+    copper = tonumber(copper)
+    if copper and copper <= 0 then copper = nil end
+    self.price = copper
+    if byPlayer then self.priceTouched = true end
+    Tell("form")
+end
+
+function Selling:SetBid(copper)
+    copper = tonumber(copper)
+    if copper and copper <= 0 then copper = nil end
+    self.bid = copper
+    Tell("form")
+end
+
+function Selling:SetQuantity(n)
+    n = math.max(0, math.floor(tonumber(n) or 0))
+    self.quantity = n
+    Tell("form")
+end
+
+function Selling:Max()
+    self:SetQuantity(self:Available())
+end
+
+function Selling:Deposit()
+    local item = self.item
+    if not item or (self.quantity or 0) <= 0 then return nil end
+    local duration = self:Duration()
+    if item.commodity then
+        return tonumber(Call("CalculateCommodityDeposit", item.itemID, duration, self.quantity))
+    end
+    local loc = Bags():Find(item.key) or item.location
+    return loc and tonumber(Call("CalculateItemDeposit", loc, duration, self.quantity)) or nil
+end
+
+function Selling:Total()
+    if not self.price or (self.quantity or 0) <= 0 then return nil end
+    return self.price * self.quantity
+end
+
+--- A starting bid is sent only for an item, and only under its price.
+function Selling:BidToSend()
+    if not self.item or self.item.commodity then return nil end
+    if self.bid and self.price and self.bid < self.price then return self.bid end
+    return nil
+end
+
+function Selling:CanPost()
+    local item = self.item
+    if not item or not self.price or self.price <= 0 then return false end
+    local quantity = self.quantity or 0
+    return quantity > 0 and quantity <= self:Available()
+end
+
+--- Puts the item up. From the player's click only.
+function Selling:Post()
+    if not self:CanPost() then return false end
+    local item = self.item
+    local loc = Bags():Find(item.key)
+    if not loc then return false end
+    local api = Api()
+    local duration, quantity, price = self:Duration(), self.quantity, self.price
+    local ok, needs
+    if item.commodity then
+        ok, needs = pcall(api.PostCommodity, loc, duration, quantity, price)
+        if ok and needs == true then
+            ok = pcall(api.ConfirmPostCommodity, loc, duration, quantity, price)
+        end
+    else
+        local bid = self:BidToSend()
+        ok, needs = pcall(api.PostItem, loc, duration, quantity, bid, price)
+        if ok and needs == true then
+            ok = pcall(api.ConfirmPostItem, loc, duration, quantity, bid, price)
+        end
+    end
+    ns.GateCall("NoteListing")
+    if not ok then
+        ns.Debug("the game refused the listing:", tostring(needs))
+        return false
+    end
+    self.posted = { key = item.key, quantity = quantity }
+    Tell("posted")
+    return true
+end
+
+--- After a listing went up: the bags and the listings again.
+function Selling:OnCreated()
+    local item = self.item
+    if not item then return end
+    local rows = Bags():Read()
+    local still
+    for _, row in ipairs(rows) do
+        if row.key == item.key then still = row end
+    end
+    if still then
+        local price, touched, bid = self.price, self.priceTouched, self.bid
+        self:Pick(still)
+        self.price, self.priceTouched, self.bid = price, touched, bid
+        Tell("form")
+    else
+        self:Pick(nil)
+    end
+    Tell("bags")
+end
+
+function Selling:Reset()
+    self.token = self.token + 1
+    self.item = nil
+    self.listings = {}
+    self.state = nil
+    ns.Try(function() ns.Gate():Cancel(KEY, true) end)
+end
+
+function Selling:OnLoad()
+    ns.RegisterEvent("COMMODITY_SEARCH_RESULTS_UPDATED", function(_, itemID)
+        local item = Selling.item
+        if item and item.commodity and item.itemID == itemID then Selling:OnListings(ReadCommodities(itemID)) end
+    end)
+    ns.RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED", function(_, key)
+        local item = Selling.item
+        if item and not item.commodity and ns.SellBags.Key(key) == item.key then
+            Selling:OnListings(ReadItems(item.itemKey))
+        end
+    end)
+    ns.RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED", function() Selling:OnCreated() end)
+    ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function() Selling:Reset() end)
+end

@@ -78,6 +78,7 @@ Theme.colors = {
     buttonText = Hex("#E8ECEF"),
     good = Hex("#55E08F"),
     bad = Hex("#FF6B5E"),
+    warn = Hex("#FFB25C"),      -- a hold or a wait (Tradeskills' notes)
 
     -- Money numbers, beside the game's own coin icons.
     gold = Hex("#FFD86B"),
@@ -106,6 +107,7 @@ Theme.colors = {
     pane = White(0.03),
     paneEdge = White(0.07),
     scrollThumb = White(0.22),
+    iconEdge = White(0.18),     -- the 1 px edge round an item icon
 
     -- Buttons and boxes.
     buttonTop = White(0.09),

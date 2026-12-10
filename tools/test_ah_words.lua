@@ -1,0 +1,72 @@
+-- The auction house in the long languages: German and Russian words in
+-- the form labels wrap inside their column, and buttons grow to fit.
+
+local env = dofile(lfs_cwd .. "/tools/testenv.lua")
+local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")
+local suite = env.NewSuite("ah_words")
+
+local function Words(text) return env.Plain(text or "") end
+
+for _, locale in ipairs({ "deDE", "ruRU", "frFR", "esES", "zhCN" }) do
+    local ns = env.Load(locale, { before = function()
+        fake.Install(env)
+        _G.BlackthornesTS = { Prices = { WatchScans = function() return true end }, UI = { TriggerScan = function() end }, Scanner = {} }
+        _G.BlackthornesTS_API = { version = 1, GetPrice = function() return 500 end }
+    end })
+    local L = ns.L
+    suite.check(locale .. ": translated", L["Auction House"] ~= "Auction House", L["Auction House"])
+    fake.Bag(0, 1, 2852, 1)
+    fake.Bag(0, 2, 2840, 20)
+    fake.Open()
+    local Window = ns.AuctionWindow
+    for _, key in ipairs({ "sell", "auctions", "bids", "buy" }) do Window:SelectTab(key) end
+
+    -- Every button fits its words.
+    local function Fits(button, name)
+        local label = button.label
+        local need = env.TextWidth(label._text, label._fontSize) + 2 * ns.Theme.S(10)
+        suite.check(locale .. ": " .. name .. " fits its words (" .. Words(label._text) .. ")",
+            (button:GetWidth() or 0) >= need, tostring(button:GetWidth()) .. " < " .. need)
+    end
+    local Buy, Sell, Own, Pane = ns.AuctionBuy, ns.AuctionSell, ns.AuctionOwnTabs, ns.AuctionBuyPane
+    Fits(Buy.filterButton, "Filter")
+    Fits(Buy.searchButton, "Search")
+    Fits(Buy.resetButton, "Reset")
+    Fits(Sell.maxButton, "Max")
+    Fits(Sell.postButton, "Post")
+    for i, b in ipairs(Sell.durationButtons) do Fits(b, "duration " .. i) end
+    Fits(Own.tabs.auctions.cancel, "Cancel")
+    Fits(Own.tabs.bids.bid, "Bid")
+    Fits(Own.tabs.bids.buyout, "Buy Now")
+    Fits(Pane.buyButton, "Buy Now")
+    Fits(Pane.bidButton, "the pane's Bid")
+    Fits(Pane.buyoutButton, "the pane's Buy Now")
+    Pane.buyButton:SetLabel(L["Confirm"])
+    Fits(Pane.buyButton, "Confirm")
+
+    -- Tabs fit their words.
+    for key, tab in pairs(Window.tabButtons) do
+        local need = env.TextWidth(tab.text._text, tab.text._fontSize)
+        suite.check(locale .. ": tab " .. key .. " fits", tab:GetWidth() >= need)
+    end
+
+    -- Form labels stay in their column: they wrap, never run under the boxes.
+    local function Stays(label, name)
+        local width = label:GetWidth() or 0
+        local words = env.TextWidth(label._text, label._fontSize)
+        suite.check(locale .. ": " .. name .. " stays in its column (" .. Words(label._text) .. ")",
+            words <= width or label._wordWrap == true, words .. " > " .. width)
+    end
+    for _, row in ipairs({ Sell.quantityRow, Sell.priceRow, Sell.bidRow, Sell.durationRow, Sell.depositRow, Sell.totalRow }) do
+        Stays(row.label, "Sell " .. Words(row.label._text))
+    end
+    Stays(Pane.quantityBox:GetParent().label, "the pane's Quantity")
+
+    -- Never "..." in place of words.
+    for _, text in ipairs(env.Texts(Window.frame)) do
+        suite.check(locale .. ": no cut words", not text:find("%.%.%.$"), text)
+    end
+    fake.Close()
+end
+
+suite.done()

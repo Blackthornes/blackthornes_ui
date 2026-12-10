@@ -9,6 +9,14 @@
 --   tradeskills.sold   "3 sold" since the last look (Logic/Sold.lua); a
 --                      click opens the Sales tab and clears the count
 --
+-- And what our auction house reads (Plan 2):
+--   TS:Gate()          Tradeskills' auction gate (AHQueue), shared with ours
+--   TS:Price(itemID)   Tradeskills' value for one, through its public call
+--                      (BlackthornesTS_API.GetPrice), or nil
+--   TS:Drawer()        its drawer at the auction house, faded while ours is
+--                      open (the one sister panel we may touch)
+--   TS:CanScan(), TS:Scan(), TS:IsScanning(), TS:WatchScans(fn)
+--
 -- Every call into Tradeskills is here and goes through ns.Read.
 --------------------------------------------------------------------------------
 
@@ -125,3 +133,902 @@ Readouts.Register({
         if ns.Sold then ns.Sold:Clear() end
     end,
 })
+
+--------------------------------------------------------------------------------
+-- At the auction house
+--------------------------------------------------------------------------------
+
+--- Tradeskills' gate for auction house requests, or nil.
+function TS:Gate()
+    local gate = Read.Field(G, "AHQueue")
+    if type(gate) == "table" and type(gate.Request) == "function" then return gate end
+    return nil
+end
+
+--- Tradeskills' value for one of `itemID`, in copper, or nil.
+function TS:Price(itemID)
+    if type(itemID) ~= "number" then return nil end
+    local ok, value = pcall(function()
+        local api = rawget(_G, "BlackthornesTS_API")
+        return type(api) == "table" and type(api.GetPrice) == "function" and api.GetPrice(itemID) or nil
+    end)
+    if not ok then return nil end
+    value = Read.Number(value)
+    if not value or value <= 0 then return nil end
+    return value
+end
+
+--- Tradeskills' drawer frame at the auction house, or nil.
+function TS:Drawer()
+    local frame = rawget(_G, "BlackthornesTSPostPanel")
+    if type(frame) == "table" and type(frame.SetAlpha) == "function" then return frame end
+    return nil
+end
+
+--- Can Tradeskills' scan be started from here?
+function TS:CanScan()
+    return self:Present() and type(Read.Field(G, "UI.TriggerScan")) == "function"
+end
+
+--- Starts Tradeskills' scan, or stops the one running (its own button's way).
+function TS:Scan()
+    if not self:CanScan() then return false end
+    Read.Call(G, "UI.TriggerScan")
+    return true
+end
+
+function TS:IsScanning()
+    local scanner = Read.Field(G, "Scanner")
+    if type(scanner) ~= "table" then return false end
+    return scanner.isScanning == true or scanner.scanQueued == true or scanner.browseQueued == true
+end
+
+--- fn() runs each time a Tradeskills scan finishes.
+function TS:WatchScans(fn)
+    return Read.Call(G, "Prices.WatchScans", fn) == true
+end
+
+--------------------------------------------------------------------------------
+-- Tradeskills' drawer tools in our auction house (Plan 3)
+--------------------------------------------------------------------------------
+--
+-- Tradeskills' own code does the work and gives the words; our tabs only draw
+-- them in glass. Its drawer stays built and faded while ours is open, so its
+-- Refresh keeps `PostPanel.shownLines` (what Ready to Sell shows) current.
+-- A missing call hides that one tool.
+
+--- Calls a sister function that takes no self, quietly; its values or nil.
+local function Plain(path, ...)
+    local fn = Read.Field(G, path)
+    if type(fn) ~= "function" then return nil end
+    local out = { n = 0 }
+    local function Keep(ok, ...)
+        out.n = select("#", ...)
+        for i = 1, out.n do out[i] = (select(i, ...)) end
+        return ok
+    end
+    if not Keep(pcall(fn, ...)) then return nil end
+    return unpack(out, 1, out.n)
+end
+TS.Plain = Plain
+
+--- Tradeskills' words for `key`, or the key itself.
+function TS:Words(key) return Words(key) end
+
+--- Tradeskills' words for a format `key`, filled in.
+function TS:Format(key, ...)
+    -- Tradeskills' own Format puts "%2$s ... %1$s" in order; use it first.
+    local own = Read.Field(G, "L.Format")
+    if type(own) == "function" then
+        local ok, text = pcall(own, key, ...)
+        if ok and type(text) == "string" then return text end
+    end
+    local pattern = Words(key)
+    local ok, text = pcall(string.format, pattern, ...)
+    if ok then return text end
+    local fallback = pcall(string.format, key, ...) and string.format(key, ...)
+    return fallback or key
+end
+
+local function Config(key)
+    return Read.Call(G, "Config.Get", key)
+end
+
+local function SetConfig(key, value)
+    Read.Call(G, "Config.Set", key, value)
+end
+
+local hooked = {}
+
+--- fn() runs after Tradeskills' module `module` runs its `method` (a plain
+--- after-hook; Tradeskills works the same). Hooked once per pair.
+function TS:After(module, method, fn)
+    local key = module .. ":" .. method
+    hooked[key] = hooked[key] or {}
+    local list = hooked[key]
+    local known = false
+    for _, each in ipairs(list) do if each == fn then known = true end end
+    if not known then list[#list + 1] = fn end
+    if list.on then return true end
+    local owner = Read.Field(G, module)
+    local hook = rawget(_G, "hooksecurefunc")
+    if type(owner) ~= "table" or type(owner[method]) ~= "function" or type(hook) ~= "function" then
+        return false
+    end
+    local ok = pcall(hook, owner, method, function()
+        for _, each in ipairs(list) do ns.Try(each) end
+    end)
+    list.on = ok or nil
+    return ok
+end
+
+--------------------------------------------------------------------------------
+-- Sell: Ready to Sell
+--------------------------------------------------------------------------------
+
+--- Can Ready to Sell be drawn and listed from here?
+function TS:HasSell()
+    return self:Present()
+        and type(Read.Field(G, "PostPanel.ListNext")) == "function"
+        and type(Read.Field(G, "PostPanel.ListRow")) == "function"
+        and type(Read.Field(G, "Posting.Request")) == "function"
+end
+
+--- Keeps the drawer's own view on Sell, so it works out Ready to Sell (it
+--- works out only the view it shows). Our window covers it either way.
+function TS:KeepSellView()
+    if not self:HasSell() then return end
+    if Read.Field(G, "PostPanel.view") ~= "sell" then Read.Call(G, "PostPanel.SetView", "sell") end
+end
+
+--- The rows Ready to Sell shows now, top first, or nil.
+function TS:SellLines()
+    if not self:HasSell() then return nil end
+    local lines = Read.Field(G, "PostPanel.shownLines")
+    if type(lines) ~= "table" then return nil end
+    local copy = {}
+    for i, line in ipairs(lines) do
+        if type(line) == "table" and type(line.itemID) == "number" then copy[#copy + 1] = line end
+        if i > 2000 then break end
+    end
+    return copy
+end
+
+--- fn() runs each time the drawer works its lists out again.
+function TS:WatchSell(fn)
+    return self:After("PostPanel", "Refresh", fn)
+end
+
+--- What the row's listing is doing (checking, asking, listing, listed,
+--- checked, missed) or nil.
+function TS:LineState(line)
+    if type(line) ~= "table" then return nil end
+    return Read.Call(G, "Posting.RowState", line.itemID)
+end
+
+--- The row's button words, as the drawer's List button reads.
+function TS:LineButton(line)
+    return Plain("PostPanel._PostLabel", line) or Words("List")
+end
+
+--- The row's note: text, color key, and whether it stands in place of the
+--- price line.
+function TS:LineNote(line)
+    return Plain("PostPanel._RowNote", line, self:LineState(line))
+end
+
+local function Money(copper)
+    return Glass.Coins(Read.Number(copper)) or ""
+end
+
+--- The row's price line and its color key: what is held back, Butler's wait,
+--- "Far under its usual price", or "5 of 20 @ 3s" with what it comes to.
+function TS:LineDetail(line)
+    if type(line) ~= "table" then return "", "muted" end
+    if line.held then return tostring(line.held), "accent", line.heldShort and tostring(line.heldShort) or nil end
+    local wait = line.butlerWait
+    if type(wait) == "table" or wait == true then
+        local tag = Words("Butler Says Wait")
+        local short = type(wait) == "table" and wait.short or nil
+        return short and (tag .. "   " .. tostring(short)) or tag, "warn", tag
+    end
+    local count = Read.Number(line.postQuantity) or 1
+    local most = Read.Number(line.maxQuantity) or Read.Number(line.count) or count
+    local each = Money(line.unitPrice)
+    local text = count < most and self:Format("%d of %d @ %s", count, most, each)
+        or self:Format("%d @ %s", count, each)
+    if line.priceBasis == "highest" then text = self:Format("%s (the most you set)", text) end
+    local short = text
+    local far = Read.Call(G, "Posting.FarUnderUsual", line.itemID, line.unitPrice, line.priceBasis == "chosen")
+    if far then
+        return text .. "   " .. Theme.Paint("warn", Words("Far under its usual price")), "muted", short
+    end
+    local total = Read.Number(line.postTotal)
+    if total and count > 1 then text = text .. "  =  " .. Money(total) end
+    if line.atALoss then return text, "bad", short end
+    return text, line.priceBasis == "chosen" and "accent" or "muted", short
+end
+
+--- The row's hover: Tradeskills' own List button words for it.
+function TS:LineHover(line)
+    if type(line) ~= "table" then return nil end
+    if line.held then return self:Format("%s. A click still lists it.", tostring(line.held)) end
+    local wait = line.butlerWait
+    if type(wait) == "table" then
+        return tostring(wait.reason or wait.short or Words("Butler Says Wait")) .. "\n" .. Words("Sell Anyway lists it at your price.")
+    end
+    if not Read.Number(line.unitPrice) then return nil end
+    local most = Read.Number(line.maxQuantity) or Read.Number(line.count) or 1
+    local text = self:Format("List %d of %d at %s each.", Read.Number(line.postQuantity) or 1, most, Money(line.unitPrice))
+    if Plain("PostPanel.HoldsBack", line) then text = text .. "\n" .. Words("Shift-click to list it anyway.") end
+    return text
+end
+
+--- Lists one row, as the drawer's List button does: List It answers its
+--- question, Sell Anyway tells Butler first, Shift lists it anyway.
+function TS:ListLine(line, shift)
+    if type(line) ~= "table" or not self:HasSell() then return false end
+    local asking = Read.Call(G, "Posting.AskingFor", line.itemID)
+    if asking then
+        Read.Call(G, "Posting.AcceptConfirm", asking)
+        return true
+    end
+    if line.butlerWait then Read.Call(G, "SisterKeeps.SellAnyway", line.itemID) end
+    Read.Call(G, "PostPanel.ListRow", line, shift and true or false)
+    return true
+end
+
+--- Skip, beside List It while "Ask Before Listing" asks on the row.
+function TS:SkipLine(line)
+    local asking = type(line) == "table" and Read.Call(G, "Posting.AskingFor", line.itemID)
+    if asking then Read.Call(G, "Posting.SkipConfirm", asking) end
+end
+
+--- The row's x: hides the item from Ready to Sell, as the drawer's does.
+function TS:HideLine(line)
+    if type(line) ~= "table" then return end
+    Read.Call(G, "Posting.SetIgnored", line.itemID, true)
+    local print = Read.Field(G, "Print")
+    if type(print) == "function" then
+        pcall(print, self:Format("ignored %s: it no longer shows on Ready to sell. Restore it under Ignored items in Settings.",
+            tostring(line.label or Words("that item"))))
+    end
+    Read.Call(G, "PostPanel.Refresh")
+end
+
+--- List Next: its words now, and whether it has anything to list.
+function TS:ListNextButton()
+    local label = Read.Field(G, "PostPanel.listAllLabel")
+    local count = Read.Number(Read.Field(G, "PostPanel.listAllCount")) or 0
+    if type(label) ~= "string" or label == "" then label = Words("List Next") end
+    return label, count > 0
+end
+
+function TS:ListNext()
+    if not self:HasSell() then return end
+    Read.Call(G, "PostPanel.ListNext")
+end
+
+--- Queue All (n), when Queue From Sell List has crafts to queue: n or 0.
+function TS:QueueAllCount()
+    local lines = Read.Field(G, "PostPanel.shownLines")
+    local rows = type(lines) == "table" and Read.Call(G, "PostPanel.QueueableRows", lines)
+    return type(rows) == "table" and #rows or 0
+end
+
+function TS:QueueAll() Read.Call(G, "PostPanel.QueueAll") end
+
+--- The switches on Sell: Tradeskills' saved keys, kept as they are there.
+local SWITCHES = {
+    losses = { key = "postHideLosses", label = "Hide Losses:",
+        hover = "Hides items that would sell for less than they cost, or less than a vendor pays." },
+    overcut = { key = "overcutting", label = "Overcutting:" },
+    crafted = { key = "postCraftedOnly", label = "Crafted Only:",
+        hover = "Shows only things your characters can make. List Next lists only these too." },
+    waiting = { key = "postShowWaiting", label = "Show Waiting:", onUnlessOff = true,
+        hover = "Sell Anyway lists it at your price." },
+}
+TS.SWITCHES = SWITCHES
+
+function TS:SwitchOn(which)
+    local switch = SWITCHES[which]
+    if not switch then return false end
+    local value = Config(switch.key)
+    if switch.onUnlessOff then return value ~= false end
+    return value == true
+end
+
+--- Can the switch be used now? Overcutting can't while List At is Average.
+function TS:SwitchUsable(which)
+    if which == "overcut" then return Config("listAt") ~= "average" end
+    return true
+end
+
+function TS:SwitchWords(which)
+    local switch = SWITCHES[which]
+    if not switch then return "", nil end
+    local hover = switch.hover and Words(switch.hover) or nil
+    if which == "overcut" then
+        local help = Read.Field(G, "Profit.OVERCUT_HELP")
+        hover = type(help) == "string" and help or nil
+    end
+    return Words(switch.label), hover
+end
+
+function TS:SetSwitch(which, on)
+    local switch = SWITCHES[which]
+    if not switch then return end
+    SetConfig(switch.key, on and true or false)
+    Read.Call(G, "PostPanel.Refresh")
+end
+
+--- How many items the player hid from Ready to Sell.
+function TS:HiddenCount()
+    local hidden = Read.Call(G, "Posting.GetIgnored")
+    return type(hidden) == "table" and #hidden or 0
+end
+
+--- Opens Tradeskills' Hidden list beside `anchor`.
+function TS:ToggleHidden(anchor)
+    Read.Call(G, "HiddenItemsWindow.Toggle", anchor)
+end
+
+--- How many rows Butler (or Tradeskills) asks to wait on.
+function TS:WaitingCount()
+    local lines = Read.Field(G, "PostPanel.waitingLines")
+    return type(lines) == "table" and #lines or 0
+end
+
+function TS:SellAllWaiting() Read.Call(G, "PostPanel.SellAllWaiting") end
+
+--- What everything on Ready to Sell would bring, held and noted rows left
+--- out, as the drawer adds it up.
+function TS:ReadyWorth(lines)
+    lines = lines or self:SellLines()
+    if not lines then return nil end
+    local total = 0
+    for _, line in ipairs(lines) do
+        if not line.noted and not line.held then total = total + (Read.Number(line.postTotal) or 0) end
+    end
+    return total
+end
+
+--- Ready to Sell's words when it is empty.
+function TS:SellEmptyText()
+    local text = Read.Call(G, "PostPanel.empty.GetText")
+    return type(text) == "string" and text ~= "" and text or nil
+end
+
+--- The listing length Tradeskills lists at (1, 2 or 3), or nil.
+function TS:Duration()
+    if not self:Present() then return nil end
+    local value = Read.Number(Config("postDuration"))
+    if value == 1 or value == 2 or value == 3 then return value end
+    return nil
+end
+
+function TS:SetDuration(value)
+    if not self:Present() then return end
+    SetConfig("postDuration", value)
+    Read.Call(G, "PostPanel.Refresh")
+end
+
+--------------------------------------------------------------------------------
+-- Auctions: Tradeskills' view of your auctions
+--------------------------------------------------------------------------------
+
+function TS:HasAuctions()
+    return self:Present()
+        and type(Read.Field(G, "MyAuctions.Rows")) == "function"
+        and type(Read.Field(G, "AuctionsView.DetailTexts")) == "function"
+end
+
+--- Tradeskills' rows for your auctions (undercut first, then the cheapest,
+--- then those no scan can judge, then your other characters'), or nil.
+function TS:AuctionRows()
+    if not self:HasAuctions() then return nil end
+    local rows, summary = Read.Call(G, "MyAuctions.Rows")
+    if type(rows) ~= "table" then return nil end
+    return rows, type(summary) == "table" and summary or nil
+end
+
+--- The row's line under its name: "20 @ 3s 48c  cheapest 3s 40c  8c under".
+function TS:AuctionDetail(row)
+    local texts = Plain("AuctionsView.DetailTexts", row)
+    if type(texts) == "table" and type(texts[1]) == "string" then return texts[1] end
+    return nil
+end
+
+--- The row's state at its right end ("Cheapest", "Overcut", "Cancelling",
+--- "Log in to cancel"), and its color key.
+function TS:AuctionBadge(row)
+    local text, color = Plain("AuctionsView.BadgeText", row)
+    if type(text) ~= "string" then return nil end
+    return text, color
+end
+
+--- How many of yours someone sells under now.
+function TS:UndercutCount(rows)
+    local n = 0
+    for _, row in ipairs(rows or {}) do
+        if row.mine and row.state == "undercut" and not row.cancelling then n = n + 1 end
+    end
+    return n
+end
+
+--- Cancels the auction undercut the most, from the click (Tradeskills'
+--- Cancel Next: one auction a click, as the game asks).
+function TS:CancelNext()
+    return Read.Call(G, "MyAuctions.CancelNext") == true
+end
+
+function TS:CanCheckPlaces()
+    return Read.Call(G, "MyAuctions.CanCheckPlaces") and true or false
+end
+
+--- Looks up each of your auctions to see how many sell before yours.
+function TS:CheckPlaces()
+    Read.Call(G, "MyAuctions.CheckPlaces")
+end
+
+--- fn() runs when Tradeskills reads your auctions again, cancels one or
+--- learns where one stands.
+function TS:WatchAuctions(fn)
+    local any = false
+    for _, method in ipairs({ "OnRead", "Cancel", "NotePlaces", "NoteMore" }) do
+        any = self:After("MyAuctions", method, fn) or any
+    end
+    return any
+end
+
+--------------------------------------------------------------------------------
+-- Lists: what the craft queue needs, the crates and your own shopping lists
+--------------------------------------------------------------------------------
+
+function TS:HasLists()
+    return self:Present()
+        and type(Read.Field(G, "ShoppingLists.Lines")) == "function"
+        and type(Read.Field(G, "ShoppingLists.QueueLines")) == "function"
+end
+
+-- A crate's line in a shopping list's shape.
+local function CrateLine(line)
+    return { itemID = line.itemID, want = line.needed or 0, have = line.have or 0,
+        need = line.shortfall or 0, unit = line.unitCost, cost = line.estimatedCost,
+        fromVendor = line.fromVendor, vendorLimited = line.vendorLimited }
+end
+
+local function Lines(value)
+    local out = {}
+    if type(value) ~= "table" then return out end
+    for _, line in ipairs(value) do
+        if type(line) == "table" and type(line.itemID) == "number" then out[#out + 1] = line end
+    end
+    return out
+end
+
+--- Every list, in Tradeskills' order: what the craft queue needs, the crates
+--- in your bags (when Tradeskills shows them), your own lists, and lists
+--- from your other account. Each: key, name, lines, and queue, crates, own
+--- (with its index) or linked.
+function TS:ListGroups()
+    if not self:HasLists() then return {} end
+    local out = {}
+    out[#out + 1] = { key = "queue", name = Words("From your craft queue"), queue = true,
+        lines = Lines(Read.Call(G, "ShoppingLists.QueueLines")) }
+    if Plain("PostPanel.ShowsCrates") then
+        local shopping = Read.Call(G, "PostPanel.ShoppingLines")
+        local crates, count = Read.Call(G, "PostPanel.CrateLines", shopping)
+        count = Read.Number(count) or 0
+        if count > 0 and type(crates) == "table" then
+            local lines = {}
+            for _, line in ipairs(Lines(crates)) do lines[#lines + 1] = CrateLine(line) end
+            out[#out + 1] = { key = "crates", name = self:Format("Waylaid Crates: %d", count), crates = true, lines = lines }
+        end
+    end
+    local readable = Read.Call(G, "ShoppingLists.Readable")
+    for _, held in ipairs(type(readable) == "table" and readable or {}) do
+        local list = held.list
+        if type(list) == "table" and type(list.name) == "string" then
+            out[#out + 1] = { key = "list:" .. tostring(list.id or held.index), index = held.index,
+                name = list.name, own = true, lines = Lines(Read.Call(G, "ShoppingLists.Lines", held.index)) }
+        end
+    end
+    local linked = Read.Call(G, "ShoppingLists.Linked")
+    for _, list in ipairs(type(linked) == "table" and linked or {}) do
+        if type(list.key) == "string" then
+            out[#out + 1] = { key = list.key, name = tostring(list.name or ""), linked = true,
+                lines = Lines(Read.Call(G, "ShoppingLists.LinkedLines", list.key)) }
+        end
+    end
+    return out
+end
+
+--- What is still to buy adds up to, and how many have no price yet.
+function TS:ListTotal(lines)
+    local total, unpriced = Plain("ShoppingLists.Total", lines or {})
+    return Read.Number(total) or 0, Read.Number(unpriced) or 0
+end
+
+--- Is the line worth looking for at the auction house?
+function TS:CanSearchLine(line)
+    return Plain("ShoppingLists.CanSearch", line) == true
+end
+
+--- The items on `lines` worth looking for.
+function TS:SearchableIDs(lines)
+    local ids = Plain("ShoppingLists.Searchable", lines or {})
+    return type(ids) == "table" and ids or {}
+end
+
+--- A version that moves whenever a list changes.
+function TS:ListsVersion()
+    return Read.Number(Read.Field(G, "ShoppingLists.version")) or 0
+end
+
+--- Makes a list: its index, or nil and why.
+function TS:MakeList(name) return Read.Call(G, "ShoppingLists.Make", name) end
+function TS:RenameList(index, name) return Read.Call(G, "ShoppingLists.Rename", index, name) end
+function TS:DeleteList(index) return Read.Call(G, "ShoppingLists.Delete", index) end
+--- Saves what the queue needs now as a list of its own.
+function TS:SaveQueue(name) return Read.Call(G, "ShoppingLists.SaveQueue", name) end
+
+--- Adds the item named in `text` (a name, a link or an item number) to an
+--- own list: true, or nil and why.
+function TS:AddItem(index, text)
+    local id = Plain("ShoppingLists.ResolveItem", text)
+    if type(id) ~= "number" then
+        return nil, Words("No item by that name yet. Shift-click it, or hover over it once and try again.")
+    end
+    return Read.Call(G, "ShoppingLists.Add", index, id, 1)
+end
+
+function TS:RemoveItem(index, itemID) return Read.Call(G, "ShoppingLists.Remove", index, itemID) end
+function TS:SetWant(index, itemID, want) return Read.Call(G, "ShoppingLists.SetWant", index, itemID, want) end
+
+--- Opens Tradeskills' Rules window for an own list, beside `anchor`.
+function TS:ToggleRules(index, anchor) Read.Call(G, "ListRulesUI.Toggle", index, anchor) end
+
+--- The line of text Copy gives for an own list, and the list a pasted line
+--- makes (its index, or nil and why).
+function TS:ExportList(index) return Read.Call(G, "ShoppingLists.Export", index) end
+function TS:ImportList(text) return Read.Call(G, "ShoppingLists.Import", text) end
+
+--------------------------------------------------------------------------------
+-- Snipe: Tradeskills' deal hunter
+--------------------------------------------------------------------------------
+--
+-- Snipe (Tradeskills' Logic/Snipe.lua) searches and buys; its view
+-- (UI/SnipeView.lua) sorts the finds and says what each Buy button does. A
+-- buy goes from the player's click on our button straight into Snipe's
+-- own Pay, the same as the drawer's.
+
+--- Can Snipe be drawn and run from here?
+function TS:HasSnipe()
+    return self:Present()
+        and type(Read.Field(G, "Snipe.Start")) == "function"
+        and type(Read.Field(G, "SnipeView.SortedFinds")) == "function"
+        and type(Read.Field(G, "SnipeView.RowBuyState")) == "function"
+end
+
+--- Snipe shows only while Tradeskills shows it (its Snipe tab setting).
+function TS:ShowsSnipe()
+    return self:HasSnipe() and Plain("PostPanel.ShowsSnipe") == true
+end
+
+--- The finds, in the order Snipe's own list shows them (it holds still
+--- while the mouse is on our list), or {}.
+function TS:SnipeFinds()
+    local rows = self:HasSnipe() and Read.Call(G, "SnipeView.SortedFinds")
+    local out = {}
+    if type(rows) ~= "table" then return out end
+    for _, find in ipairs(rows) do
+        if type(find) == "table" and type(find.itemID) == "number" then out[#out + 1] = find end
+    end
+    return out
+end
+
+--- How many finds came in while the list held still.
+function TS:SnipeNewCount()
+    return Read.Number(Read.Field(G, "SnipeView.newCount")) or 0
+end
+
+--- Holds the list still (the mouse is on it) or lets it go.
+function TS:SnipeHold(on)
+    Read.Call(G, "SnipeView.Hold", on and true or false)
+end
+
+--- Is the list holding still?
+function TS:SnipeHeld()
+    return Read.Field(G, "SnipeView.held") ~= nil
+end
+
+--- A click on a row, as the drawer's: asks for its price, or pays for it
+--- once known (never a right click).
+function TS:SnipeClickRow(find, mouse)
+    if type(find) ~= "table" then return end
+    Plain("SnipeView.ClickRow", find, nil, mouse or "LeftButton")
+end
+
+--- How much of a material's price time is left (0 to 1) and its find, or nil.
+function TS:SnipeHoldShare()
+    local share = Read.Number(Plain("SnipeView.HoldShare"))
+    if not share then return nil end
+    local pending = Read.Field(G, "Snipe.pending")
+    return share, type(pending) == "table" and pending.find or nil
+end
+
+function TS:SnipeRunning()
+    return Read.Call(G, "Snipe.IsRunning") == true
+end
+
+--- Our list shows, or stops showing: Snipe readies the top deal by our
+--- list's order, as it does for the drawer's.
+function TS:SnipeSeen(on)
+    local snipe = Read.Field(G, "Snipe")
+    if type(snipe) ~= "table" then return end
+    if not on then self:SnipeHold(false) end
+    pcall(function()
+        snipe.viewShown = on and true or false
+        snipe.topFn = on and function() return TS:SnipeFinds()[1] end or nil
+    end)
+    if on then Read.Call(G, "Snipe.ReadySoon") end
+end
+
+--- fn() runs each time Snipe's finds, buy or settings move.
+function TS:WatchSnipe(fn)
+    return self:After("SnipeView", "Changed", fn)
+end
+
+--- fn() runs each time a search answers (the pass moved on).
+function TS:WatchSnipePass(fn)
+    return self:After("Snipe", "OnBrowseResults", fn)
+end
+
+--- Start Sniping or Stop.
+function TS:SnipeToggle() Read.Call(G, "SnipeView.Toggle") end
+
+--- Buy It: what it says and whether it can be clicked; and the click.
+function TS:SnipeTop()
+    local text, can = Read.Call(G, "SnipeView.BuyState")
+    return text or Words("Buy It"), can == true
+end
+
+function TS:SnipeBuyTop() Read.Call(G, "SnipeView.BuyTop") end
+
+--- A row's own Buy button: its words, whether it can be clicked; the click.
+function TS:SnipeRowState(find)
+    local text, can = Plain("SnipeView.RowBuyState", find)
+    return text or Words("Buy"), can == true
+end
+
+function TS:SnipeRowBuy(find) Read.Call(G, "SnipeView.RowBuy", find) end
+
+--- The row's x: Snipe stops showing that item (never on My Lists).
+function TS:SnipeIgnore(find)
+    if type(find) == "table" and find.kind ~= "lists" then Read.Call(G, "Snipe.Ignore", find) end
+end
+
+local function Pending(find)
+    local snipe = Read.Field(G, "Snipe")
+    local pending = type(snipe) == "table" and snipe.pending or nil
+    if type(pending) ~= "table" or pending.find ~= find then return nil, snipe end
+    return pending, snipe
+end
+
+--- The row's last cell, as the drawer's row shows it: how far under, a
+--- vendor's profit, or where its buy stands (Confirm, Pay 1g, Ready).
+--- Returns text and whether it stands for a buy under way.
+function TS:SnipeBadge(find)
+    if type(find) ~= "table" then return "", false end
+    local pending, snipe = Pending(find)
+    if pending then
+        if pending.auto and snipe.armed ~= pending then
+            if pending.phase == "quoted" or pending.phase == "planned" then return Words("Ready"), true end
+        else
+            if snipe.armed == pending then return Words("Confirm"), true end
+            if pending.phase == "quoted" or pending.phase == "planned" then
+                return self:Format("Pay %s", Money(pending.total or pending.expected)), true
+            end
+            if pending.phase == "expired" then return Words("Check Price Again"), true end
+            return Words("Asking"), true
+        end
+    end
+    if find.kind == "vendor" then return Money(Plain("Snipe.Profit", find)), false end
+    local deal = Read.Number(Plain("Snipe.Deal", find.price, find.worth)) or 0
+    return self:Format("%d%% under", deal), false
+end
+
+--- "x20" or "3 left" under the item's name, or "".
+function TS:SnipeQuantity(find)
+    if type(find) ~= "table" then return "" end
+    local left = Read.Number(find.left)
+    if left and left > 0 then return self:Format("%d left", left) end
+    local qty = Read.Number(find.qty) or 1
+    return qty > 1 and ("x" .. qty) or ""
+end
+
+--- The find's hover line for Below Vendor and My Lists, or nil.
+function TS:SnipeHover(find)
+    if type(find) ~= "table" then return nil end
+    if find.kind == "vendor" then
+        return self:Format("%1$s each, a vendor pays %2$s", Money(find.price), Money(find.worth))
+    elseif find.kind == "lists" then
+        return self:Format("%1$s each, you'll pay up to %2$s", Money(find.price), Money(find.worth))
+    end
+end
+
+--- What an empty list says.
+function TS:SnipeEmpty()
+    if self:SnipeRunning() then return Words("Looking for deals") end
+    return Read.Call(G, "SnipeView.EmptyText") or ""
+end
+
+--- "Spent: 1g of 5g", and the pass line under it while it runs.
+function TS:SnipeSummary()
+    local text = Read.Call(G, "SnipeView.Summary") or ""
+    local line = Plain("SnipeView.ProgressText")
+    return text, line
+end
+
+--- Items checked this pass and how many it holds, or nil.
+function TS:SnipeProgress()
+    local checked, total = Read.Call(G, "Snipe.Progress")
+    checked, total = Read.Number(checked), Read.Number(total)
+    if checked and total and total > 0 then return checked, total end
+end
+
+--- How Snipe's list is sorted: key (name, average, price, deal) and whether
+--- biggest comes first; and a click on a heading.
+function TS:SnipeSort()
+    return Read.Field(G, "SnipeView.sortKey") or "deal", Read.Field(G, "SnipeView.sortDown") == true
+end
+
+function TS:SnipeSortBy(key) Read.Call(G, "SnipeView.SortBy", key) end
+
+--- Snipe's settings, Tradeskills' own saved keys.
+function TS:SnipeCap() return Read.Number(Read.Call(G, "Snipe.Cap")) or 0 end
+function TS:SnipeConfirmOver() return Read.Number(Read.Call(G, "Snipe.ConfirmOver")) or 0 end
+function TS:SnipePercent() return Read.Number(Read.Call(G, "Snipe.Percent")) or 50 end
+function TS:SnipeWatch() return Read.Call(G, "Snipe.Watch") or "priced" end
+function TS:SnipeList() return Read.Number(Read.Call(G, "Snipe.ListChoice")) end
+function TS:SnipeSound() return Config("snipeSound") ~= false end
+
+local function Changed() Read.Call(G, "SnipeView.Changed") end
+
+function TS:SetSnipeCap(copper)
+    SetConfig("snipeCap", math.max(0, math.floor(Read.Number(copper) or 0)))
+    Changed()
+end
+
+function TS:SetSnipeConfirmOver(copper)
+    SetConfig("snipeConfirmOver", math.max(0, math.floor(Read.Number(copper) or 0)))
+    Changed()
+end
+
+--- Snipe Below: 10 to 95.
+function TS:SetSnipePercent(value)
+    value = Read.Number(value)
+    if not value then return end
+    SetConfig("snipePct", math.max(10, math.min(95, math.floor(value))))
+    Changed()
+end
+
+--- The Watch: choices, in Tradeskills' words.
+function TS:SnipeWatchOptions()
+    return {
+        { value = "priced", text = Words("Priced Items") },
+        { value = "disenchant", text = Words("To Disenchant") },
+        { value = "vendor", text = Words("Below Vendor") },
+        { value = "lists", text = Words("My Lists") },
+    }
+end
+
+--- A new Watch: works its items out again (or starts over while running).
+function TS:SetSnipeWatch(value)
+    SetConfig("snipeWatch", value)
+    local snipe = Read.Field(G, "Snipe")
+    if type(snipe) == "table" then
+        if not self:SnipeRunning() then pcall(function() snipe.pool = nil end) end
+        if self:SnipeRunning() then Read.Call(G, "Snipe.Restart") end
+    end
+    Changed()
+end
+
+--- The List: choices (All Lists, then each list) and a pick (0 = all).
+function TS:SnipeListOptions()
+    local options = Read.Call(G, "SnipeView.ListOptions")
+    if type(options) ~= "table" then return { { value = 0, text = Words("All Lists") } } end
+    return options
+end
+
+function TS:SetSnipeList(value)
+    value = Read.Number(value) or 0
+    SetConfig("snipeList", value > 0 and value or nil)
+    if self:SnipeRunning() and self:SnipeWatch() == "lists" then Read.Call(G, "Snipe.Restart") end
+    Changed()
+end
+
+function TS:SetSnipeSound(on) SetConfig("snipeSound", on and true or false) end
+
+--------------------------------------------------------------------------------
+-- Favors: buying toward the favor goal, a listing at a time
+--------------------------------------------------------------------------------
+
+--- Can the favor goal's buys be drawn and made from here?
+function TS:HasFavors()
+    return self:Present()
+        and type(Read.Field(G, "FavorsView.Steps")) == "function"
+        and type(Read.Field(G, "FavorsView.BuyNext")) == "function"
+end
+
+--- Favors shows only while Tradeskills shows it (a favor goal is set).
+function TS:ShowsFavors()
+    return self:HasFavors() and Plain("PostPanel.ShowsFavors") == true
+end
+
+--- The steps toward the goal (each: itemID, count, price, done, crate,
+--- isNext), how many are left to buy, and the plan (goal, have, gold,
+--- reached), as Tradeskills works them out.
+function TS:FavorSteps()
+    local steps, left, plan = Read.Call(G, "FavorsView.Steps")
+    local out = {}
+    if type(steps) == "table" then
+        for _, step in ipairs(steps) do
+            if type(step) == "table" and type(step.itemID) == "number" then out[#out + 1] = step end
+        end
+    end
+    local nextStep = Plain("FavorsView.NextStep", out)
+    for _, step in ipairs(out) do step.isNext = step == nextStep end
+    return out, Read.Number(left) or 0, type(plan) == "table" and plan or nil, nextStep
+end
+
+--- "search" for something sold one at a time (it is looked up on our Buy
+--- tab), "buy" for a stack Tradeskills buys itself.
+function TS:FavorKind(step)
+    return Plain("FavorsView.Kind", step) or "search"
+end
+
+--- Buy Next: its words and whether it can be clicked.
+function TS:FavorButton(nextStep)
+    local pending = Read.Field(G, "FavorsView.pending")
+    if type(pending) == "table" then
+        if pending.phase == "quoted" and Read.Number(pending.total) then
+            return self:Format("Pay %s", Money(pending.total)), true
+        end
+        return Words("Buy Next"), false
+    end
+    return Words("Buy Next"), nextStep ~= nil
+end
+
+--- Buy Next, from the click: pays for the stack asked about, asks for the
+--- next stack, or answers "search" with the step to look up on our Buy tab.
+function TS:FavorBuyNext(nextStep)
+    local pending = Read.Field(G, "FavorsView.pending")
+    if type(pending) ~= "table" and nextStep and self:FavorKind(nextStep) == "search" then
+        return "search", nextStep
+    end
+    Read.Call(G, "FavorsView.BuyNext")
+    return "buy"
+end
+
+--- The line under the list: what is left to buy, or what to do next.
+function TS:FavorNote(steps, left)
+    if #steps > 0 and left == 0 then return Words("All bought. Fill the crates and take them to the Supply Officer.") end
+    if left > 0 then return self:Format("%d left for your goal. One click buys one listing.", left) end
+    return ""
+end
+
+function TS:FavorEmpty(plan)
+    if plan and plan.reached then return Words("Favor goal reached!") end
+    return Words("No crate has a price yet. Scan the auction house first.")
+end
+
+--- "12 of 40 favor" and "about 3g to go" (or nil).
+function TS:FavorSummary(plan)
+    if not plan or not Read.Number(plan.goal) then return "", nil end
+    local have = math.min(Read.Number(plan.have) or 0, plan.goal)
+    local gold = Read.Number(plan.gold)
+    return self:Format("%d of %d favor", have, plan.goal),
+        gold and gold > 0 and self:Format("about %s to go", Money(gold)) or nil
+end

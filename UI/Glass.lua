@@ -853,6 +853,11 @@ local COIN_ICONS = {
     copper = "Interface\\MoneyFrame\\UI-CopperIcon",
 }
 
+--- The game's own coin picture for "gold", "silver" or "copper".
+function Glass.CoinTexture(kind)
+    return COIN_ICONS[kind]
+end
+
 local function Coin(kind)
     return "|T" .. COIN_ICONS[kind] .. ":0:0:2:0|t"
 end

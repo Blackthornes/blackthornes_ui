@@ -107,4 +107,33 @@ end
 suite.check("no Tradeskills: no readouts", not any)
 suite.check("no Tradeskills: not there", not ns2.Read.Tradeskills:Present())
 
+-- At the auction house: the price call, the gate, the drawer and the scan.
+local TS2 = ns2.Read.Tradeskills
+suite.check("no Tradeskills: no price", TS2:Price(2840) == nil)
+suite.check("no Tradeskills: no gate", TS2:Gate() == nil)
+suite.check("no Tradeskills: no scan", not TS2:CanScan())
+local scanned = 0
+local watcher
+_G.BlackthornesTS = {
+    AHQueue = { Request = function() end },
+    UI = { TriggerScan = function() scanned = scanned + 1 end },
+    Scanner = { isScanning = false },
+    Prices = { WatchScans = function(_, fn) watcher = fn; return true end },
+}
+_G.BlackthornesTS_API = { GetPrice = function(id) if id == 2840 then return 392 end if id == 1 then error("boom") end end }
+suite.check("Tradeskills' value through its public call", TS2:Price(2840) == 392)
+suite.check("a call that raises is nil", TS2:Price(1) == nil)
+suite.check("an unknown item is nil", TS2:Price(3) == nil)
+suite.check("its gate", TS2:Gate() == _G.BlackthornesTS.AHQueue)
+suite.check("its scan can be started", TS2:CanScan() and TS2:Scan() and scanned == 1)
+suite.check("not scanning", not TS2:IsScanning())
+_G.BlackthornesTS.Scanner.isScanning = true
+suite.check("scanning", TS2:IsScanning())
+suite.check("scans can be watched", TS2:WatchScans(function() end) and type(watcher) == "function")
+suite.check("no drawer yet", TS2:Drawer() == nil)
+_G.BlackthornesTSPostPanel = env.New("Frame", UIParent, "BlackthornesTSPostPanel")
+suite.check("the drawer", TS2:Drawer() == _G.BlackthornesTSPostPanel)
+_G.BlackthornesTSPostPanel = nil
+_G.BlackthornesTS, _G.BlackthornesTS_API = nil, nil
+
 suite.done()
