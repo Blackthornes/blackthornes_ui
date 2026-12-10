@@ -161,7 +161,8 @@ function Glass.List(parent, opts)
     list.rows = {}
     list.offset = 0
     list.visible = 0
-    list.barRoom = S(14)
+    -- The row padding already clears the scroll bar (mockup 11).
+    list.barRoom = 0
 
     -- Headings.
     list.headingHeight = opts.noHeading and 0 or Z.heading
@@ -321,10 +322,16 @@ function Glass.List(parent, opts)
             button:SetPoint("LEFT", self.heading, "LEFT", spot.left, 0)
             button:SetWidth(math.max(1, spot.right - spot.left))
             button.arrow:ClearAllPoints()
+            button.text:ClearAllPoints()
+            button.text:SetPoint("LEFT", button, "LEFT", 0, 0)
             local textWidth = button.text:GetStringWidth() or 0
             if (col.align or "LEFT") == "RIGHT" then
-                button.arrow:SetPoint("RIGHT", button, "RIGHT", -(textWidth + S(8)), 0)
+                -- The arrow follows the word: the word stands in for it.
+                local room = button.arrow:IsShown() and (S(16) + S(8)) or 0
+                button.text:SetPoint("RIGHT", button, "RIGHT", -room, 0)
+                button.arrow:SetPoint("RIGHT", button, "RIGHT", 0, 0)
             else
+                button.text:SetPoint("RIGHT", button, "RIGHT", 0, 0)
                 button.arrow:SetPoint("LEFT", button, "LEFT", textWidth + S(8), 0)
             end
         end

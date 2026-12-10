@@ -1,0 +1,89 @@
+-- The auction house scenes for tools/preview.py, with mockups 11 and 12's
+-- made-up items. tools/preview.py adds these to tools/preview_scenes.lua's.
+
+local scenes = {}
+
+-- The window's box in the mockups, taken out of the picture behind ours.
+local WINDOW = { 24, 72, 2904, 1252 }
+
+-- Mockup 11's items: name, quality, available, price, percent of value.
+local ITEMS = {
+    { "Copper Rod", 1, 111, 29, 82 }, { "Plans: Copper Chain Vest", 2, 68, 48, 61 },
+    { "Copper Bracers", 2, 104, 50, 95 }, { "Rough Copper Bomb", 1, 668, 60, 120 },
+    { "Plans: Gemmed Copper Gauntlets", 2, 21, 100, 77 }, { "Large Copper Bomb", 1, 115, 184, 104 },
+    { "Copper Chain Pants", 2, 224, 190, 88 }, { "Plans: Runed Copper Breastplate", 2, 24, 197, 71 },
+    { "Copper Chain Belt", 2, 178, 200, 93 }, { "Copper Mace", 1, 9, 200, 110 },
+    { "Rough Copper Vest", 2, 14, 200, 64 }, { "Handful of Copper Bolts", 1, 5041, 240, 97 },
+    { "Copper Ore", 1, 10467, 250, 89 }, { "Copper Tube", 1, 2138, 316, 102 },
+    { "Copper Bar", 1, 3425, 349, 89 }, { "Runed Copper Belt", 2, 69, 370, 115 },
+    { "Runed Copper Bracers", 2, 68, 394, 99 },
+}
+
+local CATEGORIES = { "Weapons", "Armor", "Containers", "Consumables",
+    { "Trade Goods", { "Metal & Stone", "Parts", "Cloth", "Leather", "Herbs" } },
+    "Ammo", "Recipes", "Quest Items", "Miscellaneous" }
+
+-- Loads the addon over the fake auction house with mockup 11's items.
+local function Load(env)
+    local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")
+    local values = {}
+    local ns = env.Load(nil, { before = function()
+        fake.Install(env)
+        local cats = {}
+        for i, c in ipairs(CATEGORIES) do
+            if type(c) == "table" then
+                local children = {}
+                for j, name in ipairs(c[2]) do children[j] = { name = name, filters = { { classID = 7, subClassID = j } } } end
+                cats[i] = { name = c[1], filters = { { classID = 7 } }, subCategories = children }
+            else
+                cats[i] = { name = c, filters = { { classID = 100 + i } } }
+            end
+        end
+        _G.AuctionCategories = cats
+        for i, item in ipairs(ITEMS) do
+            local id = 9000 + i
+            fake.info[id] = { name = item[1], quality = item[2], icon = "Interface\\Icons\\INV_Misc_Bag_10", commodity = item[2] == 1, vendor = 5 }
+            values[id] = math.floor(item[4] * 100 / item[5] + 0.5)
+        end
+        _G.BlackthornesTS = { Prices = { WatchScans = function() return true end }, UI = { TriggerScan = function() end }, Scanner = {} }
+        _G.BlackthornesTS_API = { version = 1, GetPrice = function(id) return values[id] end }
+    end })
+    fake.Open()
+    return ns, fake
+end
+
+local function ShowBuy(env)
+    local ns, fake = Load(env)
+    local Buy, Search = ns.AuctionBuy, ns.AuctionSearch
+    Buy.category = Search:Categories()[5].children[1]
+    Buy.box:SetText("copper")
+    Buy:Search()
+    env.RunTimers(0.1)
+    fake.browse = {}
+    for i, item in ipairs(ITEMS) do
+        fake.browse[i] = { itemKey = C_AuctionHouse.MakeItemKey(9000 + i), totalQuantity = item[3], minPrice = item[4] }
+    end
+    env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    env.RunTimers(0.1)
+    return ns, fake
+end
+
+scenes["ah-buy"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns = ShowBuy(env)
+        local Buy = ns.AuctionBuy
+        for _, row in ipairs(Buy.results.rows) do
+            if row.data and row.data.name == "Copper Bar" then Buy:Pick(row.data) end
+        end
+        for _, row in ipairs(Buy.results.rows) do
+            if row.data and row.data.name == "Copper Ore" then row:GetScript("OnEnter")(row) end
+        end
+        Buy.box:GetScript("OnEditFocusGained")(Buy.box)
+        env.RunTimers(0.1)
+    end,
+}
+
+return scenes

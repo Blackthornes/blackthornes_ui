@@ -122,7 +122,13 @@ class Preview:
             return total / k
 
         self.env.TextWidth = measure
-        self.scenes = self.lua.execute("return dofile(lfs_cwd .. '/tools/preview_scenes.lua')")
+        # The auction house scenes live in their own file, added to the rest.
+        self.scenes = self.lua.execute(
+            "local scenes = dofile(lfs_cwd .. '/tools/preview_scenes.lua') "
+            "local extra = io.open(lfs_cwd .. '/tools/preview_scenes_ah.lua') "
+            "if extra then extra:close() "
+            "for k, v in pairs(dofile(lfs_cwd .. '/tools/preview_scenes_ah.lua')) do scenes[k] = v end end "
+            "return scenes")
         self.textures = {}
 
     # ------------------------------------------------------------------ draw
