@@ -180,9 +180,16 @@ def make_all():
     art["emblem_fill"] = (64, 64, render(64, 64, lambda x, y: 1.0 if diamond(x, y) <= half else 0.0))
     art["emblem_ring"] = (64, 64, render(
         64, 64, lambda x, y: 1.0 if half - ring * 1.414 <= diamond(x, y) <= half else 0.0))
+    # Its glow is a shadow outside the diamond only, as a page draws one:
+    # a 12 pixel blur, measured square to the diamond's edges.
     glow_sigma = 6 * scale
-    art["emblem_glow"] = (64, 64, render(
-        64, 64, lambda x, y: phi((half - diamond(x, y)) / glow_sigma) * 0.9))
+
+    def emblem_glow(x, y):
+        d = diamond(x, y)
+        if d <= half:
+            return 0.0
+        return phi((half - d) / math.sqrt(2) / glow_sigma) * 0.9
+    art["emblem_glow"] = (64, 64, render(64, 64, emblem_glow))
 
     # The addon list's icon: the diamond, dark inside, gold ring, gold B.
     def b_mark(x, y):
@@ -232,6 +239,10 @@ def make_all():
     art["arrow_up"] = (16, 16, render(16, 16, lambda x, y: 1.0 if inside_polygon(x, y, up) else 0.0))
     right = [(13, 8), (3, 2), (3, 14)]
     art["arrow_right"] = (16, 16, render(16, 16, lambda x, y: 1.0 if inside_polygon(x, y, right) else 0.0))
+
+    # Full at the left, gone at the right, in a straight line: the bar's
+    # fading end, tinted top to bottom in code.
+    art["fade_right"] = (64, 4, render(64, 4, lambda x, y: 1.0 - x / 64.0))
 
     return art
 

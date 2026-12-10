@@ -133,4 +133,13 @@ suite.check("the emblem says B", emblem.letter:GetText() == "B")
 local gem = Glass.Gem(UIParent, "close")
 suite.check("the close gem has its X", gem.mark:GetTexture():find("cross") ~= nil)
 
+-- A glow round a thin line is as faint as the mockups' blurred shadow: a
+-- 3 pixel line blurred by 5 pixels peaks near a quarter of the color.
+local holder = CreateFrame("Frame", nil, UIParent)
+local thin = holder:CreateTexture()
+local glow = Glass.LineGlow(holder, thin, "accent", 5, "ARTWORK", 0, 3)
+suite.near("a thin line's glow is faint", glow[1]._vertex[4], 3 / (5 * math.sqrt(2 * math.pi)), 0.001)
+local thick = Glass.LineGlow(holder, thin, "accent", 5, "ARTWORK", 0, 40)
+suite.near("a wide line's glow tops out at the color", thick[1]._vertex[4], 1, 0.001)
+
 suite.done()

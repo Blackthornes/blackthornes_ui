@@ -13,8 +13,6 @@ local Bar = ns.NewModule("Bar")
 local Theme, Glass, TopEdge = ns.Theme, ns.Glass, ns.TopEdge
 local Z = Theme.sizes
 
-local FADE_STEPS = 16
-
 -- The events that can move a game frame at the top edge.
 local FIT_EVENTS = {
     "PLAYER_ENTERING_WORLD",
@@ -56,20 +54,19 @@ function Bar:Build()
     sheen:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, 0)
     self.body, self.sheen = body, sheen
 
-    -- The right end fades out in thin slices (the game can't mask a
-    -- gradient), each a little fainter than the one before.
-    self.fade = {}
-    local step = Z.barFade / FADE_STEPS
-    for i = 1, FADE_STEPS do
-        local scale = 1 - (i - 0.5) / FADE_STEPS
-        local slice, slicedSheen = Slice(frame, scale)
-        slice:SetPoint("TOPLEFT", body, "TOPRIGHT", (i - 1) * step, 0)
-        slice:SetPoint("BOTTOMLEFT", body, "BOTTOMRIGHT", (i - 1) * step, 0)
-        slice:SetWidth(step)
-        slicedSheen:SetPoint("TOPLEFT", slice, "TOPLEFT", 0, 0)
-        slicedSheen:SetPoint("TOPRIGHT", slice, "TOPRIGHT", 0, 0)
-        self.fade[i] = slice
-    end
+    -- The right end fades out in a straight line: the same glass on a
+    -- texture whose alpha falls to nothing.
+    local C = Theme.colors
+    local fade = frame:CreateTexture(nil, "BACKGROUND", nil, 0)
+    Glass.VerticalOn(fade, "fade_right", "barTop", "barBottom", C.barTop[4], C.barBottom[4])
+    fade:SetPoint("TOPLEFT", body, "TOPRIGHT", 0, 0)
+    fade:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    local fadeSheen = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+    Glass.VerticalOn(fadeSheen, "fade_right", "barSheen", "barSheen", C.barSheen[4], 0)
+    fadeSheen:SetPoint("TOPLEFT", fade, "TOPLEFT", 0, 0)
+    fadeSheen:SetPoint("TOPRIGHT", fade, "TOPRIGHT", 0, 0)
+    fadeSheen:SetHeight(Z.barSheen)
+    self.fade = { fade, fadeSheen }
 
     -- The gold line along the bottom: bright at the left, faint by the end.
     local px = Glass.Pixel(frame)

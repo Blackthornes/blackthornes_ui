@@ -273,10 +273,11 @@ function Readouts:SetOn(key, on)
         local line = widget:CreateTexture(nil, "ARTWORK", nil, 1)
         line:SetPoint("BOTTOMLEFT", widget, "BOTTOMLEFT", Z.pickedInset, 0)
         line:SetPoint("BOTTOMRIGHT", widget, "BOTTOMRIGHT", -Z.pickedInset, 0)
-        line:SetHeight(math.max(Glass.Pixel(widget), Z.pickedLine))
+        local thick = math.max(Glass.Pixel(widget), Z.pickedLine)
+        line:SetHeight(thick)
         Glass.Fill(line, "accentHi")
         widget.onFill, widget.onLine = fill, line
-        widget.onGlow = Glass.LineGlow(widget, line, "accent", Theme.S(5), "ARTWORK", 0)
+        widget.onGlow = Glass.LineGlow(widget, line, "accent", Theme.S(5), "ARTWORK", 0, thick)
     end
     if widget.onLine then
         widget.onFill:SetShown(on and true or false)

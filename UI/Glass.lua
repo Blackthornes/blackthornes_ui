@@ -79,6 +79,19 @@ function Glass.Vertical(texture, top, bottom, topAlpha, bottomAlpha)
     return texture
 end
 
+--- Glass.Vertical on one of our textures instead of plain white: the
+--- texture's own alpha gives the shape (a fading end), the colors tint it.
+function Glass.VerticalOn(texture, file, top, bottom, topAlpha, bottomAlpha)
+    texture:SetTexture(MEDIA .. file)
+    local ok = pcall(texture.SetGradient, texture, "VERTICAL",
+        MakeColor(bottom, bottomAlpha), MakeColor(top, topAlpha))
+    if not ok then
+        local r, g, b, a = Color(top)
+        texture:SetVertexColor(r, g, b, topAlpha or a)
+    end
+    return texture
+end
+
 --- A horizontal gradient, `left` color at the left, `right` at the right.
 function Glass.Horizontal(texture, left, right, leftAlpha, rightAlpha)
     texture:SetColorTexture(1, 1, 1, 1)
@@ -378,9 +391,12 @@ end
 
 --- A soft glow round a thin line (`line`, a texture or frame), `sigma`
 --- units wide, drawn on `frame` behind its other pieces in `layer`.
-function Glass.LineGlow(frame, line, key, sigma, layer, sublevel)
+--- `thick` is the line's height: a thin line blurred gives a faint glow,
+--- about thick / (sigma * 2.5) at its middle, as the mockups' shadows do.
+function Glass.LineGlow(frame, line, key, sigma, layer, sublevel, thick)
     local reach = 2 * sigma
     local r, g, b, a = Color(key)
+    a = a * math.min(1, (thick or sigma) / (sigma * math.sqrt(2 * math.pi)))
     local pieces = {}
     local function Tex()
         local tex = frame:CreateTexture(nil, layer or "ARTWORK", nil, sublevel or -2)

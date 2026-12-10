@@ -94,10 +94,14 @@ suite.check("switched on: the bar is back", frame:IsVisible())
 -- The bar's look: glass body, a gold line along the bottom, a soft end.
 suite.check("the body is a gradient", Bar.body and Bar.body._gradient ~= nil)
 suite.check("the bottom edge is gold", Bar.edge and #Bar.edge >= 2)
-suite.check("the right end fades out in steps", Bar.fade and #Bar.fade >= 12)
-local firstA = Bar.fade[1]._gradient and Bar.fade[1]._gradient[2][4]
-local lastA = Bar.fade[#Bar.fade]._gradient and Bar.fade[#Bar.fade]._gradient[2][4]
-suite.check("the fade gets lighter to the end", firstA and lastA and lastA < firstA * 0.2, tostring(firstA) .. " " .. tostring(lastA))
+local fade = Bar.fade and Bar.fade[1]
+suite.check("the right end fades out on the fading texture", fade and fade._texture and fade._texture:find("fade_right") ~= nil, fade and fade._texture)
+suite.check("the fade keeps the glass colors", fade and fade._gradient ~= nil)
+local fadeL, _, fadeW = env.Rect(fade)
+local bodyL, _, bodyW = env.Rect(Bar.body)
+local barL, _, barW = env.Rect(frame)
+suite.near("the fade starts where the body ends", fadeL, bodyL + bodyW, 0.01)
+suite.near("the fade runs to the bar's end", fadeL + fadeW, barL + barW, 0.01)
 
 -- Nothing here ever touches a game frame.
 for key, gameFrame in pairs(game) do

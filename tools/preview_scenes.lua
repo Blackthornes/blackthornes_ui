@@ -61,4 +61,75 @@ scenes.kit = {
     end,
 }
 
+-- Made-up sisters with mockup 10's numbers, and the game's buffs and
+-- minimap where that picture has them.
+local function Words() return setmetatable({}, { __index = function(_, k) return k end }) end
+local function Sisters(env)
+    env.class, env.xp, env.xpMax = "WARRIOR", 90, 1000
+    _G.GetXPExhaustion = function() return 65 end
+    env.GameFrame("BuffFrame", 1240, env.SCREEN_H - 40, 130, 40)
+    env.GameFrame("MinimapCluster", 1384, env.SCREEN_H - 200, 179, 200)
+    _G.BlackthornesFarmer = {
+        L = Words(), db = {},
+        TrackerUI = { PerHour = function() return 193000 end },
+        XP = { Summary = function() return { level = 24, cap = 60, toLevel = 3840 } end },
+    }
+    _G.BlackthornesTS = {
+        L = Words(),
+        GoldGoal = { Total = function() return 1590000, 3 end, Today = function() return 100000 end },
+        Queue = { Count = function() return 4 end },
+    }
+    _G.BlackthornesEquipment = {
+        L = Words(),
+        UI = { ReadBags = function() return { [5] = { { link = "chest", where = "bags" } } } end },
+    }
+    _G.BlackthornesButler = {
+        L = Words(),
+        Jobs = { Read = function() return { { name = "A" }, { name = "B" } } end, Ignored = function() return false end },
+    }
+    _G.BlackthornesMinimap = { entries = {
+        farmer = { key = "farmer", order = 0, name = "Blackthornes Farmer", icon = "Interface\\Icons\\INV_Misc_Bag_10" },
+        tradeskills = { key = "tradeskills", order = 1, name = "Blackthornes Tradeskills", icon = "Interface\\Icons\\INV_Misc_Note_01" },
+        equipment = { key = "equipment", order = 2, name = "Blackthornes Equipment", icon = "Interface\\Icons\\INV_Chest_Plate01" },
+        pets = { key = "pets", order = 3, name = "Blackthornes Pets", icon = "Interface\\Icons\\Ability_Hunter_BeastCall" },
+        butler = { key = "butler", order = 4, name = "Blackthornes Butler", icon = "Interface\\Icons\\INV_Misc_Key_03" },
+    } }
+end
+
+local function LoadBar(env)
+    local ns = env.Load(nil, { before = function() Sisters(env) end })
+    ns.Sold:Add(3)
+    ns.Readouts:RefreshAll()
+    env.RunTimers(1)
+    return ns
+end
+
+-- The bar along the top, as in mockup 10, with Kills & Loot's readout lit.
+scenes.bar = {
+    mockup = "10-glass-gold-world.png",
+    crop = { 0, 0, 3100, 110 },
+    stack = true,
+    background = "01-bar-closed.png",
+    backgroundTop = 58,
+    build = function(env)
+        local ns = LoadBar(env)
+        ns.Readouts:SetOn("farmer.hour", true)
+    end,
+}
+
+-- The emblem menu open, as in mockup 03.
+scenes.menu = {
+    mockup = "03-menu.png",
+    crop = { 0, 0, 1300, 700 },
+    background = "01-bar-closed.png",
+    backgroundTop = 58,
+    build = function(env)
+        local ns = LoadBar(env)
+        local emblem = ns.Bar.emblem
+        emblem:GetScript("OnClick")(emblem, "LeftButton")
+        local row = ns.Menu.rows[1]
+        if row and row:GetScript("OnEnter") then row:GetScript("OnEnter")(row) end
+    end,
+}
+
 return scenes

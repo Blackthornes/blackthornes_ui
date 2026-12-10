@@ -69,7 +69,7 @@ function XPLine:Build()
     local rested = bar:CreateTexture(nil, "ARTWORK", nil, 0)
     Glass.Fill(rested, "rested")
     rested:SetHeight(height)
-    local glow = Glass.LineGlow(bar, earned, "accent", Theme.S(5), "ARTWORK", -1)
+    local glow = Glass.LineGlow(bar, earned, "accent", Theme.S(5), "ARTWORK", -1, height)
 
     self.track, self.trackEnd, self.earned, self.rested, self.glow = track, trackEnd, earned, rested, glow
     bar:HookScript("OnSizeChanged", function() XPLine:Draw() end)

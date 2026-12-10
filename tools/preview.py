@@ -430,9 +430,14 @@ def main(argv):
                 a, b = mock_img.crop(crop), out.crop(crop)
             else:
                 a, b = mock_img, out
-            side = Image.new("RGB", (a.width * 2 + 20, a.height), (255, 0, 255))
-            side.paste(a, (0, 0))
-            side.paste(b, (a.width + 20, 0))
+            if scene["stack"]:
+                side = Image.new("RGB", (a.width, a.height * 2 + 20), (255, 0, 255))
+                side.paste(a, (0, 0))
+                side.paste(b, (0, a.height + 20))
+            else:
+                side = Image.new("RGB", (a.width * 2 + 20, a.height), (255, 0, 255))
+                side.paste(a, (0, 0))
+                side.paste(b, (a.width + 20, 0))
             side.save(os.path.join(OUT, name + "-side.png"))
         print("drew %s" % name)
         preview = Preview()
