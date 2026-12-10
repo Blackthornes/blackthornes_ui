@@ -292,6 +292,64 @@ scenes["ah-tsauctions"] = {
     end,
 }
 
+-- Tradeskills' Snipe on the Snipe tab, running, one buy waiting for a click.
+scenes["ah-snipe"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake, tsfake = Load(env, function(ts, tsfake)
+            local snipe, view = ts.Snipe, ts.SnipeView
+            snipe.running, snipe.spent = true, 12400
+            tsfake.config.snipeCap, tsfake.config.snipeConfirmOver = 50000, 20000
+            tsfake.pass = { 412, 1240 }
+            snipe.finds = {
+                { itemID = 9015, price = 210, worth = 349, qty = 20, kind = "priced" },
+                { itemID = 9013, price = 150, worth = 250, qty = 20, kind = "priced", fromScan = true },
+                { itemID = 9008, price = 9800, worth = 19700, qty = 1, kind = "priced" },
+                { itemID = 9014, price = 205, worth = 316, qty = 5, left = 3, kind = "priced" },
+                { itemID = 9012, price = 168, worth = 240, qty = 10, kind = "priced" },
+                { itemID = 9017, price = 260, worth = 394, qty = 1, kind = "priced" },
+            }
+            snipe.pending = { find = snipe.finds[1], phase = "quoted", total = 4200, count = 20 }
+            tsfake.holdShare = 0.6
+            view.RowBuyState = function(find)
+                if snipe.pending.find == find then return "Buy 20 for 42s", true end
+                return "Buy", false
+            end
+            view.BuyState = function() return "Buy Copper Bar x20 for 42s", true end
+            view.Summary = function() return "Spent: 1g 24s of 5g" end
+            view.ProgressText = function() return "Checked 412 of 1240. A full pass takes about 3m." end
+        end)
+        local Window = ns.AuctionWindow
+        Window:SelectTab("snipe")
+        env.RunTimers(0.3)
+    end,
+}
+
+-- Snipe stopped, watching My Lists, with List: shown.
+scenes["ah-snipe-lists"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns = Load(env, function(ts, tsfake)
+            local snipe, view = ts.Snipe, ts.SnipeView
+            tsfake.config.snipeWatch, tsfake.config.snipeList = "lists", 2
+            tsfake.lists = { { name = "Blacksmithing to 125", id = 1, items = {} },
+                { name = "Bombs for raid night", id = 2, items = {} } }
+            snipe.finds = {
+                { itemID = 9006, price = 150, worth = 184, qty = 20, kind = "lists" },
+                { itemID = 9004, price = 52, worth = 60, qty = 20, kind = "lists" },
+            }
+            view.Summary = function() return "Spent: 0c of 5g" end
+            view.ProgressText = function() return nil end
+        end)
+        ns.AuctionWindow:SelectTab("snipe")
+        env.RunTimers(0.3)
+    end,
+}
+
 scenes["ah-auctions"] = OwnScene("auctions")
 scenes["ah-bids"] = OwnScene("bids")
 

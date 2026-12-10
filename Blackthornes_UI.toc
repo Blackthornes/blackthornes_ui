@@ -51,3 +51,4 @@ UI\AuctionSell.lua
 Logic\AuctionOwn.lua
 UI\AuctionOwn.lua
 UI\AuctionLists.lua
+UI\AuctionSnipe.lua

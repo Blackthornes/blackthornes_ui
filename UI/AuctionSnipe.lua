@@ -1,0 +1,544 @@
+--------------------------------------------------------------------------------
+-- UI/AuctionSnipe.lua: the Snipe tab, Tradeskills' deal hunter in our
+-- auction house (shown only while Tradeskills shows its Snipe tab).
+--
+-- Left: Snipe's settings, Tradeskills' own saved keys (Spending Cap:,
+-- Double Check Over:, Snipe Below:, Watch:, List: on My Lists, Snipe Sound:).
+-- Right: the finds as Snipe's own list orders them, a Buy button and an x on
+-- each; at the foot what was spent, how far the pass is, Start Sniping or
+-- Stop, and Buy It.
+--
+-- Snipe searches and buys (Read/Tradeskills.lua); this file only draws it.
+-- The list holds still while the mouse is on it, as the drawer's does, so a
+-- row never moves under a click; new finds wait and are counted.
+--------------------------------------------------------------------------------
+
+local _, ns = ...
+local L = ns.L
+
+local Snipe = ns.NewModule("AuctionSnipe")
+local Theme, Glass = ns.Theme, ns.Glass
+local Z = Theme.sizes
+local S = Theme.S
+
+local function TS() return ns.Read and ns.Read.Tradeskills end
+local function Window() return ns.AuctionWindow end
+
+local PANE_LEFT, PANE_WIDTH = S(14), S(760)
+local PAD = S(28)
+local LIST_LEFT = S(800)
+local RIGHT = S(2866)
+local TOP = S(90)
+local BOTTOM = S(1110)
+local FOOT = S(96)
+local BUTTON = S(52)
+local GAP = S(26)
+
+local function ItemInfo(itemID)
+    local name, link, quality = ns.CallGlobal("GetItemInfo", itemID)
+    local item = rawget(_G, "C_Item")
+    local icon
+    if type(item) == "table" and type(item.GetItemIconByID) == "function" then
+        local ok, value = pcall(item.GetItemIconByID, itemID)
+        if ok then icon = value end
+    end
+    return name, quality, icon, link
+end
+
+local function QualityColor(quality)
+    local colors = rawget(_G, "ITEM_QUALITY_COLORS")
+    local color = type(colors) == "table" and quality and colors[quality]
+    if type(color) == "table" and color.r then return color.r, color.g, color.b end
+    return Theme.Unpack("text")
+end
+
+local function Tip(owner, words)
+    local tip = rawget(_G, "GameTooltip")
+    if type(tip) ~= "table" or not words then return end
+    tip:SetOwner(owner, "ANCHOR_TOP")
+    tip:SetText(words, 1, 1, 1, 1, true)
+    tip:Show()
+end
+
+local function TipLeave()
+    local tip = rawget(_G, "GameTooltip")
+    if type(tip) == "table" then tip:Hide() end
+end
+
+local function Hover(control, words)
+    if not words then return end
+    control:HookScript("OnEnter", function(self) Tip(self, words) end)
+    control:HookScript("OnLeave", TipLeave)
+end
+
+local function Typing(boxes)
+    for _, box in ipairs(boxes) do
+        if box.HasFocus and box:HasFocus() then return true end
+    end
+    return false
+end
+
+--- Greys out a box (or a MoneyInput's three) and stops typing in it.
+local function Lock(boxes, locked)
+    for _, box in ipairs(boxes) do
+        box:EnableMouse(not locked)
+        if locked then box:ClearFocus() end
+        box:SetAlpha(locked and 0.5 or 1)
+    end
+end
+
+--------------------------------------------------------------------------------
+-- Rows
+--------------------------------------------------------------------------------
+
+local function MakeRow(row)
+    local ts = TS()
+    local ignore = Glass.Button(row, "x", { width = S(42), height = S(42), size = Z.fontSmall })
+    ignore:SetPoint("RIGHT", row, "RIGHT", -Z.rowPad, 0)
+    ignore:SetScript("OnClick", function()
+        if row.data then TS():SnipeIgnore(row.data) end
+    end)
+    Hover(ignore, ts:Words("Hides this from Snipe. Restore it in Settings."))
+    row.ignore = ignore
+
+    local buy = Glass.Button(row, ts:Words("Buy"), { height = S(48), size = Z.fontSmall })
+    buy:SetPoint("RIGHT", ignore, "LEFT", -S(12), 0)
+    buy:SetScript("OnClick", function()
+        if row.data then TS():SnipeRowBuy(row.data) end
+    end)
+    row.buy = buy
+
+    -- How long a material's price holds, a thin gold line under Buy.
+    local hold = buy:CreateTexture(nil, "OVERLAY")
+    Glass.Fill(hold, "accentHi")
+    hold:SetHeight(S(3))
+    hold:SetPoint("BOTTOMLEFT", buy, "BOTTOMLEFT", S(6), S(4))
+    hold:Hide()
+    row.hold = hold
+
+    local detail = Glass.Text(row, Z.fontSmall, "muted")
+    detail:SetPoint("TOPLEFT", row.cells.name, "BOTTOMLEFT", 0, -S(6))
+    detail:SetPoint("TOPRIGHT", row.cells.name, "BOTTOMRIGHT", 0, -S(6))
+    detail:SetJustifyH("LEFT")
+    row.detail = detail
+end
+
+local function FillRow(row, find)
+    local ts = TS()
+    local name, quality, icon = ItemInfo(find.itemID)
+    row.icon:SetTexture(icon)
+    row.cells.name:SetText(name or ts:Words("that item"))
+    row.cells.name:SetTextColor(QualityColor(quality))
+
+    local badge, busy = ts:SnipeBadge(find)
+    row.cells.average:SetText(busy and "" or (Glass.Coins(find.worth) or ""))
+    row.cells.price:SetText(busy and "" or (Glass.Coins(find.price) or ""))
+    row.cells.deal:SetText(badge)
+    row.cells.deal:SetTextColor(Theme.Unpack(busy and "accentHi" or "good"))
+
+    local qty = ts:SnipeQuantity(find)
+    if find.fromScan then
+        local scan = Theme.Paint("accent", ts:Words("Last Scan"))
+        qty = qty ~= "" and (qty .. "   " .. scan) or scan
+    end
+    row.detail:SetText(qty)
+    row.owner:SetCellY(row, "name", qty ~= "" and S(16) or 0)
+
+    local text, can = ts:SnipeRowState(find)
+    row.buy:SetLabel(text)
+    row.buy:SetEnabled(can)
+    row.buy:SetStyle(busy and "picked" or "plain")
+    row.ignore:SetShown(find.kind ~= "lists")
+    Snipe:DressHold(row)
+end
+
+local function RowEnter(row, find)
+    local ts = TS()
+    -- Hold the list still while the mouse is on it.
+    if not ts:SnipeHeld() then
+        ts:SnipeHold(true)
+        Snipe:DrawSoon()
+    end
+    local tip = rawget(_G, "GameTooltip")
+    if type(tip) ~= "table" then return end
+    tip:SetOwner(row, "ANCHOR_LEFT")
+    if type(tip.SetItemByID) == "function" then pcall(tip.SetItemByID, tip, find.itemID) end
+    local line = ts:SnipeHover(find)
+    if line then tip:AddLine(line, 1, 1, 1, true) end
+    if find.fromScan then tip:AddLine(ts:Words("From your last scan. Snipe checks it first."), 1, 1, 1, true) end
+    tip:Show()
+end
+
+local function RowLeave()
+    TipLeave()
+    -- Let the list go once the mouse has left it (not when it moved onto a
+    -- row's own button).
+    ns.Coalesce("auctionSnipe.leave", 0.1, function()
+        if Snipe.finds and not Snipe.finds:IsMouseOver() and TS():SnipeHeld() then
+            TS():SnipeHold(false)
+            Snipe:Draw()
+        end
+    end)
+end
+
+--------------------------------------------------------------------------------
+-- Building
+--------------------------------------------------------------------------------
+
+local function Label(parent, text)
+    local label = Glass.Text(parent, Z.fontRow, "label")
+    label:SetJustifyH("LEFT")
+    label:SetWordWrap(true)
+    label:SetWidth(PANE_WIDTH - 2 * PAD)
+    label:SetText(text)
+    return label
+end
+
+function Snipe:BuildPane(page)
+    local ts = TS()
+    local pane = Glass.Pane(page)
+    pane:SetPoint("TOPLEFT", page, "TOPLEFT", PANE_LEFT, -TOP)
+    pane:SetSize(PANE_WIDTH, BOTTOM - TOP)
+    self.pane = pane
+
+    -- Spending Cap:
+    local capLabel = Label(pane, ts:Words("Spending Cap:"))
+    capLabel:SetPoint("TOPLEFT", pane, "TOPLEFT", PAD, -PAD)
+    local cap = Glass.MoneyInput(pane)
+    cap:SetPoint("TOPLEFT", capLabel, "BOTTOMLEFT", 0, -S(10))
+    cap.OnChange = function(copper) TS():SetSnipeCap(copper) end
+    self.cap = cap
+
+    -- Double Check Over: a buy this big or bigger takes a second click.
+    local confirmLabel = Label(pane, ts:Words("Double Check Over:"))
+    confirmLabel:SetPoint("TOPLEFT", cap, "BOTTOMLEFT", 0, -GAP)
+    local confirm = Glass.MoneyInput(pane)
+    confirm:SetPoint("TOPLEFT", confirmLabel, "BOTTOMLEFT", 0, -S(10))
+    confirm.OnChange = function(copper) TS():SetSnipeConfirmOver(copper) end
+    self.confirm = confirm
+
+    -- Snipe Below: 10 to 95, and "% of worth".
+    local belowLabel = Label(pane, ts:Words("Snipe Below:"))
+    belowLabel:SetPoint("TOPLEFT", confirm, "BOTTOMLEFT", 0, -GAP)
+    local pct = Glass.Input(pane, { numeric = true, width = S(110) })
+    pct:SetPoint("TOPLEFT", belowLabel, "BOTTOMLEFT", 0, -S(10))
+    pct:SetJustifyH("RIGHT")
+    pct:SetMaxLetters(2)
+    pct:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    pct:HookScript("OnEditFocusLost", function(self)
+        local n = tonumber(self:GetText())
+        if n then TS():SetSnipePercent(n) end
+        self:SetText(tostring(TS():SnipePercent()))
+    end)
+    self.pct = pct
+    local sign = Glass.Text(pane, Z.fontRow, "muted")
+    sign:SetPoint("LEFT", pct, "RIGHT", S(12), 0)
+    sign:SetText(ts:Words("% of worth"))
+    self.sign = sign
+
+    -- Watch: four picked buttons, two to a line.
+    local watchLabel = Label(pane, ts:Words("Watch:"))
+    watchLabel:SetPoint("TOPLEFT", pct, "BOTTOMLEFT", 0, -GAP)
+    local half = math.floor((PANE_WIDTH - 2 * PAD - S(12)) / 2)
+    self.watchButtons = {}
+    for i, option in ipairs(ts:SnipeWatchOptions()) do
+        local button = Glass.Button(pane, option.text, { width = half, height = BUTTON, size = Z.fontSmall })
+        button.label:SetWidth(half - S(16))
+        button.label:SetWordWrap(true)
+        local line = math.floor((i - 1) / 2)
+        local x = ((i - 1) % 2) * (half + S(12))
+        button:SetPoint("TOPLEFT", watchLabel, "BOTTOMLEFT", x, -S(10) - line * (BUTTON + S(12)))
+        button:SetScript("OnClick", function()
+            TS():SetSnipeWatch(option.value)
+            Snipe:Draw()
+        end)
+        button.value = option.value
+        self.watchButtons[i] = button
+    end
+    local lastWatch = self.watchButtons[#self.watchButtons]
+
+    -- Snipe Sound: under Watch:.
+    local sound = Glass.Switch(pane, ts:Words("Snipe Sound:"))
+    sound:SetPoint("TOPLEFT", watchLabel, "BOTTOMLEFT", 0, -S(10) - 2 * (BUTTON + S(12)) - GAP + S(12))
+    sound:SetWidth(PANE_WIDTH - 2 * PAD)
+    sound.OnChange = function(on) TS():SetSnipeSound(on) end
+    self.sound = sound
+
+    -- List: on My Lists only. All Lists, then each list.
+    local listLabel = Label(pane, ts:Words("List:"))
+    listLabel:SetPoint("TOPLEFT", sound, "BOTTOMLEFT", 0, -GAP)
+    self.listLabel = listLabel
+    local picker = Glass.List(pane, {
+        noHeading = true,
+        rowHeight = S(50),
+        fontSize = Z.fontSmall,
+        columns = { { key = "name", label = "" } },
+        fill = function(row, option)
+            row.cells.name:SetText(option.text)
+            row.cells.name:SetTextColor(Theme.Unpack(option.value == Snipe.listPick and "accentHi" or "label"))
+        end,
+        onClick = function(_, option)
+            TS():SetSnipeList(option.value)
+            Snipe:Draw()
+        end,
+    })
+    picker:SetPoint("TOPLEFT", listLabel, "BOTTOMLEFT", -S(10), -S(10))
+    picker:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -PAD + S(10), PAD)
+    picker:SetPicked(function(option) return option.value == Snipe.listPick end)
+    self.picker = picker
+    self.lastWatch = lastWatch
+end
+
+function Snipe:Build(page)
+    self.page = page
+    local ts = TS()
+    self:BuildPane(page)
+
+    local finds = Glass.List(page, {
+        icon = true,
+        rowHeight = S(84),
+        columns = {
+            { key = "name", label = ts:Words("Item"), sort = true },
+            { key = "average", label = ts:Words("Average"), width = S(250), align = "RIGHT", sort = true },
+            { key = "price", label = ts:Words("Price"), width = S(250), align = "RIGHT", sort = true },
+            { key = "deal", label = ts:Words("Under Average"), width = S(300), align = "RIGHT", sort = true },
+            { key = "act", label = "", width = S(400) },
+        },
+        make = MakeRow,
+        fill = FillRow,
+        onClick = function(row, find, mouse)
+            if ns.CallGlobal("IsModifiedClick") then
+                local _, _, _, link = ItemInfo(find.itemID)
+                if link then ns.CallGlobal("HandleModifiedItemClick", link) end
+                return
+            end
+            TS():SnipeClickRow(find, mouse)
+        end,
+        onEnter = RowEnter,
+        onLeave = RowLeave,
+    })
+    finds:SetPoint("TOPLEFT", page, "TOPLEFT", LIST_LEFT, -TOP)
+    finds:SetSize(RIGHT - LIST_LEFT, BOTTOM - TOP - FOOT)
+    finds.OnSort = function(key) TS():SnipeSortBy(key) end
+    finds:SetPicked(function(find)
+        local _, busy = TS():SnipeBadge(find)
+        return busy
+    end)
+    self.finds = finds
+
+    -- "3 new" while the list holds still; a click lets it go.
+    local newer = Glass.Button(page, "", { height = S(40), size = Z.fontSmall })
+    newer:SetPoint("TOPRIGHT", page, "TOPLEFT", RIGHT - S(18), -(TOP + S(5)))
+    newer:SetScript("OnClick", function()
+        TS():SnipeHold(false)
+        Snipe:Draw()
+    end)
+    newer:Hide()
+    self.newer = newer
+
+    -- The foot: Buy It (the one bold button), Start Sniping or Stop, then
+    -- what was spent and how far the pass is.
+    local buyTop = Glass.Button(page, ts:Words("Buy It"), { main = true, height = S(60) })
+    buyTop:SetPoint("BOTTOMRIGHT", page, "TOPLEFT", RIGHT, -BOTTOM)
+    buyTop:SetScript("OnClick", function()
+        TS():SnipeBuyTop()
+        Snipe:Draw()
+    end)
+    self.buyTop = buyTop
+    local go = Glass.Button(page, ts:Words("Start Sniping"), { height = S(60) })
+    go:SetPoint("RIGHT", buyTop, "LEFT", -S(14), 0)
+    go:SetScript("OnClick", function()
+        TS():SnipeToggle()
+        Snipe:Draw()
+    end)
+    self.go = go
+
+    -- What was spent beside the buttons, with the pass line under it.
+    local summary = Glass.Text(page, Z.fontRow, "text")
+    summary:SetJustifyH("LEFT")
+    summary:SetWidth(RIGHT - LIST_LEFT - S(18) - S(760))
+    self.summary = summary
+    local pass = Glass.Text(page, Z.fontSmall, "muted")
+    pass:SetPoint("TOPLEFT", page, "TOPLEFT", LIST_LEFT + S(18), -(BOTTOM - S(28)))
+    pass:SetWidth(RIGHT - LIST_LEFT - S(18) - S(760))
+    pass:SetJustifyH("LEFT")
+    self.pass = pass
+    -- The pass as a thin line along the list's foot.
+    local track = page:CreateTexture(nil, "ARTWORK")
+    Glass.Fill(track, "input")
+    track:SetHeight(S(4))
+    track:SetPoint("TOPLEFT", finds, "BOTTOMLEFT", S(18), -S(4))
+    track:SetPoint("TOPRIGHT", finds, "BOTTOMRIGHT", -S(18), -S(4))
+    track:Hide()
+    local fill = page:CreateTexture(nil, "OVERLAY")
+    Glass.Fill(fill, "accent")
+    fill:SetHeight(S(4))
+    fill:SetPoint("TOPLEFT", track, "TOPLEFT", 0, 0)
+    fill:Hide()
+    self.track, self.fill = track, fill
+
+    -- Times a material's price: runs only while one is held for a click.
+    local timer = CreateFrame("Frame", nil, page)
+    local since = 0
+    timer:SetScript("OnUpdate", function(frame, elapsed)
+        since = since + (elapsed or 0)
+        if since < 0.2 then return end
+        since = 0
+        if not Snipe:DressHold() then frame:Hide() end
+    end)
+    timer:Hide()
+    self.timer = timer
+end
+
+--------------------------------------------------------------------------------
+-- Drawing
+--------------------------------------------------------------------------------
+
+--- The gold line under the Buy button of the row being paid for. Returns
+--- true while one shows.
+function Snipe:DressHold(only)
+    local finds = self.finds
+    if not finds then return false end
+    local share, find = TS():SnipeHoldShare()
+    local on = false
+    for _, row in ipairs(finds.rows or {}) do
+        if not only or row == only then
+            if share and row:IsShown() and row.data == find then
+                local width = (row.buy:GetWidth() or 0) - S(12)
+                row.hold:SetWidth(math.max(1, width * share))
+                row.hold:Show()
+                on = true
+            else
+                row.hold:Hide()
+            end
+        end
+    end
+    if on and self.timer and not self.timer:IsShown() then self.timer:Show() end
+    return on
+end
+
+--- The settings, from Tradeskills' saved keys. A box being typed in is left
+--- alone.
+function Snipe:DrawPane()
+    local ts = TS()
+    local running = ts:SnipeRunning()
+    local watch = ts:SnipeWatch()
+    if not Typing(self.cap.boxes) then self.cap:SetCopper(ts:SnipeCap()) end
+    if not Typing(self.confirm.boxes) then self.confirm:SetCopper(ts:SnipeConfirmOver()) end
+    if not Typing({ self.pct }) then self.pct:SetText(tostring(ts:SnipePercent())) end
+    -- The cap holds while Snipe runs; Snipe Below has no say on Below Vendor.
+    Lock(self.cap.boxes, running)
+    Lock({ self.pct }, running or watch == "vendor")
+    self.sign:SetAlpha((running or watch == "vendor") and 0.5 or 1)
+    for _, button in ipairs(self.watchButtons) do button:SetPicked(button.value == watch) end
+    local listing = watch == "lists"
+    self.listLabel:SetShown(listing)
+    self.picker:SetShown(listing)
+    if listing then
+        self.listPick = ts:SnipeList() or 0
+        self.picker:SetData(ts:SnipeListOptions())
+    end
+    self.sound:SetOn(ts:SnipeSound())
+end
+
+--- Column headings: Below Vendor shows what a vendor pays and the profit,
+--- My Lists the most you'll pay and the deal.
+function Snipe:DrawHeadings()
+    local ts = TS()
+    local finds = self.finds
+    if not finds.headings then return end
+    local watch = ts:SnipeWatch()
+    local average, deal = ts:Words("Average"), ts:Words("Under Average")
+    if watch == "vendor" then
+        average, deal = ts:Words("Vendor"), ts:Words("Profit")
+    elseif watch == "lists" then
+        average = (ts:Words("Most I'll Pay:"):gsub("%s*[:\239\188\154]+%s*$", ""))
+        deal = ts:Words("Deal")
+    end
+    finds.headings.average.text:SetText(average)
+    finds.headings.deal.text:SetText(deal)
+    local key, down = ts:SnipeSort()
+    finds:SetSort(key, down)
+end
+
+function Snipe:DrawFoot()
+    local ts = TS()
+    local summary, line = ts:SnipeSummary()
+    self.summary:SetText(summary)
+    self.pass:SetText(line or "")
+    self.summary:ClearAllPoints()
+    if line then
+        self.summary:SetPoint("BOTTOMLEFT", self.page, "TOPLEFT", LIST_LEFT + S(18), -(BOTTOM - S(34)))
+    else
+        self.summary:SetPoint("LEFT", self.page, "TOPLEFT", LIST_LEFT + S(18), -(BOTTOM - S(30)))
+    end
+    local checked, total = ts:SnipeProgress()
+    self.track:SetShown(checked ~= nil)
+    self.fill:SetShown(checked ~= nil and checked > 0)
+    if checked and checked > 0 then
+        local width = self.track:GetWidth() or 0
+        if width <= 0 then width = RIGHT - LIST_LEFT - S(36) end
+        self.fill:SetWidth(math.max(1, width * checked / total))
+    end
+end
+
+function Snipe:Draw()
+    if not self.page or not Window():Showing("snipe") then return end
+    local ts = TS()
+    self:DrawPane()
+    self:DrawHeadings()
+
+    local rows = ts:SnipeFinds()
+    self.finds:SetData(rows)
+    self.finds:SetEmpty(#rows == 0 and ts:SnipeEmpty() or nil)
+    local waiting = ts:SnipeHeld() and ts:SnipeNewCount() or 0
+    if waiting > 0 then self.newer:SetLabel(ts:Format("%d new", waiting)) end
+    self.newer:SetShown(waiting > 0)
+
+    self.go:SetLabel(ts:Words(ts:SnipeRunning() and "Stop" or "Start Sniping"))
+    local label, can = ts:SnipeTop()
+    self.buyTop:SetLabel(label)
+    self.buyTop:SetEnabled(can)
+    self:DrawFoot()
+end
+
+function Snipe:DrawSoon()
+    ns.Coalesce("auctionSnipe.draw", 0.05, function() Snipe:Draw() end)
+end
+
+local function Hook()
+    local ts = TS()
+    ts:WatchSnipe(function()
+        if Window():Showing("snipe") then Snipe:DrawSoon() end
+    end)
+    ts:WatchSnipePass(function()
+        if Window():Showing("snipe") then
+            ns.Coalesce("auctionSnipe.pass", 0.2, function() Snipe:DrawFoot() end)
+        end
+    end)
+end
+
+function Snipe:Show()
+    local ts = TS()
+    Hook()
+    -- The drawer's own Snipe list stands down while ours shows.
+    ts:KeepSellView()
+    ts:SnipeSeen(true)
+    self:Draw()
+end
+
+function Snipe:Hide()
+    TipLeave()
+    local ts = TS()
+    if ts then ts:SnipeSeen(false) end
+    if self.timer then self.timer:Hide() end
+end
+
+Window():RegisterTab("snipe", {
+    order = 6,
+    label = function() return TS():Words("Snipe") end,
+    when = function() return TS() ~= nil and TS():ShowsSnipe() end,
+    build = function(page) Snipe:Build(page) end,
+    show = function() Snipe:Show() end,
+    hide = function() Snipe:Hide() end,
+})

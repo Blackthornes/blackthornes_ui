@@ -217,6 +217,12 @@ function TS:Words(key) return Words(key) end
 
 --- Tradeskills' words for a format `key`, filled in.
 function TS:Format(key, ...)
+    -- Tradeskills' own Format puts "%2$s ... %1$s" in order; use it first.
+    local own = Read.Field(G, "L.Format")
+    if type(own) == "function" then
+        local ok, text = pcall(own, key, ...)
+        if ok and type(text) == "string" then return text end
+    end
     local pattern = Words(key)
     local ok, text = pcall(string.format, pattern, ...)
     if ok then return text end
@@ -687,3 +693,260 @@ function TS:ToggleRules(index, anchor) Read.Call(G, "ListRulesUI.Toggle", index,
 --- makes (its index, or nil and why).
 function TS:ExportList(index) return Read.Call(G, "ShoppingLists.Export", index) end
 function TS:ImportList(text) return Read.Call(G, "ShoppingLists.Import", text) end
+
+--------------------------------------------------------------------------------
+-- Snipe: Tradeskills' deal hunter
+--------------------------------------------------------------------------------
+--
+-- Snipe (Tradeskills' Logic/Snipe.lua) searches and buys; its view
+-- (UI/SnipeView.lua) sorts the finds and says what each Buy button does. A
+-- buy goes from the player's click on our button straight into Snipe's
+-- own Pay, the same as the drawer's.
+
+--- Can Snipe be drawn and run from here?
+function TS:HasSnipe()
+    return self:Present()
+        and type(Read.Field(G, "Snipe.Start")) == "function"
+        and type(Read.Field(G, "SnipeView.SortedFinds")) == "function"
+        and type(Read.Field(G, "SnipeView.RowBuyState")) == "function"
+end
+
+--- Snipe shows only while Tradeskills shows it (its Snipe tab setting).
+function TS:ShowsSnipe()
+    return self:HasSnipe() and Plain("PostPanel.ShowsSnipe") == true
+end
+
+--- The finds, in the order Snipe's own list shows them (it holds still
+--- while the mouse is on our list), or {}.
+function TS:SnipeFinds()
+    local rows = self:HasSnipe() and Read.Call(G, "SnipeView.SortedFinds")
+    local out = {}
+    if type(rows) ~= "table" then return out end
+    for _, find in ipairs(rows) do
+        if type(find) == "table" and type(find.itemID) == "number" then out[#out + 1] = find end
+    end
+    return out
+end
+
+--- How many finds came in while the list held still.
+function TS:SnipeNewCount()
+    return Read.Number(Read.Field(G, "SnipeView.newCount")) or 0
+end
+
+--- Holds the list still (the mouse is on it) or lets it go.
+function TS:SnipeHold(on)
+    Read.Call(G, "SnipeView.Hold", on and true or false)
+end
+
+--- Is the list holding still?
+function TS:SnipeHeld()
+    return Read.Field(G, "SnipeView.held") ~= nil
+end
+
+--- A click on a row, as the drawer's: asks for its price, or pays for it
+--- once known (never a right click).
+function TS:SnipeClickRow(find, mouse)
+    if type(find) ~= "table" then return end
+    Plain("SnipeView.ClickRow", find, nil, mouse or "LeftButton")
+end
+
+--- How much of a material's price time is left (0 to 1) and its find, or nil.
+function TS:SnipeHoldShare()
+    local share = Read.Number(Plain("SnipeView.HoldShare"))
+    if not share then return nil end
+    local pending = Read.Field(G, "Snipe.pending")
+    return share, type(pending) == "table" and pending.find or nil
+end
+
+function TS:SnipeRunning()
+    return Read.Call(G, "Snipe.IsRunning") == true
+end
+
+--- Our list shows, or stops showing: Snipe readies the top deal by our
+--- list's order, as it does for the drawer's.
+function TS:SnipeSeen(on)
+    local snipe = Read.Field(G, "Snipe")
+    if type(snipe) ~= "table" then return end
+    if not on then self:SnipeHold(false) end
+    pcall(function()
+        snipe.viewShown = on and true or false
+        snipe.topFn = on and function() return TS:SnipeFinds()[1] end or nil
+    end)
+    if on then Read.Call(G, "Snipe.ReadySoon") end
+end
+
+--- fn() runs each time Snipe's finds, buy or settings move.
+function TS:WatchSnipe(fn)
+    return self:After("SnipeView", "Changed", fn)
+end
+
+--- fn() runs each time a search answers (the pass moved on).
+function TS:WatchSnipePass(fn)
+    return self:After("Snipe", "OnBrowseResults", fn)
+end
+
+--- Start Sniping or Stop.
+function TS:SnipeToggle() Read.Call(G, "SnipeView.Toggle") end
+
+--- Buy It: what it says and whether it can be clicked; and the click.
+function TS:SnipeTop()
+    local text, can = Read.Call(G, "SnipeView.BuyState")
+    return text or Words("Buy It"), can == true
+end
+
+function TS:SnipeBuyTop() Read.Call(G, "SnipeView.BuyTop") end
+
+--- A row's own Buy button: its words, whether it can be clicked; the click.
+function TS:SnipeRowState(find)
+    local text, can = Plain("SnipeView.RowBuyState", find)
+    return text or Words("Buy"), can == true
+end
+
+function TS:SnipeRowBuy(find) Read.Call(G, "SnipeView.RowBuy", find) end
+
+--- The row's x: Snipe stops showing that item (never on My Lists).
+function TS:SnipeIgnore(find)
+    if type(find) == "table" and find.kind ~= "lists" then Read.Call(G, "Snipe.Ignore", find) end
+end
+
+local function Pending(find)
+    local snipe = Read.Field(G, "Snipe")
+    local pending = type(snipe) == "table" and snipe.pending or nil
+    if type(pending) ~= "table" or pending.find ~= find then return nil, snipe end
+    return pending, snipe
+end
+
+--- The row's last cell, as the drawer's row shows it: how far under, a
+--- vendor's profit, or where its buy stands (Confirm, Pay 1g, Ready).
+--- Returns text and whether it stands for a buy under way.
+function TS:SnipeBadge(find)
+    if type(find) ~= "table" then return "", false end
+    local pending, snipe = Pending(find)
+    if pending then
+        if pending.auto and snipe.armed ~= pending then
+            if pending.phase == "quoted" or pending.phase == "planned" then return Words("Ready"), true end
+        else
+            if snipe.armed == pending then return Words("Confirm"), true end
+            if pending.phase == "quoted" or pending.phase == "planned" then
+                return self:Format("Pay %s", Money(pending.total or pending.expected)), true
+            end
+            if pending.phase == "expired" then return Words("Check Price Again"), true end
+            return Words("Asking"), true
+        end
+    end
+    if find.kind == "vendor" then return Money(Plain("Snipe.Profit", find)), false end
+    local deal = Read.Number(Plain("Snipe.Deal", find.price, find.worth)) or 0
+    return self:Format("%d%% under", deal), false
+end
+
+--- "x20" or "3 left" under the item's name, or "".
+function TS:SnipeQuantity(find)
+    if type(find) ~= "table" then return "" end
+    local left = Read.Number(find.left)
+    if left and left > 0 then return self:Format("%d left", left) end
+    local qty = Read.Number(find.qty) or 1
+    return qty > 1 and ("x" .. qty) or ""
+end
+
+--- The find's hover line for Below Vendor and My Lists, or nil.
+function TS:SnipeHover(find)
+    if type(find) ~= "table" then return nil end
+    if find.kind == "vendor" then
+        return self:Format("%1$s each, a vendor pays %2$s", Money(find.price), Money(find.worth))
+    elseif find.kind == "lists" then
+        return self:Format("%1$s each, you'll pay up to %2$s", Money(find.price), Money(find.worth))
+    end
+end
+
+--- What an empty list says.
+function TS:SnipeEmpty()
+    if self:SnipeRunning() then return Words("Looking for deals") end
+    return Read.Call(G, "SnipeView.EmptyText") or ""
+end
+
+--- "Spent: 1g of 5g", and the pass line under it while it runs.
+function TS:SnipeSummary()
+    local text = Read.Call(G, "SnipeView.Summary") or ""
+    local line = Plain("SnipeView.ProgressText")
+    return text, line
+end
+
+--- Items checked this pass and how many it holds, or nil.
+function TS:SnipeProgress()
+    local checked, total = Read.Call(G, "Snipe.Progress")
+    checked, total = Read.Number(checked), Read.Number(total)
+    if checked and total and total > 0 then return checked, total end
+end
+
+--- How Snipe's list is sorted: key (name, average, price, deal) and whether
+--- biggest comes first; and a click on a heading.
+function TS:SnipeSort()
+    return Read.Field(G, "SnipeView.sortKey") or "deal", Read.Field(G, "SnipeView.sortDown") == true
+end
+
+function TS:SnipeSortBy(key) Read.Call(G, "SnipeView.SortBy", key) end
+
+--- Snipe's settings, Tradeskills' own saved keys.
+function TS:SnipeCap() return Read.Number(Read.Call(G, "Snipe.Cap")) or 0 end
+function TS:SnipeConfirmOver() return Read.Number(Read.Call(G, "Snipe.ConfirmOver")) or 0 end
+function TS:SnipePercent() return Read.Number(Read.Call(G, "Snipe.Percent")) or 50 end
+function TS:SnipeWatch() return Read.Call(G, "Snipe.Watch") or "priced" end
+function TS:SnipeList() return Read.Number(Read.Call(G, "Snipe.ListChoice")) end
+function TS:SnipeSound() return Config("snipeSound") ~= false end
+
+local function Changed() Read.Call(G, "SnipeView.Changed") end
+
+function TS:SetSnipeCap(copper)
+    SetConfig("snipeCap", math.max(0, math.floor(Read.Number(copper) or 0)))
+    Changed()
+end
+
+function TS:SetSnipeConfirmOver(copper)
+    SetConfig("snipeConfirmOver", math.max(0, math.floor(Read.Number(copper) or 0)))
+    Changed()
+end
+
+--- Snipe Below: 10 to 95.
+function TS:SetSnipePercent(value)
+    value = Read.Number(value)
+    if not value then return end
+    SetConfig("snipePct", math.max(10, math.min(95, math.floor(value))))
+    Changed()
+end
+
+--- The Watch: choices, in Tradeskills' words.
+function TS:SnipeWatchOptions()
+    return {
+        { value = "priced", text = Words("Priced Items") },
+        { value = "disenchant", text = Words("To Disenchant") },
+        { value = "vendor", text = Words("Below Vendor") },
+        { value = "lists", text = Words("My Lists") },
+    }
+end
+
+--- A new Watch: works its items out again (or starts over while running).
+function TS:SetSnipeWatch(value)
+    SetConfig("snipeWatch", value)
+    local snipe = Read.Field(G, "Snipe")
+    if type(snipe) == "table" then
+        if not self:SnipeRunning() then pcall(function() snipe.pool = nil end) end
+        if self:SnipeRunning() then Read.Call(G, "Snipe.Restart") end
+    end
+    Changed()
+end
+
+--- The List: choices (All Lists, then each list) and a pick (0 = all).
+function TS:SnipeListOptions()
+    local options = Read.Call(G, "SnipeView.ListOptions")
+    if type(options) ~= "table" then return { { value = 0, text = Words("All Lists") } } end
+    return options
+end
+
+function TS:SetSnipeList(value)
+    value = Read.Number(value) or 0
+    SetConfig("snipeList", value > 0 and value or nil)
+    if self:SnipeRunning() and self:SnipeWatch() == "lists" then Read.Call(G, "Snipe.Restart") end
+    Changed()
+end
+
+function TS:SetSnipeSound(on) SetConfig("snipeSound", on and true or false) end

@@ -139,6 +139,94 @@ function fake.New()
     ts.ShoppingLists = lists
     ts.ListRulesUI = { Toggle = function(_, index, anchor) Note("ToggleRules", index, anchor) end }
 
+    -- Snipe: the deal hunter and its view, as Tradeskills keeps them.
+    config.snipeTab, config.snipeCap, config.snipePct = true, 50000, 60
+    local snipe = { running = false, spent = 0, finds = {}, version = 0, pending = nil, armed = nil }
+    function snipe:Cap() return config.snipeCap or 0 end
+    function snipe:ConfirmOver() return config.snipeConfirmOver or 0 end
+    function snipe:Percent() return config.snipePct or 50 end
+    function snipe:Watch() return config.snipeWatch or "priced" end
+    function snipe:ListChoice() return config.snipeList end
+    function snipe:IsRunning() return self.running end
+    function snipe:Spent() return self.spent end
+    function snipe:Finds() return self.finds end
+    function snipe:Progress()
+        if not (self.running and fake.pass) then return nil end
+        return fake.pass[1], fake.pass[2], 180
+    end
+    function snipe:Start() self.running = true Note("Start") ts.SnipeView:Changed() end
+    function snipe:Stop() self.running = false Note("Stop") ts.SnipeView:Changed() end
+    function snipe:Restart() Note("Restart") end
+    function snipe:ReadySoon() Note("ReadySoon") end
+    function snipe:Ignore(find) Note("Ignore", find.itemID) end
+    function snipe:Buy(find) Note("Buy", find.itemID) self.pending = { find = find, phase = "asking" } end
+    function snipe:Pay() Note("Pay", self.pending and self.pending.find.itemID) end
+    function snipe:CancelBuy() Note("CancelBuy") self.pending = nil end
+    function snipe:BuyNext() Note("BuyNext") end
+    function snipe:OnBrowseResults() end
+    snipe.Profit = function(find) return (find.worth or 0) - (find.price or 0) end
+    snipe.Deal = function(price, worth)
+        if not (price and worth and worth > 0) then return nil end
+        return math.floor((1 - price / worth) * 100 + 0.5)
+    end
+    ts.Snipe = snipe
+
+    local view = { sortKey = "deal", sortDown = true, held = nil, newCount = 0 }
+    function view:Changed() Note("Changed") end
+    function view:SortedFinds()
+        local rows = {}
+        for _, find in ipairs(snipe.finds) do rows[#rows + 1] = find end
+        if self.held then
+            local kept = {}
+            for _, id in ipairs(self.held) do
+                for _, find in ipairs(rows) do if find.itemID == id then kept[#kept + 1] = find end end
+            end
+            self.newCount = #rows - #kept
+            return kept
+        end
+        self.newCount = 0
+        return rows
+    end
+    function view:Hold(on)
+        if on then
+            self.held = {}
+            for _, find in ipairs(snipe.finds) do self.held[#self.held + 1] = find.itemID end
+        else
+            self.held = nil
+        end
+        Note("Hold", on)
+    end
+    function view:SortBy(key) self.sortKey = key Note("SortBy", key) self:Changed() end
+    function view:Toggle() if snipe.running then snipe:Stop() else snipe:Start() end end
+    function view:BuyTop() snipe:BuyNext() end
+    function view:BuyState()
+        if snipe.pending then return "Asking", false end
+        return "Buy It", #snipe.finds > 0
+    end
+    function view:RowBuy(find) Note("RowBuy", find.itemID) end
+    view.RowBuyState = function(find)
+        if snipe.pending and snipe.pending.find == find then return "Buy 20 for 1g 20s", true end
+        return "Buy", snipe.pending == nil
+    end
+    view.ClickRow = function(find, _, mouse) Note("ClickRow", find.itemID, mouse) end
+    view.HoldShare = function() return fake.holdShare end
+    view.ProgressText = function()
+        if not (snipe.running and fake.pass) then return nil end
+        return ("Checked %d of %d. A full pass takes about 3m."):format(fake.pass[1], fake.pass[2])
+    end
+    function view:EmptyText() return "Nothing to snipe yet. Scan the auction house first." end
+    function view:Summary()
+        if snipe:Cap() <= 0 then return "Set a Spending Cap first." end
+        return ("Spent: %d of %d"):format(snipe.spent, snipe:Cap())
+    end
+    function view:ListOptions()
+        local options = { { value = 0, text = "All Lists" } }
+        for i, list in ipairs(fake.lists) do options[#options + 1] = { value = list.id or i, text = list.name } end
+        return options
+    end
+    ts.SnipeView = view
+    panel.ShowsSnipe = function() return config.snipeTab == true end
+
     fake.ts = ts
     return ts
 end
