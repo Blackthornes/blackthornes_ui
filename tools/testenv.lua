@@ -131,10 +131,20 @@ function Object:IsVisible()
     return true
 end
 
+-- The game (WoW: Forever 1.60.1) ignores SetAlpha on a texture shaded with
+-- SetGradient: it keeps drawing whole and GetAlpha reads 1. So does this
+-- fake game, so a fade that would not show in game does not show here.
+local function OwnAlpha(object)
+    if object._kind == "Texture" and object._gradient then return 1 end
+    return object._alpha or 1
+end
 function Object:SetAlpha(value) self._alpha = value end
-function Object:GetAlpha() return self._alpha end
+function Object:GetAlpha()
+    if self._kind == "Texture" and self._gradient then return 1 end
+    return self._alpha
+end
 function Object:GetEffectiveAlpha()
-    local alpha, current = 1, self
+    local alpha, current = OwnAlpha(self), self._parent
     while current do
         alpha = alpha * (current._alpha or 1)
         current = current._parent
@@ -538,7 +548,9 @@ function Object:SetWordWrap(value) self._wordWrap = value end
 function Object:SetNonSpaceWrap(value) self._nonSpaceWrap = value end
 function Object:SetMaxLines(value) self._maxLines = value end
 function Object:SetShadowOffset(x, y) self._shadow = { x, y } end
+function Object:GetShadowOffset() return unpack(self._shadow or { 0, 0 }) end
 function Object:SetShadowColor(...) self._shadowColor = { ... } end
+function Object:GetShadowColor() return unpack(self._shadowColor or { 0, 0, 0, 0 }) end
 function Object:SetSpacing(value) self._spacing = value end
 
 --- How wide the text draws: half the font size a letter, the whole size for
@@ -710,6 +722,20 @@ function env.InstallClient()
         _G[name] = nil
     end
     _G.Enum = { AuctionHouseNotification = { AuctionSold = 3 } }
+end
+
+--- How strongly a texture draws, 0 to 1, as the game draws it: the alpha
+--- of its color or the strongest end of its shading, times its tint's, its
+--- own alpha (none while it is shaded) and its parents'.
+function env.Shows(texture)
+    local paint = 1
+    if texture._gradient then
+        paint = math.max(texture._gradient[2][4], texture._gradient[3][4])
+    elseif texture._color then
+        paint = texture._color[4]
+    end
+    local tint = texture._vertex and texture._vertex[4] or 1
+    return paint * tint * texture:GetEffectiveAlpha()
 end
 
 --- Runs every timer that is due, and any they start that are due too.

@@ -120,6 +120,9 @@ end
 
 function Menu:Closed()
     if self.flyout then self.flyout:Hide() end
+    -- The bar stays whole while its menu is open (See-Through).
+    local see = ns.Bar and ns.Bar.see
+    if see then see:Touch(false) end
     for _, row in ipairs(self.rows) do row:SetPicked(false) end
     local emblem = ns.Bar and ns.Bar.emblem
     if emblem and emblem.ring then Glass.Art(emblem.ring, "emblem_ring", "accent") end
@@ -203,7 +206,7 @@ function Menu:Fill()
     settings.windows = nil
     settings:SetScript("OnClick", function()
         Menu:Close()
-        if ns.Settings and ns.Settings.Toggle then pcall(ns.Settings.Toggle, ns.Settings) end
+        if ns.Settings and ns.Settings.Open then pcall(ns.Settings.Open, ns.Settings) end
     end)
     settings:SetScript("OnEnter", function(self)
         self:SetHover(true)
@@ -227,6 +230,8 @@ function Menu:Open()
     self:Build()
     self:Fill()
     self.frame:Show()
+    local see = ns.Bar and ns.Bar.see
+    if see then see:Touch(true) end
     local emblem = ns.Bar and ns.Bar.emblem
     if emblem and emblem.ring then Glass.Art(emblem.ring, "emblem_ring", "accentHi") end
 end

@@ -91,11 +91,11 @@ suite.check("Settings has no flyout", not Menu.flyout:IsVisible())
 -- Settings opens ours.
 local opened = 0
 ns.Settings = ns.Settings or {}
-local realToggle = ns.Settings.Toggle
-ns.Settings.Toggle = function() opened = opened + 1 end
+local realOpen = ns.Settings.Open
+ns.Settings.Open = function() opened = opened + 1 end
 settings:GetScript("OnClick")(settings, "LeftButton")
 suite.check("Settings opens ours", opened == 1)
-ns.Settings.Toggle = realToggle
+ns.Settings.Open = realOpen
 
 -- Escape closes it.
 local found = false
