@@ -214,6 +214,31 @@ def make_all():
         return hit
     art["emblem_b"] = (64, 64, render(64, 64, bold_b))
 
+    # Coins for money in words, as the mockups draw them: a disc lit from
+    # its upper left, 72% of the line's height, in the middle of the square
+    # the game gives an inline picture.
+    def coin(hi, mid, lo):
+        size, d = 32, 32 * 0.72
+        r = d / 2.0
+        cx = cy = size / 2.0
+        lx, ly = cx - r + 0.35 * d, cy - r + 0.35 * d
+        reach = math.hypot(0.65 * d, 0.65 * d)
+
+        def cover(x, y):
+            return 1.0 if math.hypot(x - cx, y - cy) <= r else 0.0
+
+        def color(x, y):
+            t = min(1.0, math.hypot(x - lx, y - ly) / reach)
+            if t <= 0.6:
+                a, b, u = hi, mid, t / 0.6
+            else:
+                a, b, u = mid, lo, (t - 0.6) / 0.4
+            return tuple((a[i] + (b[i] - a[i]) * u) / 255.0 for i in range(3))
+        return (size, size, render(size, size, cover, color))
+    art["coin_gold"] = coin((255, 244, 184), (224, 173, 34), (138, 101, 8))
+    art["coin_silver"] = coin((255, 255, 255), (195, 199, 204), (109, 114, 119))
+    art["coin_copper"] = coin((255, 214, 171), (207, 112, 52), (122, 58, 18))
+
     # The addon list's icon: the diamond, dark inside, gold ring, gold B.
     def b_mark(x, y):
         hit = stroke_segment(x, y, 27, 21, 27, 43, 1.9)

@@ -809,6 +809,9 @@ function env.Plain(text)
     text = text:gsub("|T[^|]-UI%-GoldIcon[^|]-|t", "g")
     text = text:gsub("|T[^|]-UI%-SilverIcon[^|]-|t", "s")
     text = text:gsub("|T[^|]-UI%-CopperIcon[^|]-|t", "c")
+    text = text:gsub("|T[^|]-coin_gold[^|]-|t", "g")
+    text = text:gsub("|T[^|]-coin_silver[^|]-|t", "s")
+    text = text:gsub("|T[^|]-coin_copper[^|]-|t", "c")
     text = text:gsub("|T.-|t", "")
     return text
 end

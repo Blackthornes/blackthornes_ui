@@ -95,8 +95,15 @@ def is_cjk(ch):
     return ord(ch) >= 0x2E80
 
 
+def ours(value):
+    """An inline picture from our own Media folder: drawn as it is."""
+    return "Blackthornes_UI" in str(value)
+
+
 def piece_width(kind, value, px):
     if kind == "icon":
+        if ours(value):
+            return px
         return px * 0.72 + px * 0.27
     width = 0.0
     for ch in value:
@@ -323,6 +330,17 @@ class Preview:
         cx = x - lx0
         cy = y - ly0
         for kind, value, color in pieces:
+            if kind == "icon" and ours(value):
+                bits = str(value).split(":")
+                img = self.texture(bits[0])
+                shift = float(bits[3]) if len(bits) > 3 and bits[3] else 0.0
+                side = max(1, int(round(size)))
+                if img is not None:
+                    pic = img.resize((side, side), Image.BILINEAR)
+                    top = int(round(cy + (ascent + descent) / 2 - side / 2 - descent * 0.25))
+                    layer.alpha_composite(pic, (int(round(cx + shift * self.k)), max(0, top)))
+                cx += piece_width(kind, value, size)
+                continue
             if kind == "icon":
                 d = size * 0.72
                 coin = next((c for c in COIN_COLORS if c + "Icon" in value), None)

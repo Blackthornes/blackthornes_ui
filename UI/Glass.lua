@@ -858,8 +858,16 @@ function Glass.CoinTexture(kind)
     return COIN_ICONS[kind]
 end
 
+-- Coins inside words are our own, drawn as the mockups draw them: the
+-- game's coin pictures came out small and muddy beside them in game.
+local TEXT_COINS = {
+    gold = MEDIA .. "coin_gold",
+    silver = MEDIA .. "coin_silver",
+    copper = MEDIA .. "coin_copper",
+}
+
 local function Coin(kind)
-    return "|T" .. COIN_ICONS[kind] .. ":0:0:2:0|t"
+    return "|T" .. TEXT_COINS[kind] .. ":0:0:0:0|t"
 end
 
 local function Big(n)
