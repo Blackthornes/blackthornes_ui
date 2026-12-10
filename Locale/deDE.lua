@@ -1,0 +1,15 @@
+-- Blackthornes UI -- Locale/deDE.lua
+-- Deutsch (German): the words players see, on a deDE client.
+--
+-- Each line is the English key (exactly as the code writes it) and its
+-- translation. A key with no line here shows in English. The German speaks to the player as "du", the way the game's own German does.
+-- A line may name its values by place ("%2$s ... %1$s") where its word
+-- order needs it; L.Format puts them in order. tools/check_locale.py lists
+-- keys with no line here and lines no longer used.
+
+local _, ns = ...
+local L = ns.L
+
+local ok, locale = pcall(function() return GetLocale() end)
+if not (ok and locale == "deDE") then return end
+

@@ -1,0 +1,27 @@
+# Packaging instructions for the BigWigs packager, which builds the zip that
+# players get. There is no release workflow yet: the owner says when.
+#
+# The folder inside the zip must be named exactly as the .toc file, or the
+# client will not see the addon.
+package-as: Blackthornes_UI
+
+# Development-only files. None of it belongs in a player's
+# Interface\AddOns folder.
+ignore:
+  - .github
+  - .gitattributes
+  - .gitignore
+  - .pkgmeta
+  - .claude
+  - docs
+  - Docs
+  - tools
+  # Notes for Claude about working on the addon. Not for players.
+  - CLAUDE.md
+  - README.md
+
+license-output: LICENSE
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown

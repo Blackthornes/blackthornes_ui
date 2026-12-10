@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: Blackthornes UI
+## Notes: A top bar and auction house for the Blackthornes addons.
+## Author: Blackthornes
+## Version: @project-version@
+## X-License: All Rights Reserved
+## SavedVariables: BlackthornesUIDB
+## IconTexture: Interface\AddOns\Blackthornes_UI\Media\emblem
+
+# No CurseForge project yet: the owner says when it is ready.
+
+Locale\Locale.lua
+Locale\deDE.lua
+Locale\frFR.lua
+Locale\esES.lua
+Locale\ruRU.lua
+Locale\zhCN.lua
+
+Core\Init.lua
