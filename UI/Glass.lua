@@ -213,17 +213,13 @@ function Glass.RoundRect(frame, opts)
     end
     parts.Fit = Fit
 
-    -- How much of the glass shows, 1 whole (See-Through paints it thinner).
-    parts.fade = 1
-
     function parts:SetBody(top, bottom, topAlpha, bottomAlpha, mid, midAlpha, midAt)
         self.top, self.bottom, self.mid = top, bottom, mid
         self.topAlpha, self.bottomAlpha, self.midAlpha = topAlpha, bottomAlpha, midAlpha
         self.midAt = midAt
-        local k = self.fade or 1
         local _, _, _, ta = Color(top)
         local _, _, _, ba = Color(bottom)
-        ta, ba = (topAlpha or ta) * k, (bottomAlpha or ba) * k
+        ta, ba = topAlpha or ta, bottomAlpha or ba
         for _, tex in ipairs(self.corners) do
             local key, alpha = top, ta
             if not tex._top then key, alpha = bottom, ba end
@@ -237,10 +233,8 @@ function Glass.RoundRect(frame, opts)
         Glass.Fill(topStrip, top, ta)
         Glass.Fill(bottomStrip, bottom, ba)
         if mid then
-            local _, _, _, ma = Color(mid)
-            ma = (midAlpha or ma) * k
-            Glass.Vertical(upper, top, mid, ta, ma)
-            Glass.Vertical(lower, mid, bottom, ma, ba)
+            Glass.Vertical(upper, top, mid, ta, midAlpha)
+            Glass.Vertical(lower, mid, bottom, midAlpha, ba)
         else
             -- One gradient: the upper piece is a pixel of the top color.
             Glass.Fill(upper, top, ta)
@@ -289,27 +283,14 @@ function Glass.RoundRect(frame, opts)
     end
 
     function parts:SetEdge(key, alpha)
-        self.edgeKey, self.edgeAlpha = key, alpha
         local er, eg, eb, ea = Color(key)
-        ea = (alpha or ea) * (self.fade or 1)
         for _, tex in ipairs(self.edges) do
             if tex._ring then
-                tex:SetVertexColor(er, eg, eb, ea)
+                tex:SetVertexColor(er, eg, eb, alpha or ea)
             else
-                tex:SetColorTexture(er, eg, eb, ea)
+                tex:SetColorTexture(er, eg, eb, alpha or ea)
             end
         end
-    end
-
-    --- Paints the body and edge again at `k` of their strength. The game
-    --- ignores SetAlpha on the shaded body, so a fade is a new coat.
-    function parts:SetFade(k)
-        k = math.max(0, math.min(1, tonumber(k) or 1))
-        self.fade = k
-        if self.top then
-            self:SetBody(self.top, self.bottom, self.topAlpha, self.bottomAlpha, self.mid, self.midAlpha, self.midAt)
-        end
-        if self.edgeKey then self:SetEdge(self.edgeKey, self.edgeAlpha) end
     end
 
     function parts:SetShown(shown)
@@ -398,23 +379,12 @@ function Glass.Halo(frame, key, sigma, drop, layer, sublevel)
         end
     end
 
-    pieces.color, pieces.fade = { r, g, b, a }, 1
     function pieces:SetShown(shown)
         for _, tex in ipairs(self) do tex:SetShown(shown) end
     end
-    local function Paint(self)
-        local c = self.color
-        for _, tex in ipairs(self) do tex:SetVertexColor(c[1], c[2], c[3], c[4] * self.fade) end
-    end
     function pieces:SetColor(colorKey, alpha)
         local cr, cg, cb, ca = Color(colorKey)
-        self.color = { cr, cg, cb, alpha or ca }
-        Paint(self)
-    end
-    --- Its tint again at `k` of its strength.
-    function pieces:SetFade(k)
-        self.fade = math.max(0, math.min(1, tonumber(k) or 1))
-        Paint(self)
+        for _, tex in ipairs(self) do tex:SetVertexColor(cr, cg, cb, alpha or ca) end
     end
     return pieces
 end
@@ -457,34 +427,13 @@ function Glass.LineGlow(frame, line, key, sigma, layer, sublevel, thick)
 end
 
 --------------------------------------------------------------------------------
--- Pieces that See-Through paints thinner
---------------------------------------------------------------------------------
-
---- Paints `texture` with paint(texture, k) at its full strength (k = 1),
---- and keeps it in `list` so Glass.FadePieces can paint it again thinner.
---- The game ignores SetAlpha on a shaded texture (one with SetGradient), so
---- glass is faded by painting it again, never by its alpha.
-function Glass.Piece(list, texture, paint)
-    list[#list + 1] = { texture, paint }
-    paint(texture, 1)
-    return texture
-end
-
---- Every piece in `list` painted again at `k` of its strength.
-function Glass.FadePieces(list, k)
-    k = math.max(0, math.min(1, tonumber(k) or 1))
-    for _, piece in ipairs(list or {}) do piece[2](piece[1], k) end
-end
-
---------------------------------------------------------------------------------
 -- Panels
 --------------------------------------------------------------------------------
 
 --- A glass panel. opts: big (the auction house: less see-through), radius,
 --- squareTop (a drop-down hanging from the bar, with a gold line on top),
 --- noShadow, name, strata.
---- The frame has .glass (its RoundRect parts), .sheen and .shadow, and
---- frame:SetGlassFade(k) paints all its glass at k of its strength.
+--- The frame has .glass (its RoundRect parts), .sheen and .shadow.
 function Glass.Panel(parent, opts)
     opts = opts or {}
     local frame = CreateFrame("Frame", opts.name, parent or rawget(_G, "UIParent"))
@@ -498,16 +447,11 @@ function Glass.Panel(parent, opts)
         squareTop = opts.squareTop,
     })
     frame.bodyAlpha = alpha
-    local pieces = {}
-    local function Flat(key)
-        local _, _, _, a = Color(key)
-        return function(tex, k) Glass.Fill(tex, key, a * k) end
-    end
 
     local px = Glass.Pixel(frame)
     -- A light line just inside the top edge, and a dark one inside the rest.
     local inner = frame:CreateTexture(nil, "BORDER", nil, 1)
-    Glass.Piece(pieces, inner, Flat("edgeInner"))
+    Glass.Fill(inner, "edgeInner")
     local innerInset = opts.squareTop and 0 or frame.glass.radius
     inner:SetPoint("TOPLEFT", frame, "TOPLEFT", innerInset, -px)
     inner:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -innerInset, -px)
@@ -515,13 +459,13 @@ function Glass.Panel(parent, opts)
     frame.innerLine = inner
     for _, side in ipairs({ "LEFT", "RIGHT" }) do
         local dark = frame:CreateTexture(nil, "BORDER", nil, 1)
-        Glass.Piece(pieces, dark, Flat("edgeDark"))
+        Glass.Fill(dark, "edgeDark")
         dark:SetPoint("TOP" .. side, frame, "TOP" .. side, side == "LEFT" and px or -px, -frame.glass.radius)
         dark:SetPoint("BOTTOM" .. side, frame, "BOTTOM" .. side, side == "LEFT" and px or -px, frame.glass.radius)
         dark:SetWidth(px)
     end
     local darkBottom = frame:CreateTexture(nil, "BORDER", nil, 1)
-    Glass.Piece(pieces, darkBottom, Flat("edgeDark"))
+    Glass.Fill(darkBottom, "edgeDark")
     darkBottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", frame.glass.radius, px)
     darkBottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -frame.glass.radius, px)
     darkBottom:SetHeight(px)
@@ -541,8 +485,7 @@ function Glass.Panel(parent, opts)
     sheen:SetPoint("TOPLEFT", frame, "TOPLEFT", px, -px)
     sheen:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -px, -px)
     sheen:SetHeight(Z.sheen)
-    local sheenAlpha = C.sheen[4]
-    Glass.Piece(pieces, sheen, function(tex, k) Glass.Vertical(tex, "sheen", "sheen", sheenAlpha * k, 0) end)
+    Glass.Vertical(sheen, "sheen", "sheen", nil, 0)
     frame.sheen = sheen
     frame:HookScript("OnSizeChanged", function(self)
         local height = self:GetHeight() or 0
@@ -551,16 +494,6 @@ function Glass.Panel(parent, opts)
 
     if not opts.noShadow then
         frame.shadow = Glass.Halo(frame, "shadow", Z.shadowReach / 2, Z.shadowDrop)
-    end
-
-    --- All the panel's own glass at `k` of its strength (See-Through); the
-    --- gold line a drop-down hangs by stays.
-    function frame:SetGlassFade(k)
-        k = math.max(0, math.min(1, tonumber(k) or 1))
-        self.glassFade = k
-        self.glass:SetFade(k)
-        Glass.FadePieces(pieces, k)
-        if self.shadow then self.shadow:SetFade(k) end
     end
     return frame
 end
@@ -805,9 +738,7 @@ end
 --- How much of the close gem's width its X is drawn.
 Glass.CLOSE_MARK = 0.66
 
---- A round gem: "close" (red, with an X), "fold" (glass, with a dash) or
---- "see" (glass, with a ring half filled in gold: See-Through, as the five
---- addons' round button). gem:SetLit(on) brightens a "see" gem's gold.
+--- A round gem: "close" (red, with an X) or "fold" (glass, with a dash).
 function Glass.Gem(parent, kind, onClick)
     local gem = CreateFrame("Button", nil, parent)
     gem:SetSize(Z.gem, Z.gem)
@@ -823,23 +754,6 @@ function Glass.Gem(parent, kind, onClick)
         -- (tools/make_glass_art.py, CLOSE_MARK).
         mark:SetSize(Z.gem * Glass.CLOSE_MARK, Z.gem * Glass.CLOSE_MARK)
         Glass.Art(mark, "close_x", "gemMark")
-    elseif kind == "see" then
-        Glass.Art(fill, "disc", "foldFill")
-        local size = Z.seeMark
-        mark:SetSize(size, size)
-        Glass.Art(mark, "ring", "foldMark")
-        local half = gem:CreateTexture(nil, "ARTWORK", nil, 1)
-        half:SetSize(size / 2, size)
-        half:SetPoint("RIGHT", gem, "CENTER", 0, 0)
-        half:SetTexture(MEDIA .. "disc")
-        half:SetTexCoord(0, 0.5, 0, 1)
-        gem.half = half
-        function gem:SetLit(on)
-            self.lit = on and true or false
-            Glass.Art(self.half, "disc", on and "accentHi" or "seeOff")
-            self.half:SetTexCoord(0, 0.5, 0, 1)
-        end
-        gem:SetLit(false)
     else
         Glass.Art(fill, "disc", "foldFill")
         mark:SetSize(S(12), math.max(Glass.Pixel(gem) * 2, S(2)))
@@ -1032,235 +946,4 @@ function Glass.Short(copper)
             return Big(math.floor(amount / s[1])) .. letter
         end
     end
-end
-
---------------------------------------------------------------------------------
--- See-Through (the owner, 2026-12-10: as the five addons' panels have it)
---
--- A panel's glass thins so the world shows through: Some, More or Most keep
--- half, 30% or 15% of it (db.seeThrough[key]; 0 is Off, the default). Its
--- words get a black shadow and a thin outline so they still read. The glass
--- comes back while the mouse is on the panel. The panel paints its pieces
--- again to thin them (Glass.Piece), since the game ignores SetAlpha on
--- shaded textures.
---
--- Nothing polls: the panel's own frames say when the mouse comes and goes,
--- and a leave looks again a moment later, so crossing a gap never flickers.
--- No animation: the glass changes at once, as a hover does.
---------------------------------------------------------------------------------
-
---- How much of the glass stays, by level: Some, More, Most.
-Glass.SEE_THROUGH = { 0.5, 0.3, 0.15 }
---- How long after the mouse leaves the panel looks again, in seconds.
-Glass.SEE_THROUGH_WAIT = 0.25
---- The round gem's level until the player picks one: More.
-Glass.SEE_THROUGH_LAST = 2
-
---- The levels' names as a player reads them, from 0 (Off).
-function Glass.SeeThroughNames()
-    local L = ns.L
-    return { [0] = L["Off"], L["Some"], L["More"], L["Most"] }
-end
-
--- Each word's own look before the shadow and outline went on.
-local wordsBefore = setmetatable({}, { __mode = "k" })
-
-local function IsWords(region)
-    if type(region) ~= "table" or type(region.GetObjectType) ~= "function" then return false end
-    local ok, kind = pcall(region.GetObjectType, region)
-    return ok and kind == "FontString"
-end
-
-local function WordLook(fs, on)
-    local okFont, path, size, flags = pcall(fs.GetFont, fs)
-    if not okFont then path, size, flags = nil, nil, nil end
-    if on then
-        if not wordsBefore[fs] then
-            local okColor, r, g, b, a = pcall(fs.GetShadowColor, fs)
-            local okOffset, x, y = pcall(fs.GetShadowOffset, fs)
-            wordsBefore[fs] = {
-                flags = flags or "",
-                color = okColor and { tonumber(r) or 0, tonumber(g) or 0, tonumber(b) or 0, tonumber(a) or 0 }
-                    or { 0, 0, 0, 0 },
-                offset = okOffset and { tonumber(x) or 0, tonumber(y) or 0 } or { 0, 0 },
-            }
-        end
-        -- Again on every pass: a word set to a new font since then lost it.
-        local now = tostring(flags or "")
-        if path and size and not now:find("OUTLINE") then
-            pcall(fs.SetFont, fs, path, size, now == "" and "OUTLINE" or (now .. ",OUTLINE"))
-        end
-        pcall(fs.SetShadowColor, fs, 0, 0, 0, 1)
-        pcall(fs.SetShadowOffset, fs, 1, -1)
-        return
-    end
-    local was = wordsBefore[fs]
-    if not was then return end
-    wordsBefore[fs] = nil
-    if path and size then pcall(fs.SetFont, fs, path, size, was.flags) end
-    pcall(fs.SetShadowColor, fs, unpack(was.color))
-    pcall(fs.SetShadowOffset, fs, was.offset[1], was.offset[2])
-end
-
---- A black shadow and a thin outline on every word on `frame` and in the
---- frames inside it while `on`; their own look again when not.
-function Glass.WordsOverWorld(frame, on)
-    if type(frame) ~= "table" then return end
-    if IsWords(frame) then
-        WordLook(frame, on)
-        return
-    end
-    if type(frame.GetRegions) == "function" then
-        local regions = { pcall(frame.GetRegions, frame) }
-        for i = 2, #regions do
-            if IsWords(regions[i]) then WordLook(regions[i], on) end
-        end
-    end
-    if type(frame.GetChildren) == "function" then
-        local children = { pcall(frame.GetChildren, frame) }
-        for i = 2, #children do Glass.WordsOverWorld(children[i], on) end
-    end
-end
-
-local Unit = {}
-Unit.__index = Unit
-
---- A panel that can be see-through. def = {
----   key     its place in db.seeThrough and db.seeThroughLast ("bar"),
----   fade    function(k): paints its glass at k of its strength,
----   over    function() -> true while the mouse is on it,
----   words   function() -> the frame whose words get the shadow,
----   changed function(level): after its level changed (optional),
---- }
---- Hook(frame) for each frame of the panel that takes the mouse.
-function Glass.SeeThrough(def)
-    return setmetatable({
-        def = def, key = def.key, strength = 1, wordsOn = false,
-        hooked = setmetatable({}, { __mode = "k" }),
-    }, Unit)
-end
-
-local function Saved(field)
-    local db = ns.DB()
-    if type(db[field]) ~= "table" then db[field] = {} end
-    return db[field]
-end
-
---- Its level: 0 (Off) to #Glass.SEE_THROUGH.
-function Unit:Level()
-    local level = tonumber(Saved("seeThrough")[self.key])
-    if not level or not Glass.SEE_THROUGH[level] then return 0 end
-    return level
-end
-
-function Unit:On()
-    return self:Level() > 0
-end
-
-function Unit:Over()
-    local ok, over = pcall(self.def.over)
-    return ok and over == true
-end
-
---- Paints the panel as its level and the mouse say; nothing when nothing
---- changed.
-function Unit:Apply()
-    local level = self:Level()
-    local thin = level > 0 and not self:Over()
-    local strength = thin and Glass.SEE_THROUGH[level] or 1
-    if strength ~= self.strength then
-        self.strength = strength
-        local ok, err = pcall(self.def.fade, strength)
-        if not ok then ns.Debug("see-through:", tostring(err)) end
-    end
-    if thin ~= self.wordsOn then
-        self.wordsOn = thin
-        local ok, root = pcall(self.def.words)
-        if ok and root then Glass.WordsOverWorld(root, thin) end
-    end
-end
-
---- The mouse came onto the panel (`entered`) or left a piece of it. A
---- leave looks again a moment later: the mouse may only be crossing.
-function Unit:Touch(entered)
-    if self:Level() == 0 and self.strength == 1 and not self.wordsOn then return end
-    if entered then
-        self:Apply()
-        return
-    end
-    local unit = self
-    ns.Coalesce("seeThrough:" .. self.key, Glass.SEE_THROUGH_WAIT, function() unit:Apply() end)
-end
-
---- Tells the panel when the mouse comes onto `frame` or leaves it.
-function Unit:Hook(frame)
-    if type(frame) ~= "table" or self.hooked[frame] or type(frame.HookScript) ~= "function" then return end
-    self.hooked[frame] = true
-    local unit = self
-    frame:HookScript("OnEnter", function() unit:Touch(true) end)
-    frame:HookScript("OnLeave", function() unit:Touch(false) end)
-    if self.wordsOn then Glass.WordsOverWorld(frame, true) end
-end
-
---- Hooks `root` and every frame inside it that takes the mouse.
-function Unit:HookAll(root)
-    if type(root) ~= "table" then return end
-    local ok, mouse = pcall(root.IsMouseEnabled, root)
-    if ok and mouse then self:Hook(root) end
-    if type(root.GetChildren) == "function" then
-        local children = { pcall(root.GetChildren, root) }
-        for i = 2, #children do self:HookAll(children[i]) end
-    end
-end
-
---- Sets its level, 0 (Off) to #Glass.SEE_THROUGH. False for one it lacks.
-function Unit:SetLevel(level)
-    level = tonumber(level)
-    if not level or (level ~= 0 and not Glass.SEE_THROUGH[level]) then return false end
-    Saved("seeThrough")[self.key] = level
-    self:Apply()
-    if self.gem then pcall(self.gem.SetLit, self.gem, level > 0) end
-    if self.def.changed then pcall(self.def.changed, level) end
-    return true
-end
-
---- The round gem: Off, or back to the last level picked (More until one is).
-function Unit:Flip()
-    local level = self:Level()
-    if level > 0 then
-        Saved("seeThroughLast")[self.key] = level
-        return self:SetLevel(0)
-    end
-    local last = tonumber(Saved("seeThroughLast")[self.key])
-    if not (last and Glass.SEE_THROUGH[last]) then last = Glass.SEE_THROUGH_LAST end
-    return self:SetLevel(last)
-end
-
---- The gem's hover: "See-Through: More".
-function Unit:ShowTip(owner, anchor)
-    local tip = rawget(_G, "GameTooltip")
-    if not tip then return end
-    local names = Glass.SeeThroughNames()
-    tip:SetOwner(owner, anchor or "ANCHOR_BOTTOM")
-    tip:SetText(ns.L["See-Through:"] .. " " .. (names[self:Level()] or names[0]), Color("accentHi"))
-    tip:Show()
-end
-
---- A See-Through gem for `unit` on `parent`: a click flips it, the hover
---- names its level, and it lights while on.
-function Glass.SeeGem(parent, unit, anchor)
-    local gem = Glass.Gem(parent, "see", function() unit:Flip() end)
-    gem:HookScript("OnEnter", function(self) unit:ShowTip(self, anchor) end)
-    gem:HookScript("OnLeave", function(self)
-        local tip = rawget(_G, "GameTooltip")
-        if tip and tip:IsOwned(self) then tip:Hide() end
-    end)
-    gem:HookScript("OnClick", function(self)
-        local tip = rawget(_G, "GameTooltip")
-        if tip and tip:IsOwned(self) then unit:ShowTip(self, anchor) end
-    end)
-    gem:SetLit(unit:On())
-    unit.gem = gem
-    unit:Hook(gem)
-    return gem
 end

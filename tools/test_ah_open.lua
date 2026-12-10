@@ -79,6 +79,10 @@ env.money = 2000000
 env.Fire("PLAYER_MONEY")
 suite.check("gold follows the purse", env.Plain(frame.gold._text) == "200g 0s", env.Plain(frame.gold._text))
 
+-- No See-Through gem: it is for the windows used out in the world (the
+-- owner, 2026-12-10).
+suite.check("no See-Through gem", frame.seeGem == nil and Window.see == nil)
+
 -- Folding.
 frame.fold:GetScript("OnClick")(frame.fold)
 suite.check("the fold gem folds to the top strip", Window.folded and frame:GetHeight() < Window.HEIGHT / 4)
