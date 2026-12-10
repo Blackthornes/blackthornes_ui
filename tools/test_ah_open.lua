@@ -63,6 +63,17 @@ local onShow = drawer:GetScript("OnShow")
 if onShow then onShow(drawer) end
 suite.check("the drawer shown again is faded again", drawer:GetAlpha() == 0)
 
+-- Tradeskills fades its drawer in after it shows it: its Motion:Open steps
+-- the drawer's alpha from 0 up to 1 after OnShow has run (at once to 1 with
+-- window effects off). That left the drawer showing behind ours.
+drawer:Hide()
+drawer:Show()
+for _, step in ipairs({ 0, 0.25, 0.6, 1 }) do drawer:SetAlpha(step) end
+suite.check("the drawer stays faded through Tradeskills' fade-in", drawer:GetAlpha() == 0, drawer:GetAlpha())
+drawer:SetAlpha(1)
+suite.check("and with window effects off", drawer:GetAlpha() == 0, drawer:GetAlpha())
+suite.check("its mouse stays off", not drawer:IsMouseClickEnabled())
+
 -- Money changes.
 env.money = 2000000
 env.Fire("PLAYER_MONEY")
@@ -104,6 +115,26 @@ suite.check("the game's window is back", game:GetAlpha() == 1)
 ns.DB().useGameAH = false
 AH:Apply()
 suite.check("the switch back opens ours again", frame:IsShown() and game:GetAlpha() == 0)
+fake.Close()
+
+-- Tradeskills starts its drawer's fade-in before ours opens (its alpha at 0
+-- when we first fade it). Once ours steps aside, the drawer shows in full.
+fake.Close()
+drawer:Hide()
+drawer:Show()
+drawer:SetAlpha(0)
+fake.Open()
+drawer:SetAlpha(1)
+suite.check("faded while ours is open", drawer:GetAlpha() == 0, drawer:GetAlpha())
+ns.DB().useGameAH = true
+AH:Apply()
+suite.check("the switch brings the drawer back in full", drawer:GetAlpha() == 1, drawer:GetAlpha())
+suite.check("with its mouse", drawer:IsMouseClickEnabled())
+drawer:SetAlpha(0.5)
+suite.check("Tradeskills sets its alpha freely then", drawer:GetAlpha() == 0.5, drawer:GetAlpha())
+drawer:SetAlpha(1)
+ns.DB().useGameAH = false
+AH:Apply()
 fake.Close()
 
 -- With the switch on, ours never opens.

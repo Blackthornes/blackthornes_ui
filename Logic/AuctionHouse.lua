@@ -37,17 +37,32 @@ function AH:GameFrame()
     return nil
 end
 
--- Covers the drawer again whenever Tradeskills shows it while ours is open.
+-- Covers the drawer again whenever Tradeskills shows it while ours is open,
+-- and keeps it faded while Tradeskills fades it in: right after showing the
+-- drawer, its Motion:Open steps the drawer's alpha from 0 up to 1 (at once to
+-- 1 with window effects off), which undid our fade and left the drawer
+-- showing behind ours.
 local hookedDrawers = setmetatable({}, { __mode = "k" })
+local function KeepFaded(drawer, alpha)
+    if not (AH.covering and Veil:Covers(drawer)) then return end
+    if (tonumber(alpha) or 0) <= 0 then return end
+    pcall(drawer.SetAlpha, drawer, 0)
+end
 local function CoverDrawer()
     local ts = TS()
     local drawer = ts and ns.Try(ts.Drawer, ts)
     if not drawer then return end
-    if not hookedDrawers[drawer] and type(drawer.HookScript) == "function" then
+    if not hookedDrawers[drawer] then
         hookedDrawers[drawer] = true
-        pcall(drawer.HookScript, drawer, "OnShow", function(self)
-            if AH.covering then Veil:Cover(self) end
-        end)
+        if type(drawer.HookScript) == "function" then
+            pcall(drawer.HookScript, drawer, "OnShow", function(self)
+                if AH.covering then Veil:Cover(self) end
+            end)
+        end
+        local hook = rawget(_G, "hooksecurefunc")
+        if type(hook) == "function" and type(drawer.SetAlpha) == "function" then
+            pcall(hook, drawer, "SetAlpha", KeepFaded)
+        end
     end
     Veil:Cover(drawer)
 end
@@ -58,10 +73,16 @@ local function CloseTradeskillsWindow()
     if ts and ts.CloseItsAuctionWindow then ns.Try(ts.CloseItsAuctionWindow, ts) end
 end
 
+-- The drawer rests drawn in full. We may first have faded it while its
+-- fade-in stood at 0, so it comes back at 1, not at what we found.
 local function UncoverDrawer()
     local ts = TS()
     local drawer = ts and ns.Try(ts.Drawer, ts)
-    if drawer then Veil:Uncover(drawer) end
+    if not drawer then return end
+    Veil:Uncover(drawer)
+    if not Veil:Covers(drawer) and (tonumber(ns.Try(drawer.GetAlpha, drawer)) or 1) < 1 then
+        pcall(drawer.SetAlpha, drawer, 1)
+    end
 end
 
 --- Fades the game's window and the drawer.
