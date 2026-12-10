@@ -114,7 +114,7 @@ local function MakeItemRow(row)
     search:SetScript("OnClick", function()
         if row.data then
             TS():Want(row.data.itemID, row.data.need)
-            ns.AuctionBuy:SearchItems({ row.data.itemID })
+            ns.AuctionBuy:SearchItems({ row.data.itemID }, true)
         end
     end)
     row.search = search
@@ -604,7 +604,7 @@ function Lists:SearchAll()
         if line.itemID and (line.need or 0) > 0 then counts[line.itemID] = line.need end
     end
     TS():WantMany(counts)
-    ns.AuctionBuy:SearchItems(ids)
+    ns.AuctionBuy:SearchItems(ids, true)
 end
 
 --------------------------------------------------------------------------------
