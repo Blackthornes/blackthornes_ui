@@ -128,6 +128,10 @@ suite.check("no Tradeskills: no card, trend or keep box", not TS2:ShowLineCard(n
 suite.check("no Tradeskills: no Price History", not TS2:HasPriceHistory() and not TS2:OpenPriceHistory(1))
 suite.check("no Tradeskills: nothing kept", not TS2:KeepPrice(1, 500) and not TS2:KeepQuantity(1, 5, 10))
 suite.check("no Tradeskills: a Shift-click lists the row's own amount", TS2:AnywayQuantity({ postQuantity = 4 }) == 4)
+TS2:OpenFullWindow()
+TS2:PostCrafted("LeftButton")
+suite.check("no Tradeskills: no Sale Total, Full Window or Post Crafted", TS2:SaleTotal() == nil
+    and not TS2:CanOpenFullWindow() and not TS2:PostCraftedOn() and TS2:PostCraftedState() == nil)
 local scanned = 0
 local watcher
 _G.BlackthornesTS = {
@@ -174,6 +178,28 @@ _G.BlackthornesTS.BuyQuantity.OnShoppingList = function() return true end
 suite.check("a missing Judge gives no warning", TS2:BuyWarning(2840, 5, 500) == nil)
 _G.BlackthornesTS.BuyQuantity.Judge = function() return { live = 500, estimate = 100 } end
 suite.check("a warning missing its numbers is left out", TS2:BuyWarning(2840, 5, 500) == nil)
+
+-- The top of the window: a Sale Total that raises or is missing gives none.
+_G.BlackthornesTS.PostPanel = { ListNext = function() end, ListRow = function() end,
+    shownLines = { { itemID = 2840, postTotal = 500 } } }
+_G.BlackthornesTS.Posting = { Request = function() end }
+suite.check("no Sale Total module: none", TS2:SaleTotal() == nil)
+_G.BlackthornesTS.SaleTotal = { Left = function() error("renamed inside") end }
+suite.check("a Sale Total that raises: none", TS2:SaleTotal() == nil)
+_G.BlackthornesTS.SaleTotal = { Left = function() return 500, 1 end, IsOn = function() return false end }
+suite.check("its switch off: none", TS2:SaleTotal() == nil)
+_G.BlackthornesTS.SaleTotal = { Left = function() return 500, 1 end, listed = "x" }
+local sale = TS2:SaleTotal()
+suite.check("a bad listed count reads as nothing listed", sale and sale.total == 500 and sale.listed == 0
+    and sale.confirming == false)
+_G.BlackthornesTS.UI.POST_CRAFTED_BUTTON = true
+suite.check("Post Crafted on with no Posting call: off", not TS2:PostCraftedOn())
+_G.BlackthornesTS.Posting.GetNextPostable = function() error("renamed inside") end
+_G.BlackthornesTS.Posting.CanPost = function() error("renamed inside") end
+_G.BlackthornesTS.Print = function() end
+TS2:PostCrafted("LeftButton")
+local state = TS2:PostCraftedState()
+suite.check("Post Crafted calls that raise: its name and a hover, no error", state and state.label == "Post Crafted")
 _G.BlackthornesTS, _G.BlackthornesTS_API = nil, nil
 
 suite.done()

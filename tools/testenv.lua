@@ -680,6 +680,7 @@ function env.InstallClient()
     tip._lines = {}
     function tip:SetOwner(owner) self._owner = owner; self._lines = {}; self._shown = true end
     function tip:AddLine(text) self._lines[#self._lines + 1] = text end
+    function tip:AddDoubleLine(left, right) self._lines[#self._lines + 1] = tostring(left) .. " " .. tostring(right) end
     function tip:SetText(text) self._lines = { text } end
     function tip:ClearLines() self._lines = {} end
     function tip:NumLines() return #self._lines end
