@@ -156,9 +156,53 @@ function fake.New()
     end
     lists.Export = function(_, index) return "BTS-LIST:" .. tostring(fake.lists[index].name) end
     lists.Import = function(_, text) Note("Import", text) return lists.Make(nil, "Pasted") end
+    -- The names Add Item: suggests, as ShoppingLists keeps its index: built
+    -- over frames (fake.namesBuilt false holds it, done kept in
+    -- fake.namesDone), then names holding what was typed, best first.
+    fake.suggestNames, fake.namesBuilt, fake.namesDone = {}, true, nil
+    lists.BuildNames = function(_, done)
+        Note("BuildNames")
+        if not fake.namesBuilt then fake.namesDone = done end
+    end
+    lists.Suggest = function(_, text, most)
+        Note("Suggest", text)
+        local found = {}
+        if not fake.namesBuilt or type(text) ~= "string" then return found end
+        local wanted = text:lower()
+        for _, entry in ipairs(fake.suggestNames) do
+            if entry.name:lower():find(wanted, 1, true) and #found < (most or 6) then
+                found[#found + 1] = { id = entry.id, name = entry.name, rank = 2, lower = entry.name:lower() }
+            end
+        end
+        return found
+    end
     ts.ShoppingLists = lists
     -- Buy Sets, kept as plainly as Tradeskills' ListSets keeps its run.
     ts.ShoppingListsView = { Refresh = function() end }
+    -- How Tradeskills' Add Item: box reads what was typed.
+    function ts.ShoppingListsView.SplitCount(text)
+        if type(text) ~= "string" then return "", 1 end
+        text = text:gsub("^%s+", ""):gsub("%s+$", "")
+        local name, count = text:match("^(.-)%s+[xX%*]?(%d+)$")
+        if name and name ~= "" then return name, tonumber(count) end
+        count, name = text:match("^(%d+)%s*[xX%*]?%s+(.+)$")
+        if name then return name, tonumber(count) end
+        return text, 1
+    end
+    function ts.ShoppingListsView.ParseAdd(text)
+        if type(text) ~= "string" then return nil end
+        text = text:gsub("^%s+", ""):gsub("%s+$", "")
+        local id = lists.ResolveItem(text)
+        if id then return id, 1 end
+        local name, count = ts.ShoppingListsView.SplitCount(text)
+        if name ~= text then
+            id = lists.ResolveItem(name)
+            if id then return id, count end
+        end
+        local best = lists:Suggest(name, 1)[1]
+        if best then return best.id, count end
+        return nil
+    end
     local sets = { run = nil }
     function sets:RunFor(key) if self.run and self.run.key == key then return self.run end end
     function sets:Start(key, limit)

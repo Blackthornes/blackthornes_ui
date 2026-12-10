@@ -398,6 +398,44 @@ scenes["ah-lists"] = {
     end,
 }
 
+-- Names as you type in Add Item: on your own list.
+scenes["ah-lists-suggest"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake, tsfake = Load(env, function(ts, tsfake)
+            tsfake.unit = { [9015] = 349, [9013] = 250, [9014] = 316 }
+            tsfake.queueLines = {}
+            tsfake.lists = {
+                { name = "Blacksmithing to 125", id = 1, items = { { id = 9015, want = 60 }, { id = 9013, want = 40 },
+                    { id = 9014, want = 10 } } },
+            }
+            tsfake.suggestNames = {
+                { id = 9015, name = "Copper Bar" }, { id = 9013, name = "Copper Ore" },
+                { id = 9001, name = "Copper Rod" }, { id = 9014, name = "Copper Tube" },
+                { id = 9010, name = "Copper Mace" }, { id = 9007, name = "Copper Chain Pants" },
+            }
+        end)
+        local Window, Lists = ns.AuctionWindow, ns.AuctionLists
+        Window:SelectTab("lists")
+        env.RunTimers(0.2)
+        local row = Lists.picker.rows[2]
+        row:GetScript("OnClick")(row, "LeftButton")
+        env.RunTimers(0.2)
+        local box = Lists.addBox
+        box:SetFocus()
+        box:GetScript("OnEditFocusGained")(box)
+        box:SetText("copper 20")
+        box:GetScript("OnTextChanged")(box, true)
+        env.RunTimers(0.2)
+        box:GetScript("OnArrowPressed")(box, "DOWN")
+        box:GetScript("OnArrowPressed")(box, "DOWN")
+        local hover = Lists.suggest.list.rows[4]
+        hover:GetScript("OnEnter")(hover)
+    end,
+}
+
 -- Tradeskills' view of your auctions on the Auctions tab.
 scenes["ah-tsauctions"] = {
     mockup = "11-glass-gold-ah-buy.png",
