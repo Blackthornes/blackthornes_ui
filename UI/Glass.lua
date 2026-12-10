@@ -802,6 +802,9 @@ end
 -- Gems and the emblem
 --------------------------------------------------------------------------------
 
+--- How much of the close gem's width its X is drawn.
+Glass.CLOSE_MARK = 0.66
+
 --- A round gem: "close" (red, with an X), "fold" (glass, with a dash) or
 --- "see" (glass, with a ring half filled in gold: See-Through, as the five
 --- addons' round button). gem:SetLit(on) brightens a "see" gem's gold.
@@ -815,9 +818,11 @@ function Glass.Gem(parent, kind, onClick)
     Glass.Art(ring, "ring", kind == "close" and "closeEdge" or "foldEdge")
     local mark = gem:CreateTexture(nil, "ARTWORK")
     if kind == "close" then
-        Glass.Art(fill, "gem_shade", "closeFill")
-        mark:SetSize(Z.gem * 0.5, Z.gem * 0.5)
-        Glass.Art(mark, "cross", "gemMark")
+        Glass.Art(fill, "disc", "closeFill")
+        -- The X's art spans 46% of the gem when drawn at this size
+        -- (tools/make_glass_art.py, CLOSE_MARK).
+        mark:SetSize(Z.gem * Glass.CLOSE_MARK, Z.gem * Glass.CLOSE_MARK)
+        Glass.Art(mark, "close_x", "gemMark")
     elseif kind == "see" then
         Glass.Art(fill, "disc", "foldFill")
         local size = Z.seeMark

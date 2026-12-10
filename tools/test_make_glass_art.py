@@ -41,6 +41,16 @@ shadow = art["shadow_corner"][2]
 check("the shadow fades to nothing outside", shadow[0][0][3] == 0)
 check("the shadow is dark inside", shadow[63][63][3] > 240)
 
+# The close gem's X is bold: drawn at CLOSE_MARK of the gem, its solid part
+# reaches across more than 40% of the gem and its strokes are thick.
+x = art["close_x"][2]
+solid = [(c, r) for r in range(64) for c in range(64) if x[r][c][3] >= 128]
+across = (max(c for c, _ in solid) - min(c for c, _ in solid) + 1) / 64 * make_glass_art.CLOSE_MARK
+check("the close X spans more than 40% of the gem", across > 0.40)
+middle = sum(1 for c in range(64) if x[32][c][3] >= 128) / 64 * make_glass_art.CLOSE_MARK
+check("the close X is thick where its arms cross", middle > 0.12)
+check("the close X stays inside its art", all(x[0][c][3] == 0 and x[63][c][3] == 0 for c in range(64)))
+
 # Every texture the Lua names is one the script writes.
 names = set()
 for folder in ("UI", "Logic", "Read", "Core"):
