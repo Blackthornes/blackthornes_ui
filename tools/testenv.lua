@@ -340,9 +340,17 @@ function Object:Click(button)
     local fn = self._scripts.OnClick
     if fn then fn(self, button or "LeftButton", false) end
 end
-function Object:Enable() self._disabled = false end
-function Object:Disable() self._disabled = true end
-function Object:SetEnabled(value) self._disabled = not value end
+function Object:Enable()
+    local was = self._disabled
+    self._disabled = false
+    if was and self._scripts.OnEnable then self._scripts.OnEnable(self) end
+end
+function Object:Disable()
+    local was = self._disabled
+    self._disabled = true
+    if not was and self._scripts.OnDisable then self._scripts.OnDisable(self) end
+end
+function Object:SetEnabled(value) if value then self:Enable() else self:Disable() end end
 function Object:IsEnabled() return not self._disabled end
 function Object:SetText(value)
     if self._kind == "Button" or self._kind == "CheckButton" then

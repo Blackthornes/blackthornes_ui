@@ -17,3 +17,6 @@ Locale\ruRU.lua
 Locale\zhCN.lua
 
 Core\Init.lua
+
+UI\Theme.lua
+UI\Glass.lua
