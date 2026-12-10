@@ -276,7 +276,7 @@ scenes["ah-ready"] = {
         tsfake.ignored = { 1, 2 }
         tsfake.labels[9016] = "Sell Anyway"
         _G.BlackthornesTS.Posting.GetIgnored = function() return tsfake.ignored end
-        -- Full Window and the Potential Sale Total, as Tradeskills has them.
+        -- The Tradeskills button and the Potential Sale Total, as Tradeskills has them.
         _G.BlackthornesTS.UI.OpenFullHere = function() end
         _G.BlackthornesTS.SaleTotal = {
             listed = 6960, listings = 1,

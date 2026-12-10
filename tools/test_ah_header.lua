@@ -1,5 +1,5 @@
 -- The top of our auction house with Tradeskills loaded, as its own drawer's
--- top had it: the Potential Sale Total (with its card), Full Window, and
+-- top had it: the Potential Sale Total (with its card), Tradeskills, and
 -- Post Crafted while Tradeskills has it on. Without them, as before.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
@@ -113,26 +113,27 @@ suite.check("with Tradeskills' switch off, Ready to Sell as before", Text(worth.
 saleOn = true
 Window:UpdateWorth()
 
--- Full Window: Tradeskills' full window, here.
+-- The Tradeskills button (once called Full Window, the owner renamed it
+-- 2026-12-10): Tradeskills' window, here.
 local full = frame.fullWindow
-suite.check("Full Window shows", full:IsShown() and Text(full.label) == "Full Window")
+suite.check("the Tradeskills button shows", full:IsShown() and Text(full.label) == "Tradeskills", Text(full.label))
 tsfake.Clear()
 Click(full)
 suite.check("it opens Tradeskills' full window", tsfake.Called("OpenFullHere") ~= nil)
 
--- From the right: Scan, Full Window, then the worth.
+-- From the right: Scan, Tradeskills, then the worth.
 env.Layout()
 local scanLeft = frame.scan:GetLeft()
 local fullLeft, fullRight = full:GetLeft(), full:GetRight()
 local worthRight = worth:GetRight()
-suite.check("Full Window sits left of Scan", fullRight and scanLeft and fullRight < scanLeft,
+suite.check("Tradeskills sits left of Scan", fullRight and scanLeft and fullRight < scanLeft,
     tostring(fullRight) .. " " .. tostring(scanLeft))
-suite.check("the worth sits left of Full Window", worthRight and fullLeft and worthRight < fullLeft,
+suite.check("the worth sits left of Tradeskills", worthRight and fullLeft and worthRight < fullLeft,
     tostring(worthRight) .. " " .. tostring(fullLeft))
 
 -- Folded, the buttons go away with the rest.
 Window:SetFolded(true)
-suite.check("folded, Full Window goes", not full:IsShown())
+suite.check("folded, Tradeskills goes", not full:IsShown())
 Window:SetFolded(false)
 suite.check("and comes back", full:IsShown())
 
@@ -153,7 +154,7 @@ ts.Posting.SecondsUntilPostable = function() return waitFor end
 Window:UpdateScan()
 suite.check("Post Crafted shows once Tradeskills has it on", post:IsShown() and Text(post.label) == "Post Crafted")
 env.Layout()
-suite.check("left of Full Window", post:GetRight() < full:GetLeft())
+suite.check("left of Tradeskills", post:GetRight() < full:GetLeft())
 suite.check("the worth moves left of it", worth:GetRight() < post:GetLeft())
 tsfake.Clear()
 Click(post)
@@ -184,12 +185,12 @@ suite.check("and reads its name again", Text(post.label) == "Post Crafted")
 ts.UI.POST_CRAFTED_BUTTON = false
 Window:UpdateScan()
 
--- Without Tradeskills' Sale Total or full window: as before.
+-- Without Tradeskills' Sale Total or its window call: as before.
 ts.SaleTotal = nil
 ts.UI.OpenFullHere = nil
 Window:UpdateScan()
 suite.check("without its Sale Total, Ready to Sell", Text(worth.label) == "Ready to Sell")
-suite.check("without its full window, no Full Window", not full:IsShown())
+suite.check("without its window call, no Tradeskills button", not full:IsShown())
 env.Layout()
 suite.check("the worth goes back beside Scan", worth:GetRight() < frame.scan:GetLeft()
     and frame.scan:GetLeft() - worth:GetRight() < 40)

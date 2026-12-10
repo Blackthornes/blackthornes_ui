@@ -20,6 +20,8 @@
 --                      scan in our window, in Tradeskills' words
 --   TS:CloseItsAuctionWindow()  the window Tradeskills opened by itself for
 --                      the auction house, closed by its own close for it
+--   TS:KeepOffAuctionTab(on, putBack)  its Auction House tab (the drawer's
+--                      home) off its auction house row while ours is open
 --   TS:WheelOn(), TS:SnipeWheelOn(), TS:WheelGap(), TS:DrawerView(),
 --   TS:SetDrawerView(view), TS:WatchConfig(fn)  the mouse wheel
 --   TS:WatchSearches(fn), TS:Want(id, n), TS:WantMany(counts),
@@ -32,8 +34,8 @@
 --                      the Sell rows' tools
 --   TS:SaleTotal(), TS:CanOpenFullWindow(), TS:OpenFullWindow(),
 --   TS:PostCraftedOn(), TS:PostCrafted(mouse), TS:PostCraftedState()
---                      the top of the window: Potential Sale Total, Full
---                      Window and Post Crafted
+--                      the top of the window: Potential Sale Total,
+--                      Tradeskills and Post Crafted
 --   TS:HasBuySets(), TS:BuySetsRun(index), TS:StartBuySets(index, copper),
 --   TS:PressSet(i), TS:StopBuySets(), TS:WatchBuySets(fn)  Buy Sets on the
 --                      Lists tab
@@ -322,6 +324,150 @@ function TS:CloseItsAuctionWindow()
     if Read.Field(G, "UI.openedFor") ~= "auction" then return false end
     Read.Call(G, "UI.CloseWithShop", "auction")
     return Read.Field(G, "UI.openedFor") ~= "auction"
+end
+
+--------------------------------------------------------------------------------
+-- Tradeskills' Auction House tab. At the auction house its window wears a
+-- row of tabs (UI.ahTabStrip) that starts with Auction House, which holds
+-- the drawer. Ours stands in for the drawer, so while ours is open that tab
+-- would be empty: it comes off the row, the tabs after it close up, and a
+-- pick of it (Tradeskills docking there) opens another tab (the owner,
+-- 2026-12-10). Once ours steps aside, the row is as it was. Only the row's
+-- own fields are touched (each tab's `left`, the spot strip:Select hangs it
+-- from), so Tradeskills lays it out again itself.
+--------------------------------------------------------------------------------
+
+local AUCTION_TAB = "auctionhouse"
+local keepOff = false
+local taken      -- { strip, button, moved = { { button, from, to } } }
+local movedAway  -- this visit opened another tab in place of Auction House
+local hookedUI = setmetatable({}, { __mode = "k" })
+
+local function AuctionRow()
+    local strip = Read.Field(G, "UI.ahTabStrip")
+    if type(strip) ~= "table" or type(strip.tabs) ~= "table" then return nil end
+    return strip
+end
+
+-- Hangs the row's tabs again from their spots, through its own Select.
+local function HangAgain(strip)
+    local picked = strip.selected
+    if type(picked) == "string" and picked ~= AUCTION_TAB and type(strip.Select) == "function" then
+        pcall(strip.Select, strip, picked)
+    end
+end
+
+-- The tabs marked right sit at the row's right end while it has room; then
+-- they stay put as the others close up.
+local function FlushRight(strip, tabs)
+    local last = tabs[#tabs]
+    if not (type(last) == "table" and last.right) then return false end
+    local ok, width = pcall(strip.GetWidth, strip)
+    local left, span = tonumber(last.left), tonumber(last.span)
+    return ok and type(width) == "number" and left and span and math.abs(left + span - width) < 1.5 or false
+end
+
+local function TakeTab()
+    local strip = AuctionRow()
+    if not strip or (taken and taken.strip == strip) then return end
+    pcall(function()
+        local tabs, at = strip.tabs, nil
+        for index, button in ipairs(tabs) do
+            if type(button) == "table" and button.key == AUCTION_TAB then at = index break end
+        end
+        if not at then return end
+        local button, after = tabs[at], tabs[at + 1]
+        local step = after and tonumber(after.left) and tonumber(button.left) and after.left - button.left or 0
+        local rightStays = FlushRight(strip, tabs)
+        local moved = {}
+        for index = at + 1, #tabs do
+            local other = tabs[index]
+            if step ~= 0 and tonumber(other.left) and not (other.right and rightStays) then
+                moved[#moved + 1] = { button = other, from = other.left, to = other.left - step }
+                other.left = other.left - step
+            end
+        end
+        button:Hide()
+        taken = { strip = strip, button = button, moved = moved }
+        HangAgain(strip)
+    end)
+end
+
+-- The tab to open in place of Auction House: the one up before the window
+-- docked, else Tradeskills' last tab, else Profit (its own fallback). Never
+-- one that opens a window, or another docked tab.
+local function OtherTab()
+    local tabs = Read.Field(G, "UI.tabs")
+    local moved = Read.Field(G, "UI.MOVED_TABS")
+    local function Usable(key)
+        if type(key) ~= "string" then return nil end
+        if type(moved) == "table" and type(moved[key]) == "string" then key = moved[key] end
+        local tab = type(tabs) == "table" and tabs[key]
+        if type(tab) ~= "table" or tab.opensWindow or key == AUCTION_TAB then return nil end
+        if Plain("TSTabs.DockTab", key) == true then return nil end
+        return key
+    end
+    return Usable(Read.Field(G, "TSTabs.beforeAH")) or Usable(Read.Field(G, "db.lastTab")) or Usable("profit")
+end
+
+local function MoveOff()
+    local key = OtherTab()
+    if not key then return end
+    movedAway = true
+    Read.Call(G, "UI.SelectTab", key)
+end
+
+-- After each pick of a tab in Tradeskills' window (a hook, run once per
+-- window module).
+local function AfterPick(_, key)
+    if not keepOff then return end
+    TakeTab()
+    local moved = Read.Field(G, "UI.MOVED_TABS")
+    if type(moved) == "table" and type(key) == "string" and type(moved[key]) == "string" then key = moved[key] end
+    if key == AUCTION_TAB then MoveOff() end
+end
+
+local function WatchPicks()
+    local ui = Read.Field(G, "UI")
+    local hook = rawget(_G, "hooksecurefunc")
+    if type(ui) ~= "table" or hookedUI[ui] or type(hook) ~= "function" then return end
+    if type(ui.SelectTab) ~= "function" then return end
+    if pcall(hook, ui, "SelectTab", function(...) pcall(AfterPick, ...) end) then hookedUI[ui] = true end
+end
+
+--- Keeps Tradeskills' Auction House tab off its auction house row while
+--- `on`. Turned off with `putBack`, a window still docked there opens that
+--- tab again if this visit moved it off (ours stepped aside, so the drawer
+--- shows there again).
+function TS:KeepOffAuctionTab(on, putBack)
+    if not self:Present() then return end
+    if on then
+        keepOff = true
+        WatchPicks()
+        TakeTab()
+        if Read.Field(G, "UI.activeTab") == AUCTION_TAB and Read.Field(G, "TSTabs.atAuction") == true then
+            MoveOff()
+        end
+        return
+    end
+    keepOff = false
+    local was, reopen = taken, movedAway
+    taken, movedAway = nil, nil
+    if was then
+        pcall(function()
+            for _, move in ipairs(was.moved) do
+                -- A tab Tradeskills placed again meanwhile (a right one, as
+                -- the window grew) stays where it put it.
+                if move.button.left == move.to then move.button.left = move.from end
+            end
+            was.button:Show()
+            HangAgain(was.strip)
+        end)
+    end
+    if putBack and reopen and Read.Field(G, "TSTabs.atAuction") == true
+        and Read.Field(G, "UI.activeTab") ~= AUCTION_TAB then
+        Read.Call(G, "UI.SelectTab", AUCTION_TAB)
+    end
 end
 
 --- The running scan, as Tradeskills' own bar shows it: { text, fraction }
@@ -869,8 +1015,8 @@ function TS:CanOpenFullWindow()
     return self:Present() and type(Read.Field(G, "UI.OpenFullHere")) == "function"
 end
 
---- Tradeskills' full window, here at the auction house (its Full Window
---- button).
+--- Tradeskills' window, here at the auction house (the drawer's Full
+--- Window button; our Tradeskills button).
 function TS:OpenFullWindow() Read.Call(G, "UI.OpenFullHere") end
 
 --- Is Tradeskills' Post Crafted button on? (Off in Tradeskills today.)

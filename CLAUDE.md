@@ -20,9 +20,12 @@ It never ships: `.pkgmeta` leaves it out of the zip and
   `ns.Read.Call`, inside a pcall. A missing addon, a module not built yet, a
   renamed call or a secret value hides that readout and nothing else. A
   rename in a sister then breaks one file here, not the whole bar.
-- **Never fade, close or move a sister's panel,** with one exception: the
-  Tradeskills drawer is faded while our auction house is open, because its
-  tools move into ours.
+- **Never fade, close or move a sister's panel,** with the owner's
+  exceptions: the Tradeskills drawer is faded while our auction house is
+  open, because its tools move into ours; the window Tradeskills opened by
+  itself for the auction house is closed by its own close for that; and its
+  Auction House tab (the drawer's home) is off its auction house row while
+  ours is open (2026-12-10).
 - **Keep the folder name and seven pictures as they are.** The five addons'
   glass look (step two, open PRs) finds this addon by its folder name
   `Blackthornes_UI` and reads `Media/corner_fill`, `corner_edge10`,

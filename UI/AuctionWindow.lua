@@ -2,7 +2,7 @@
 -- UI/AuctionWindow.lua: our auction house window (mockups 11 and 12).
 --
 -- One big glass panel: its name top left, the tabs as plain words (Buy,
--- Sell, Auctions, Bids), Scan, Full Window and the worth (Potential Sale
+-- Sell, Auctions, Bids), Scan, Tradeskills and the worth (Potential Sale
 -- Total) when Tradeskills is loaded, the fold and close gems top right, the
 -- player's gold bottom left. Each tab is its own file and
 -- registers here; a tab's page is built the first time it is picked, and only
@@ -237,10 +237,11 @@ function Window:UpdateScan()
 end
 
 --------------------------------------------------------------------------------
--- Tradeskills' buttons beside Scan, in its words: Full Window (its full
--- window, here) and Post Crafted (only while Tradeskills has it on). From
--- the right: Scan, Full Window, Post Crafted; the scan line and the worth
--- sit left of the last one shown.
+-- Tradeskills' buttons beside Scan, in its words: Tradeskills (its window,
+-- here; the drawer's Full Window, named for the addon by the owner,
+-- 2026-12-10) and Post Crafted (only while Tradeskills has it on). From the
+-- right: Scan, Tradeskills, Post Crafted; the scan line and the worth sit
+-- left of the last one shown.
 --------------------------------------------------------------------------------
 
 local function HideTip()
@@ -250,7 +251,7 @@ end
 
 function Window:BuildHeaderButtons(frame)
     local ts = ns.Read.Tradeskills
-    local full = Glass.Button(frame, ts and ts:Words("Full Window") or "Full Window", { onClick = function()
+    local full = Glass.Button(frame, ts and ts:Words("Tradeskills") or "Tradeskills", { onClick = function()
         local reader = ns.Read.Tradeskills
         if reader then reader:OpenFullWindow() end
     end })
@@ -287,7 +288,7 @@ function Window:UpdatePostCrafted()
     return type(state) == "table" and state or nil
 end
 
---- Places Full Window and Post Crafted left of Scan, and the scan line and
+--- Places Tradeskills and Post Crafted left of Scan, and the scan line and
 --- the worth left of the last button shown.
 function Window:LayHeader()
     local frame = self.frame
