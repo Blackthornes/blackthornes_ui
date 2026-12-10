@@ -148,23 +148,45 @@ function Window:Build()
     fold:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(68), -S(16))
     frame.fold = fold
 
-    -- Scan, when Tradeskills' scan can be started from here.
-    local scan = Glass.Button(frame, L["Scan"], { onClick = function()
+    -- Scan, when Tradeskills' scan can be started from here. It reads Cancel
+    -- while a scan runs, at one width so nothing beside it moves.
+    local scan = Glass.Button(frame, L["Cancel"], { onClick = function()
         local ts = ns.Read.Tradeskills
         ts:Scan()
         Window:UpdateScan()
     end })
+    local cancelWidth = scan:GetWidth()
+    scan:SetLabel(L["Scan"])
+    scan.fixedWidth = math.max(cancelWidth, scan:GetWidth())
+    scan:SetLabel(L["Scan"])
     scan:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(126), -S(12))
+    scan:HookScript("OnEnter", function(self)
+        local tip = rawget(_G, "GameTooltip")
+        local words = ns.Read.Tradeskills and ns.Try(ns.Read.Tradeskills.ScanHover, ns.Read.Tradeskills)
+        if not (tip and type(words) == "string") then return end
+        tip:SetOwner(self, "ANCHOR_BOTTOM")
+        tip:SetText(words, 1, 1, 1, 1, true)
+        tip:Show()
+    end)
+    scan:HookScript("OnLeave", function()
+        local tip = rawget(_G, "GameTooltip")
+        if tip then tip:Hide() end
+    end)
     scan:Hide()
     frame.scan = scan
+    frame.scanLine = self:BuildScanLine(frame)
     local ts = ns.Read.Tradeskills
     if ts and ts.WatchScans then
-        ns.Try(ts.WatchScans, ts, function()
+        ns.Try(ts.WatchScans, ts, function(info)
+            Window:ScanFinished(info)
             ns.Coalesce("auctionWindow.scan", 0.1, function()
                 Window:UpdateScan()
                 if Window.OnPrices then Window:OnPrices() end
             end)
         end)
+    end
+    if ts and ts.WatchScanStarts then
+        ns.Try(ts.WatchScanStarts, ts, function() Window:UpdateScan() end)
     end
 
     local gold = Glass.Text(frame, S(27), "text")
@@ -194,7 +216,127 @@ function Window:UpdateScan()
     local ts = ns.Read.Tradeskills
     local can = ts and ts:CanScan()
     frame.scan:SetShown(can and not self.folded)
-    if can then frame.scan:SetPicked(ts:IsScanning()) end
+    if can then
+        local running = ts:IsScanning()
+        frame.scan:SetPicked(running)
+        frame.scan:SetLabel(running and L["Cancel"] or L["Scan"])
+    end
+    self:UpdateScanLine()
+    self:UpdateWorth()
+end
+
+--------------------------------------------------------------------------------
+-- The scan line: what a running scan is doing, left of Scan, as Tradeskills'
+-- own bar showed it (the owner, 2026-12-10). Its words are Tradeskills'; a
+-- thin gold bar under them fills as the pages come in, and a glint runs
+-- along it while there is nothing to measure yet. A finished scan fills the
+-- bar and says what it found for a few seconds. It only ticks while shown.
+--------------------------------------------------------------------------------
+
+local SCAN_TICK = 0.2       -- how often a running scan is read again
+local SCAN_DONE_HOLD = 5    -- seconds a finished scan's line stays (as Tradeskills')
+local GLINT_SPEED = S(160)  -- how far the glint runs a second
+
+function Window:BuildScanLine(frame)
+    local line = CreateFrame("Frame", nil, frame)
+    line:SetSize(S(760), S(60))
+    line:SetPoint("TOPRIGHT", frame.scan, "TOPLEFT", -S(24), 0)
+    local text = Glass.Text(line, Z.fontSmall, "text")
+    text:SetPoint("TOPLEFT", line, "TOPLEFT", 0, -S(2))
+    text:SetPoint("TOPRIGHT", line, "TOPRIGHT", 0, -S(2))
+    text:SetJustifyH("RIGHT")
+    text:SetWordWrap(true)
+    line.text = text
+
+    local track = CreateFrame("Frame", nil, line)
+    track:SetSize(S(420), S(6))
+    track:SetPoint("BOTTOMRIGHT", line, "BOTTOMRIGHT", 0, S(8))
+    local back = track:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints(track)
+    Glass.Fill(back, "xpBack")
+    line.track = track
+    local fill = track:CreateTexture(nil, "ARTWORK")
+    fill:SetPoint("TOPLEFT", track, "TOPLEFT", 0, 0)
+    fill:SetPoint("BOTTOMLEFT", track, "BOTTOMLEFT", 0, 0)
+    fill:SetWidth(Glass.Pixel(track))
+    Glass.Horizontal(fill, "accent", "accentHi")
+    fill:Hide()
+    line.fill = fill
+    local glint = track:CreateTexture(nil, "OVERLAY")
+    glint:SetSize(S(56), S(6))
+    Glass.Horizontal(glint, "accent", "accentHi", 0, 1)
+    glint:Hide()
+    line.glint = glint
+    line.glintAt, line.since, line.doneLeft = 0, 0, 0
+
+    line:SetScript("OnUpdate", function(self, elapsed)
+        if self.glint:IsShown() then
+            local span = math.max(1, (self.track:GetWidth() or 0) - (self.glint:GetWidth() or 0))
+            self.glintAt = (self.glintAt + elapsed * GLINT_SPEED) % span
+            self.glint:ClearAllPoints()
+            self.glint:SetPoint("LEFT", self.track, "LEFT", self.glintAt, 0)
+        end
+        if self.doneLeft > 0 then
+            self.doneLeft = math.max(0, self.doneLeft - elapsed)
+            if self.doneLeft == 0 then Window:UpdateScan() end
+            return
+        end
+        self.since = self.since + elapsed
+        if self.since >= SCAN_TICK then
+            self.since = 0
+            Window:UpdateScan()
+        end
+    end)
+    line:Hide()
+    return line
+end
+
+--- Sets the bar to `fraction` (0 to 1), or a running glint when nil.
+local function SetScanBar(line, fraction)
+    if fraction then
+        local width = (line.track:GetWidth() or 0) * fraction
+        line.fill:SetWidth(math.max(Glass.Pixel(line.track), width))
+        line.fill:SetShown(fraction > 0)
+        line.glint:Hide()
+    else
+        line.fill:Hide()
+        line.glint:Show()
+    end
+end
+
+--- Draws the scan line from Tradeskills' scanner, or puts it away.
+function Window:UpdateScanLine()
+    local line = self.frame and self.frame.scanLine
+    if not line then return end
+    local ts = ns.Read.Tradeskills
+    local status = (not self.folded) and ts and ts:CanScan() and ns.Try(ts.ScanStatus, ts) or nil
+    if type(status) == "table" then
+        line.doneLeft = 0
+        line.text:SetText(status.text or "")
+        line.text:SetTextColor(Theme.Unpack("text"))
+        SetScanBar(line, status.fraction)
+        line:Show()
+        return
+    end
+    if line.doneLeft > 0 and not self.folded then
+        line:Show()
+        return
+    end
+    line:Hide()
+end
+
+--- A scan finished with `info` ({ items }): a full bar and what it found.
+function Window:ScanFinished(info)
+    local line = self.frame and self.frame.scanLine
+    local ts = ns.Read.Tradeskills
+    if not (line and ts) then return end
+    local items = type(info) == "table" and tonumber(info.items) or nil
+    if not items then return end
+    line.doneLeft = SCAN_DONE_HOLD
+    line.text:SetText(ts:Format("Scan complete: %s prices updated", ts:Comma(items)))
+    line.text:SetTextColor(Theme.Unpack("good"))
+    SetScanBar(line, 1)
+    line:SetShown(not self.folded)
     self:UpdateWorth()
 end
 
@@ -205,6 +347,7 @@ function Window:UpdateWorth()
     local ts = ns.Read.Tradeskills
     local copper = ts and ts:HasSell() and ts:ReadyWorth() or nil
     local shown = copper ~= nil and copper > 0 and not self.folded
+        and not frame.scanLine:IsShown()
     frame.worth:SetShown(shown)
     if not shown then return end
     frame.worth.label:SetText(ts:Words("Ready to Sell"))

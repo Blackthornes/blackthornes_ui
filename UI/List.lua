@@ -4,7 +4,10 @@
 --
 -- Only as many row frames as fit are made; scrolling hands them other data
 -- and redraws those rows, never the whole list on a timer. The scroll bar is
--- drawn by hand (the game's Slider runs backward). No animation on rows.
+-- drawn by hand (the game's Slider runs backward), in a lane of its own at
+-- the right while there is something to scroll: the rows stop short of it,
+-- the whole lane is a grab, the thumb drags and the track pages. No
+-- animation on rows.
 --
 --   local list = Glass.List(parent, {
 --       columns = { { key = "name", label = "Item", sort = true },          -- no width: takes the rest
@@ -74,13 +77,21 @@ local function LayoutCells(list, row)
     end
 end
 
+-- A row across the body, short of the scroll bar's lane while it shows.
+local function AnchorRow(list, row)
+    local inset = list.opts.rowInset or 0
+    local y = -(row.slot - 1) * list.rowHeight
+    row:ClearAllPoints()
+    row:SetPoint("TOPLEFT", list.body, "TOPLEFT", inset, y)
+    row:SetPoint("TOPRIGHT", list.body, "TOPRIGHT", -(inset + (list.barRoom or 0)), y)
+end
+
 local function MakeRow(list, index)
     local rowOpts = { height = list.rowHeight }
     for k, v in pairs(list.opts.rowOpts or {}) do rowOpts[k] = v end
     local row = Glass.Row(list.body, index, rowOpts)
-    local inset = list.opts.rowInset or 0
-    row:SetPoint("TOPLEFT", list.body, "TOPLEFT", inset, -(index - 1) * list.rowHeight)
-    row:SetPoint("TOPRIGHT", list.body, "TOPRIGHT", -inset, -(index - 1) * list.rowHeight)
+    row.slot = index
+    AnchorRow(list, row)
     if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
 
     if list.opts.icon then
@@ -137,21 +148,35 @@ local function Fit(list)
     for _, row in ipairs(list.rows) do LayoutCells(list, row) end
 end
 
+-- Gives the scroll bar its lane, or the rows the whole width back.
+local function SetBarRoom(list, room)
+    if list.barRoom == room then return end
+    list.barRoom = room
+    for _, row in ipairs(list.rows) do
+        AnchorRow(list, row)
+        LayoutCells(list, row)
+    end
+end
+
 local function DrawBar(list)
     local bar, thumb = list.bar, list.thumb
     local total = #list.data
     if total <= list.visible or list.visible == 0 then
         bar:Hide()
+        SetBarRoom(list, 0)
         return
     end
     bar:Show()
+    SetBarRoom(list, Z.scrollLane)
     local track = bar:GetHeight() or 0
-    local size = math.max(S(40), track * list.visible / total)
+    local size = math.min(track, math.max(S(60), track * list.visible / total))
     local room = track - size
     local most = total - list.visible
     thumb:SetHeight(size)
     thumb:ClearAllPoints()
-    thumb:SetPoint("TOP", bar, "TOP", 0, -(most > 0 and room * list.offset / most or 0))
+    local y = -(most > 0 and room * list.offset / most or 0)
+    thumb:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, y)
+    thumb:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, y)
 end
 
 --- Builds a list on `parent`; anchor and size it like any frame.
@@ -165,7 +190,7 @@ function Glass.List(parent, opts)
     list.rows = {}
     list.offset = 0
     list.visible = 0
-    -- The row padding already clears the scroll bar (mockup 11).
+    -- The scroll bar's lane, while it shows (SetBarRoom).
     list.barRoom = 0
 
     -- Headings.
@@ -220,17 +245,43 @@ function Glass.List(parent, opts)
     empty:Hide()
     list.empty = empty
 
-    -- The hand-drawn scroll bar.
+    -- The hand-drawn scroll bar, in its own lane at the right.
     local bar = CreateFrame("Frame", nil, list)
-    bar:SetWidth(Z.scrollWidth)
-    bar:SetPoint("TOPRIGHT", list, "TOPRIGHT", -S(4), -(list.headingHeight + S(10)))
-    bar:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", -S(4), S(10))
+    bar:SetWidth(Z.scrollLane)
+    bar:SetPoint("TOPRIGHT", list, "TOPRIGHT", 0, -(list.headingHeight + S(6)))
+    bar:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", 0, S(6))
+    bar:EnableMouse(true)
+    bar:EnableMouseWheel(true)
+    bar:SetScript("OnMouseWheel", function(_, delta) list:Scroll(-delta * WHEEL_ROWS) end)
+    local groove = CreateFrame("Frame", nil, bar)
+    groove:SetWidth(Z.scrollWidth)
+    groove:SetPoint("TOP", bar, "TOP", 0, 0)
+    groove:SetPoint("BOTTOM", bar, "BOTTOM", 0, 0)
+    groove.glass = Glass.RoundRect(groove, { radius = Z.scrollWidth / 2, top = "scrollTrack", bottom = "scrollTrack", edge = false })
+    bar.groove = groove
+
+    -- The thumb is the lane's whole width to grab; the part you see is the
+    -- groove's width, lit under the mouse and while dragged.
     local thumb = CreateFrame("Button", nil, bar)
-    thumb:SetWidth(Z.scrollWidth)
-    thumb.glass = Glass.RoundRect(thumb, { radius = Z.scrollWidth / 2, top = "scrollThumb", bottom = "scrollThumb", edge = false })
+    thumb:SetFrameLevel((bar:GetFrameLevel() or 0) + 2)
+    local face = CreateFrame("Frame", nil, thumb)
+    face:SetWidth(Z.scrollWidth)
+    face:SetPoint("TOP", thumb, "TOP", 0, 0)
+    face:SetPoint("BOTTOM", thumb, "BOTTOM", 0, 0)
+    face.glass = Glass.RoundRect(face, { radius = Z.scrollWidth / 2, top = "scrollThumb", bottom = "scrollThumb", edge = false })
+    thumb.face = face
+    thumb.lit = false
+    local function Light(on)
+        thumb.lit = on and true or false
+        local key = on and "scrollThumbHover" or "scrollThumb"
+        face.glass:SetBody(key, key)
+    end
+    thumb:SetScript("OnEnter", function() Light(true) end)
+    thumb:SetScript("OnLeave", function(self) if not self.dragFrom then Light(false) end end)
     thumb:SetScript("OnMouseDown", function(self)
         local _, y = GetCursorPosition()
         self.dragFrom, self.dragOffset = y / (self:GetEffectiveScale() or 1), list.offset
+        Light(true)
         self:SetScript("OnUpdate", function(me)
             local _, now = GetCursorPosition()
             now = now / (me:GetEffectiveScale() or 1)
@@ -241,7 +292,27 @@ function Glass.List(parent, opts)
             list:ScrollTo(offset)
         end)
     end)
-    thumb:SetScript("OnMouseUp", function(self) self:SetScript("OnUpdate", nil) end)
+    thumb:SetScript("OnMouseUp", function(self)
+        self:SetScript("OnUpdate", nil)
+        self.dragFrom = nil
+        Light(self:IsMouseOver())
+    end)
+    thumb:EnableMouseWheel(true)
+    thumb:SetScript("OnMouseWheel", function(_, delta) list:Scroll(-delta * WHEEL_ROWS) end)
+
+    -- A click on the track above or below the thumb goes a page that way.
+    bar:SetScript("OnMouseDown", function(self)
+        local _, y = GetCursorPosition()
+        y = y / (self:GetEffectiveScale() or 1)
+        local top, bottom = thumb:GetTop(), thumb:GetBottom()
+        if not (top and bottom) then return end
+        local page = math.max(1, list.visible)
+        if y > top then
+            list:Scroll(-page)
+        elseif y < bottom then
+            list:Scroll(page)
+        end
+    end)
     bar:Hide()
     list.bar, list.thumb = bar, thumb
 

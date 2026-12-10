@@ -4,7 +4,10 @@
 -- When the auction house opens, our window opens and the game's window
 -- (AuctionHouseFrame) is faded with its mouse off through Veil, never hidden,
 -- so the game keeps the auction house open. The Tradeskills drawer is faded
--- the same way while ours is open: the one sister panel we may touch.
+-- the same way while ours is open: the one sister panel we may fade. The
+-- window Tradeskills opens by itself for the auction house (its own, or the
+-- one window) is closed by Tradeskills' own close for that, as ours stands
+-- in for it; one the player opened stays (the owner, 2026-12-10).
 -- Closing ours closes the auction house.
 --
 -- "Use the Game's Auction House:" (db.useGameAH) turns ours off: the game's
@@ -47,6 +50,12 @@ local function CoverDrawer()
         end)
     end
     Veil:Cover(drawer)
+end
+
+-- Tradeskills' window opened for the auction house, closed by its own close.
+local function CloseTradeskillsWindow()
+    local ts = TS()
+    if ts and ts.CloseItsAuctionWindow then ns.Try(ts.CloseItsAuctionWindow, ts) end
 end
 
 local function UncoverDrawer()
@@ -93,6 +102,7 @@ function AH:Apply()
             AH:Cover()
             Window():Open()
         end)
+        CloseTradeskillsWindow()
     else
         if Window() then Window():HideQuietly() end
         self:Uncover()
@@ -131,8 +141,12 @@ function AH:OnOpened()
     self.failedThisVisit = false
     self:Apply()
     -- The game builds its window on the same event; look again once it has.
+    -- Tradeskills may open its window on the same event, after ours.
     ns.Coalesce("auctionHouse.open", 0, function()
-        if AH.open and AH:IsOurs() then AH:Guard(AH.Cover, AH) end
+        if AH.open and AH:IsOurs() then
+            AH:Guard(AH.Cover, AH)
+            CloseTradeskillsWindow()
+        end
     end)
 end
 

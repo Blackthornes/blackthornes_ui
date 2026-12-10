@@ -16,6 +16,10 @@
 --   TS:Drawer()        its drawer at the auction house, faded while ours is
 --                      open (the one sister panel we may touch)
 --   TS:CanScan(), TS:Scan(), TS:IsScanning(), TS:WatchScans(fn)
+--   TS:ScanStatus(), TS:WatchScanStarts(fn), TS:ScanHover()  the running
+--                      scan in our window, in Tradeskills' words
+--   TS:CloseItsAuctionWindow()  the window Tradeskills opened by itself for
+--                      the auction house, closed by its own close for it
 --
 -- Every call into Tradeskills is here and goes through ns.Read.
 --------------------------------------------------------------------------------
@@ -260,6 +264,66 @@ function TS:After(module, method, fn)
     end)
     list.on = ok or nil
     return ok
+end
+
+--------------------------------------------------------------------------------
+-- Tradeskills' own window and its scan, while ours is open
+--------------------------------------------------------------------------------
+
+--- Closes the window Tradeskills opened by itself for the auction house
+--- (its own window, or the one window), the way it closes it when the
+--- auction house shuts (UI:CloseWithShop): ours stands in for it. A window
+--- the player opened stays. True when one was closed.
+function TS:CloseItsAuctionWindow()
+    if not self:Present() then return false end
+    if Read.Field(G, "UI.openedFor") ~= "auction" then return false end
+    Read.Call(G, "UI.CloseWithShop", "auction")
+    return Read.Field(G, "UI.openedFor") ~= "auction"
+end
+
+--- The running scan, as Tradeskills' own bar shows it: { text, fraction }
+--- (fraction 0 to 1, or nil while there is nothing to measure yet), or nil
+--- when no scan runs or waits.
+function TS:ScanStatus()
+    local status = Read.Call(G, "Scanner.GetScanStatus")
+    if type(status) ~= "table" then
+        if not self:IsScanning() then return nil end
+        return { text = Words("Scanning") }
+    end
+    local fraction = Read.Number(status.fraction)
+    if fraction then fraction = math.max(0, math.min(1, fraction)) end
+    local text = type(status.text) == "string" and status.text ~= "" and status.text
+        or Words(fraction and "Scanning" or "Waiting to scan")
+    return { text = text, fraction = fraction }
+end
+
+--- fn() runs each time a Tradeskills scan starts, from any button.
+function TS:WatchScanStarts(fn)
+    local full = self:After("Scanner", "StartFullScan", fn)
+    local pages = self:After("Scanner", "StartBrowseScan", fn)
+    return full or pages
+end
+
+--- "1,234", as Tradeskills writes a count.
+function TS:Comma(n)
+    local text = Plain("Util.Comma", n)
+    return type(text) == "string" and text or tostring(n)
+end
+
+--- What Tradeskills' own Scan button says on hover.
+function TS:ScanHover()
+    if self:IsScanning() then return Words("Stop the running scan") end
+    local allowed, reason = Read.Call(G, "Scanner.CanFullScan")
+    if not allowed then
+        return type(reason) == "string" and reason or Words("cannot scan right now")
+    end
+    local cooldown = Read.Number(Read.Call(G, "Scanner.GetSnapshotCooldown"))
+    if cooldown and cooldown > 0 then
+        local age = Plain("Util.FormatAge", cooldown)
+        return self:Format("Scans page by page for now. The quick scan is back in %s.",
+            type(age) == "string" and age or tostring(cooldown))
+    end
+    return Words("Scan the whole auction house in one go")
 end
 
 --------------------------------------------------------------------------------
