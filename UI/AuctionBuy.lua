@@ -428,12 +428,9 @@ function Buy:BuildMenu(page)
     for _, box in ipairs({ minLevel, maxLevel }) do
         box:SetMaxLetters(2)
         box:SetScript("OnTextChanged", function() Buy:DrawFilterButton() end)
-        -- Enter keeps the level, puts the menu away and searches with it.
-        box:SetScript("OnEnterPressed", function(self)
-            self:ClearFocus()
-            Buy.menu:Hide()
-            Buy:Search()
-        end)
+        -- Enter keeps the level and stops typing. The menu stays open and
+        -- nothing searches until Search (the owner's pick, 2026-12-10).
+        box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
         box:SetScript("OnTabPressed", function(self)
             self:ClearFocus()
             local other = self == minLevel and maxLevel or minLevel
