@@ -80,6 +80,24 @@ env.Fire("EDIT_MODE_LAYOUTS_UPDATED")
 env.RunTimers(1)
 suite.check("room again: the bar is back", frame:IsVisible())
 
+-- A widget showing up at the top center (a zone event's bar) fits it again.
+game.wide._shown = true
+game.wide.numWidgetsShowing = 0
+env.Fire("EDIT_MODE_LAYOUTS_UPDATED")
+env.RunTimers(1)
+suite.check("an empty widget holder leaves the bar shown", frame:IsVisible())
+game.wide.numWidgetsShowing = 1
+env.Fire("UPDATE_UI_WIDGET", {})
+env.RunTimers(1)
+suite.check("a widget shown at the top fits the bar again", not frame:IsVisible())
+game.wide.numWidgetsShowing = 0
+env.Fire("UPDATE_ALL_UI_WIDGETS")
+env.RunTimers(1)
+suite.check("all widgets gone: the bar is back", frame:IsVisible())
+game.wide._shown = false
+env.Fire("EDIT_MODE_LAYOUTS_UPDATED")
+env.RunTimers(1)
+
 -- The Show the Bar switch.
 ns.DB().bar.shown = false
 Bar:Apply()
