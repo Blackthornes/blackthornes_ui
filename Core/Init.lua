@@ -18,7 +18,12 @@ ns.ADDON = ADDON
 
 local L = ns.L
 
-local PREFIX = "|cffe6bc5cBlackthornes UI|r: "
+--- The chat prefix, in the Theme's gold once UI/Theme.lua has loaded.
+local function Prefix()
+    local Theme = ns.Theme
+    local code = Theme and Theme.Code and ns.Try(Theme.Code, "accent")
+    return (code or "") .. "Blackthornes UI" .. (code and "|r" or "") .. ": "
+end
 
 --------------------------------------------------------------------------------
 -- Small helpers
@@ -52,7 +57,7 @@ function ns.Print(...)
     if not frame then return end
     local parts = {}
     for i = 1, select("#", ...) do parts[#parts + 1] = tostring((select(i, ...))) end
-    pcall(frame.AddMessage, frame, PREFIX .. table.concat(parts, " "))
+    pcall(frame.AddMessage, frame, Prefix() .. table.concat(parts, " "))
 end
 
 function ns.Debug(...)
