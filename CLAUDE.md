@@ -23,11 +23,13 @@ It never ships: `.pkgmeta` leaves it out of the zip and
 - **Never fade, close or move a sister's panel,** with one exception: the
   Tradeskills drawer is faded while our auction house is open, because its
   tools move into ours.
-- **Keep the folder name and six pictures as they are.** The five addons'
+- **Keep the folder name and seven pictures as they are.** The five addons'
   glass look (step two, open PRs) finds this addon by its folder name
   `Blackthornes_UI` and reads `Media/corner_fill`, `corner_edge10`,
-  `shadow_corner`, `disc`, `ring` and `cross` by path. Never rename or remove
-  them.
+  `shadow_corner`, `disc`, `ring`, `close_x` and `cross` by path. Never
+  rename or remove them. The close gem's bold X is `close_x`, drawn at
+  `Glass.CLOSE_MARK` of the gem in both addons (the owner's pick,
+  2026-12-10).
 - **Never call Hide, Show, SetPoint or the game's update functions on a
   game frame, and never move one.** The bar fits around the game's frames at
   the top edge. The game's auction house window is faded with its mouse off
