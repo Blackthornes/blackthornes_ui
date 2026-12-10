@@ -109,6 +109,19 @@ Theme.colors = {
     scrollTrack = White(0.05),
     iconEdge = White(0.18),     -- the 1 px edge round an item icon
 
+    -- The price graph on the Sell tab: a dark well like the price boxes,
+    -- faint lines for the bottom, the high and the low, faint bars for how
+    -- many were up, and a dark edge so the line reads over the world.
+    graphWell = Black(0.42),
+    graphBase = White(0.10),
+    graphGuide = White(0.06),
+    graphBar = White(0.075),
+    graphBarHot = White(0.16),
+    graphHover = White(0.27),
+    graphEdge = RGB(8, 10, 13, 0.59),
+    graphDot = RGB(8, 10, 13, 1),
+    graphDash = { 230 / 255, 188 / 255, 92 / 255, 0.84 },
+
     -- Buttons and boxes. Bronze Plate in glass: a solid dark face so the
     -- gold words read over see-through glass too, the main one bronze (the
     -- same faces as the five addons' UI/GlassLook.lua).

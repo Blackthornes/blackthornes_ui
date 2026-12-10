@@ -343,6 +343,8 @@ ns.DEFAULTS = {
     soldSeen = {},
     -- The Sell tab's Duration: 1, 2 or 3 (2, 8 or 24 hours on Forever).
     sellDuration = 2,
+    -- The Sell tab's price graph: 7, 14 or 30 days.
+    sellGraphDays = 7,
 }
 
 local function Fill(target, defaults)

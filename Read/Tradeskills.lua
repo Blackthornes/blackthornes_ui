@@ -32,6 +32,8 @@
 --   TS:AnywayQuantity(line), TS:OpenKeepBox(line, anchor),
 --   TS:OpenPriceHistory(itemID, link), TS:KeepPrice(...), TS:KeepQuantity(...)
 --                      the Sell rows' tools
+--   TS:HasPriceGraph(), TS:PriceWindow(itemID, seconds, link)  the prices
+--                      the Sell tab's graph draws (PriceGraph:Window)
 --   TS:SaleTotal(), TS:CanOpenFullWindow(), TS:OpenFullWindow(),
 --   TS:PostCraftedOn(), TS:PostCrafted(mouse), TS:PostCraftedState()
 --                      the top of the window: Potential Sale Total,
@@ -821,6 +823,47 @@ function TS:OpenPriceHistory(itemID, link)
     if type(itemID) ~= "number" or not self:HasPriceHistory() then return false end
     Read.Call(G, "PricesUI.ShowItem", itemID, link)
     return true
+end
+
+--- Whether Tradeskills can give the Sell tab's price graph (its
+--- PriceGraph:Window, since 2026-12-10).
+function TS:HasPriceGraph()
+    return self:Present() and type(Read.Field(G, "PriceGraph.Window")) == "function"
+end
+
+--- The item's prices over the last `seconds`, checked, oldest first:
+--- { kind = "hourly", "market" or nil (nothing to draw), points = { { t, p,
+--- market }, ... }, listed = { { t, q }, ... } (how many were up, hourly
+--- only), prices (how many the span holds), seconds, now }. nil when
+--- Tradeskills can't say.
+function TS:PriceWindow(itemID, seconds, link)
+    if type(itemID) ~= "number" or not self:HasPriceGraph() then return nil end
+    local window = Read.Call(G, "PriceGraph.Window", itemID, seconds, nil, link)
+    if type(window) ~= "table" then return nil end
+    local out = { points = {}, listed = {} }
+    local ok = pcall(function()
+        local points = type(window.points) == "table" and window.points or {}
+        for _, point in ipairs(points) do
+            local t, p = Read.Number(point.t), Read.Number(point.p)
+            if t and p and p > 0 then
+                out.points[#out.points + 1] = { t = t, p = p, market = point.market == true or nil }
+            end
+        end
+        local listed = type(window.listed) == "table" and window.listed or {}
+        for _, entry in ipairs(listed) do
+            local t, q = Read.Number(entry.t), Read.Number(entry.q)
+            if t and q and q >= 0 then out.listed[#out.listed + 1] = { t = t, q = q } end
+        end
+        out.seconds = Read.Number(window.seconds) or Read.Number(seconds)
+        out.now = Read.Number(window.now)
+        out.prices = Read.Number(window.prices) or #out.points
+        if window.kind == "hourly" or window.kind == "market" then out.kind = window.kind end
+    end)
+    if not ok or not out.seconds or not out.now then return nil end
+    table.sort(out.points, function(a, b) return a.t < b.t end)
+    table.sort(out.listed, function(a, b) return a.t < b.t end)
+    if #out.points < 2 then out.kind = nil end
+    return out
 end
 
 --- A price the player typed in our form, kept as Tradeskills' own price for

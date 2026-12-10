@@ -70,7 +70,17 @@ function fake.New()
     }
     ts.SisterKeeps = { SellAnyway = function(_, id) Note("SellAnyway", id) end }
     ts.HiddenItemsWindow = { Toggle = function(_, anchor) Note("ToggleHidden", anchor) end }
-    ts.Prices = { WatchScans = function() return true end }
+    fake.scanWatchers = {}
+    ts.Prices = { WatchScans = function(_, fn) fake.scanWatchers[#fake.scanWatchers + 1] = fn return true end }
+    -- The Sell tab's price graph: fake.priceWindow(itemID, seconds, link)
+    -- gives what PriceGraph:Window would; nil means Tradeskills can't say.
+    fake.priceWindow = nil
+    ts.PriceGraph = {
+        Window = function(_, itemID, seconds, now, link)
+            Note("PriceWindow", itemID, seconds, link)
+            if fake.priceWindow then return fake.priceWindow(itemID, seconds, link) end
+        end,
+    }
 
     -- Your auctions, as Tradeskills judges them.
     fake.auctionRows = {}

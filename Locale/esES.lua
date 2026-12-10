@@ -92,3 +92,7 @@ L["Outbid"] = "Superada"
 -- Tradeskills' lists in our auction house
 L["Want"] = "Quiero"
 L["Cost"] = "Coste"
+
+-- The price graph on the Sell tab
+L["30 Day"] = "30 días"
+L["Available:"] = "Disponible:"

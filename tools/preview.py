@@ -154,9 +154,23 @@ class Preview:
         order = 0
         for i in range(1, len(objects) + 1):
             o = objects[i]
-            if o is None or o._kind not in ("Texture", "FontString", "EditBox"):
+            if o is None or o._kind not in ("Texture", "FontString", "EditBox", "Line"):
                 continue
             if not o.IsVisible(o):
+                continue
+            if o._kind == "Line":
+                ends = self.line_ends(o)
+                if ends is None or o._color is None:
+                    continue
+                alpha = o.GetEffectiveAlpha(o)
+                parent = o._parent
+                strata = parent.GetFrameStrata(parent)
+                order += 1
+                items.append({
+                    "o": o, "ends": ends, "alpha": alpha, "clip": None,
+                    "key": (STRATA.index(strata) if strata in STRATA else 2, parent._level or 0,
+                            LAYERS.index(o._layer) if o._layer in LAYERS else 2, o._sublevel or 0, i),
+                })
                 continue
             if o._kind == "EditBox" and not o._text:
                 continue
@@ -193,6 +207,59 @@ class Preview:
         items.sort(key=lambda item: item["key"])
         return items
 
+    POINTS = {"TOPLEFT": (0, 1), "TOP": (0.5, 1), "TOPRIGHT": (1, 1), "LEFT": (0, 0.5),
+              "CENTER": (0.5, 0.5), "RIGHT": (1, 0.5), "BOTTOMLEFT": (0, 0), "BOTTOM": (0.5, 0),
+              "BOTTOMRIGHT": (1, 0)}
+
+    def line_ends(self, o):
+        """A line's two ends in screen pixels, or None."""
+        ends = []
+        for spec in (o._lineStart, o._lineEnd):
+            if spec is None:
+                return None
+            point, rel, x, y = spec[1], spec[2], spec[3] or 0, spec[4] or 0
+            rel = rel if rel is not None else o._parent
+            rect = self.env.Rect(rel)
+            if rect is None or rect[0] is None:
+                return None
+            left, bottom, width, height = rect
+            fx, fy = self.POINTS.get(point, (0, 0))
+            ux, uy = left + width * fx + x, bottom + height * fy + y
+            ends.append((ux * self.k, (self.env.SCREEN_H - uy) * self.k))
+        return ends
+
+    def draw_line(self, canvas, item):
+        """A line as the client draws one: a rectangle along it, its
+        thickness across, in its color (added to what is under it when its
+        blend mode is ADD)."""
+        o = item["o"]
+        (ax, ay), (bx, by) = item["ends"]
+        half = (o._thickness or 1) * self.k / 2
+        x0, x1 = int(math.floor(min(ax, bx) - half - 1)), int(math.ceil(max(ax, bx) + half + 1))
+        y0, y1 = int(math.floor(min(ay, by) - half - 1)), int(math.ceil(max(ay, by) + half + 1))
+        x0, y0 = max(x0, 0), max(y0, 0)
+        x1, y1 = min(x1, canvas.shape[1]), min(y1, canvas.shape[0])
+        if x1 <= x0 or y1 <= y0:
+            return
+        length = math.hypot(bx - ax, by - ay)
+        if length < 1e-6:
+            return
+        dx, dy = (bx - ax) / length, (by - ay) / length
+        ys, xs = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+        px, py = xs + 0.5 - ax, ys + 0.5 - ay
+        u = px * dx + py * dy
+        v = np.abs(-px * dy + py * dx)
+        cover = (np.clip(half - v + 0.5, 0, 1) * np.clip(u + 0.5, 0, 1)
+                 * np.clip(length - u + 0.5, 0, 1))
+        c = o._color
+        a = cover * c[4] * item["alpha"]
+        dst = canvas[y0:y1, x0:x1]
+        color = np.array([c[1], c[2], c[3]], dtype=np.float32)
+        if o._blend == "ADD":
+            dst[..., :3] = np.clip(dst[..., :3] + color * a[..., None], 0, 1)
+        else:
+            dst[..., :3] = color * a[..., None] + dst[..., :3] * (1 - a[..., None])
+
     def px_rect(self, rect):
         k, H = self.k, self.env.SCREEN_H
         left, bottom, width, height = rect
@@ -203,6 +270,9 @@ class Preview:
     def draw(self, canvas, items):
         for item in items:
             o = item["o"]
+            if o._kind == "Line":
+                self.draw_line(canvas, item)
+                continue
             box = self.px_rect(item["rect"])
             if o._kind == "Texture":
                 self.draw_texture(canvas, o, box, item["alpha"], item["clip"])
@@ -283,6 +353,22 @@ class Preview:
                 grad = low + (high - low) * t
                 grad = np.broadcast_to(grad, (h, w, 4))
             arr = arr * grad
+        offsets = o._vertexOffsets
+        if offsets:
+            # Corners moved (1 top left, 2 bottom left, 3 top right, 4 bottom
+            # right): only the inside of the bent shape is drawn.
+            arr = np.array(arr)
+            k, ss = self.k, 4
+            def corner(index, cx, cy):
+                off = offsets[index]
+                if off is None:
+                    return (cx * ss, cy * ss)
+                return ((cx + off[1] * k) * ss, (cy - off[2] * k) * ss)
+            mask = Image.new("L", (w * ss, h * ss), 0)
+            ImageDraw.Draw(mask).polygon(
+                [corner(1, 0, 0), corner(3, w, 0), corner(4, w, h), corner(2, 0, h)], fill=255)
+            mask = mask.resize((w, h), Image.BOX)
+            arr[..., 3] *= np.asarray(mask).astype(np.float32) / 255.0
         arr[..., 3] *= alpha
         self.paste(canvas, arr, x0, y0, clip)
 

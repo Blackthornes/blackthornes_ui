@@ -92,3 +92,7 @@ L["Outbid"] = "被超过"
 -- Tradeskills' lists in our auction house
 L["Want"] = "想要"
 L["Cost"] = "花费"
+
+-- The price graph on the Sell tab
+L["30 Day"] = "30 天"
+L["Available:"] = "可购买："
