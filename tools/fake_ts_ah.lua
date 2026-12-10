@@ -137,6 +137,10 @@ function fake.New()
     lists.Export = function(_, index) return "BTS-LIST:" .. tostring(fake.lists[index].name) end
     lists.Import = function(_, text) Note("Import", text) return lists.Make(nil, "Pasted") end
     ts.ShoppingLists = lists
+    ts.BuyQuantity = {
+        Want = function(_, id, n) Note("Want", id, n) end,
+        WantMany = function(_, counts) Note("WantMany", counts) end,
+    }
     ts.ListRulesUI = { Toggle = function(_, index, anchor) Note("ToggleRules", index, anchor) end }
 
     -- Snipe: the deal hunter and its view, as Tradeskills keeps them.

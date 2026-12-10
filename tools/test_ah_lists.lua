@@ -47,6 +47,8 @@ env.RunTimers(2.5)
 suite.check("Search goes to our Buy tab", Window.current == "buy")
 local call = fake.Called("SearchForItemKeys")
 suite.check("for that item exactly", call and #call[1] == 1 and call[1][1].itemID == 2840)
+local want = tsfake.Called("Want")
+suite.check("Tradeskills hears how many are still needed, for the buy box", want and want[2] == 2840 and want[3] == 10)
 fake.browse = { { itemKey = C_AuctionHouse.MakeItemKey(2840), totalQuantity = 300, minPrice = 340 } }
 env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 env.RunTimers(0.2)
@@ -117,6 +119,8 @@ env.RunTimers(2.5)
 call = fake.Called("SearchForItemKeys")
 suite.check("Search All looks up what is still needed", fake.Count("SearchForItemKeys") == before + 1
     and #call[1] == 1 and Window.current == "buy")
+local many = tsfake.Called("WantMany")
+suite.check("and tells Tradeskills each count", many and many[2][2840] == 10)
 
 -- Without Tradeskills there is no Lists tab.
 _G.BlackthornesTS = nil

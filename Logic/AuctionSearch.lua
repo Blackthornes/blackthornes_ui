@@ -6,7 +6,9 @@
 -- sent by anyone else (Tradeskills' scan, the game's own window, another
 -- addon) is noticed through a hook on SendBrowseQuery and SearchForFavorites:
 -- from then until we ask again, the results are not ours and never fill our
--- list. Ours are copied when they come, so our list keeps them.
+-- list. Ours are copied when they come, so our list keeps them. A search
+-- Tradeskills sends for the player (Alt-click, its tabs, a list's Search)
+-- is taken as ours when it goes out (see "Tradeskills' searches").
 --
 --   AuctionSearch:Browse({ text, category, filters, minLevel, maxLevel, sort })
 --   AuctionSearch:Favorites(sort)    AuctionSearch:More()
@@ -17,7 +19,8 @@
 --   AuctionSearch:FilterGroups()     -- { { category, name, filters = { { filter, name } } } }
 --   AuctionSearch:DefaultFilters()   -- { [filter] = on }
 --   AuctionSearch:ToggleFavorite(itemKey)  AuctionSearch:IsFavorite(itemKey)  AuctionSearch:HasFavorites()
---   AuctionSearch.OnChange = function(what) end   -- "results", "names", "state", "favorites"
+--   AuctionSearch.OnChange = function(what) end   -- "results", "names", "state", "favorites", "adopted"
+--   AuctionSearch.adopted        -- the Tradeskills search taken last: { itemID, name } or { items }
 --
 -- Price and Name sort on the server; the Buy tab sorts Available and Value
 -- itself.
@@ -277,6 +280,87 @@ function Search:More()
 end
 
 --------------------------------------------------------------------------------
+-- Tradeskills' searches
+--------------------------------------------------------------------------------
+--
+-- Tradeskills' search buttons send their own search, and while ours covers
+-- the game's window its answer belongs in our Buy tab. Tradeskills says
+-- which search is the player's (Read/Tradeskills.lua, TS:WatchSearches);
+-- when exactly that search goes out, it is taken as ours, so no second
+-- search is sent. Anything else that goes out is someone else's, as before.
+
+-- Seconds a search Tradeskills named may wait in its queue.
+Search.CLAIM_WAIT = 10
+
+local function TS() return ns.Read and ns.Read.Tradeskills end
+
+-- Tradeskills named the search it is about to send: { itemID, name } or
+-- { items }.
+local function TakeClaim(claim)
+    if not (ns.AuctionHouse and ns.AuctionHouse.covering) then return end
+    claim.at = ns.Now()
+    Search.claim = claim
+end
+Search.TakeClaim = TakeClaim
+
+-- Is `query`, sent through the game's `name` call, the search `claim` named?
+local function Fits(claim, name, query)
+    if claim.name then
+        return name == "SendBrowseQuery" and type(query) == "table" and query.searchString == claim.name
+    end
+    if name ~= "SearchForItemKeys" or type(query) ~= "table" or #query ~= #claim.items then return false end
+    local wanted = {}
+    for _, id in ipairs(claim.items) do wanted[id] = true end
+    for _, key in ipairs(query) do
+        if type(key) ~= "table" or not wanted[key.itemID] then return false end
+    end
+    return true
+end
+
+--- A search went out through the game's `name` call (hooked, after it).
+function Search:OnSent(name, query)
+    if self.sending then return end
+    local claim = self.claim
+    if claim and ns.Now() - (claim.at or 0) > self.CLAIM_WAIT then
+        claim, self.claim = nil, nil
+    end
+    if claim and Fits(claim, name, query) then
+        self:Adopt(claim, query)
+        return
+    end
+    self.ours = false
+end
+
+--- Takes the search Tradeskills just sent as ours: its answer fills our
+--- list, and if another search takes the answer first, ours asks again.
+function Search:Adopt(claim, query)
+    self.claim = nil
+    self.token = self.token + 1
+    self.results = {}
+    self.state = "waiting"
+    self.ours = true
+    self.sentToken = self.token
+    self.retried = false
+    self.askingMore = false
+    ns.Try(function() ns.Gate():Cancel(KEY, true) end)
+    if claim.name then
+        local q = { text = claim.name }
+        local built = BuildQuery(q)
+        self.lastQuery = q
+        self.lastKind = "browse"
+        self.lastSend = function() Api().SendBrowseQuery(built) end
+    else
+        local keys = Copy(query)
+        local sorts = Sorts(nil)
+        self.lastQuery = { items = claim.items }
+        self.lastKind = "items"
+        self.lastSend = function() Api().SearchForItemKeys(keys, sorts) end
+    end
+    self.adopted = claim
+    Tell("adopted")
+end
+
+--------------------------------------------------------------------------------
 -- Reading
 --------------------------------------------------------------------------------
 
@@ -388,6 +472,8 @@ function Search:Reset()
     self.askingMore = false
     self.lastSend = nil
     self.waitingNames = {}
+    self.claim = nil
+    self.adopted = nil
     ns.Try(function() ns.Gate():Cancel(KEY, true) end)
     ns.Try(function() ns.Gate():Cancel(MORE_KEY, true) end)
 end
@@ -398,9 +484,7 @@ function Search:OnLoad()
     if type(api) == "table" and type(hook) == "function" then
         for _, name in ipairs({ "SendBrowseQuery", "SearchForFavorites", "SearchForItemKeys" }) do
             if type(api[name]) == "function" then
-                pcall(hook, api, name, function()
-                    if not Search.sending then Search.ours = false end
-                end)
+                pcall(hook, api, name, function(query) Search:OnSent(name, query) end)
             end
         end
     end
@@ -408,5 +492,9 @@ function Search:OnLoad()
     ns.RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", function() Search:OnResults(true) end)
     ns.RegisterEvent("ITEM_KEY_ITEM_INFO_RECEIVED", function(_, itemID) Search:OnNames(itemID) end)
     ns.RegisterEvent("AUCTION_HOUSE_FAVORITES_UPDATED", function() Tell("favorites") end)
+    ns.RegisterEvent("AUCTION_HOUSE_SHOW", function()
+        local ts = TS()
+        if ts and ts:Present() then ts:WatchSearches(TakeClaim) end
+    end)
     ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function() Search:Reset() end)
 end

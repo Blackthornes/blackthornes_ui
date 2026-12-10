@@ -143,6 +143,7 @@ end
 function Favors:BuyNext()
     local how, step = TS():FavorBuyNext(self.nextStep)
     if how == "search" and step then
+        TS():Want(step.itemID, step.count)
         ns.AuctionBuy:SearchItems({ step.itemID })
         return
     end

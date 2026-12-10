@@ -10,7 +10,8 @@
 -- Price and Item sort on the server (a new search); Available and Value
 -- sort the rows here. A right-click marks a favorite; a modified click hands
 -- the item to the game (a link in chat). Nothing redraws while the tab is
--- out of view.
+-- out of view. A search Tradeskills sends for the player (Alt-click, its
+-- tabs) shows here (Buy:ShowTaken).
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -167,6 +168,31 @@ function Buy:SearchItems(itemIDs)
     self:DrawCategories()
     self:DrawStar()
     return true
+end
+
+--- Tradeskills just searched for the player (Alt-click, its tabs, a list's
+--- Search) and our search took its answer: Buy comes up showing it, and
+--- one item opens in the pane once it is found.
+function Buy:ShowTaken(claim)
+    if type(claim) ~= "table" then return end
+    local window = Window()
+    if not (window and window.frame and window.frame:IsShown()) then return end
+    if window.folded then window:SetFolded(false) end
+    if window.current ~= "buy" then window:SelectTab("buy") end
+    self.favoritesPicked = false
+    self.category = nil
+    self.localSort = nil
+    local items = claim.items
+    self.autoPick = claim.itemID or (items and #items == 1 and items[1]) or nil
+    if self.box then
+        local name = claim.name
+        if not name and self.autoPick then name = ns.CallGlobal("GetItemInfo", self.autoPick) end
+        self.box:SetText(type(name) == "string" and name or "")
+        self.box:ClearFocus()
+    end
+    self:DrawCategories()
+    self:DrawStar()
+    self:Redraw()
 end
 
 local function FillResult(row, data)
@@ -512,7 +538,11 @@ function Buy:Hide()
 end
 
 function Buy:OnLoad()
-    Search.OnChange = function()
+    Search.OnChange = function(what)
+        if what == "adopted" then
+            Buy:ShowTaken(Search.adopted)
+            return
+        end
         if Window():Showing("buy") then Buy:Redraw() end
     end
     ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function()

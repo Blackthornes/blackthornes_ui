@@ -6,7 +6,9 @@
 -- Value: (Tradeskills' value each, only when Tradeskills is loaded) and Buy
 -- Now. For an item: each auction (Buyout, Bid, Time Left), Bid: and the Bid
 -- and Buy Now buttons. Each buy or bid is two clicks; the second reads
--- Confirm. Logic/AuctionBuying.lua does the asking and the buying.
+-- Confirm. Logic/AuctionBuying.lua does the asking and the buying. Over
+-- Buy Now, Tradeskills' warning when a shopping list item costs well over
+-- what the list said.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -159,6 +161,36 @@ function Pane:BuildCommodity(pane)
     buy:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", S(28), S(28))
     buy:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", -S(28), S(28))
     self.buyButton = buy
+
+    -- Tradeskills' warning when a shopping list item costs well over what
+    -- the list said, over Buy Now.
+    local warn = Glass.Text(view, Z.fontSmall, "warn")
+    warn:SetPoint("BOTTOMLEFT", buy, "TOPLEFT", 0, S(20))
+    warn:SetWidth(S(930) - 2 * S(28))
+    warn:SetJustifyH("LEFT")
+    warn:SetWordWrap(true)
+    warn:Hide()
+    self.warn = warn
+end
+
+--- Tradeskills' words for a costly buy, the sums in coin colors.
+function Pane.WarnText(quantity, warning)
+    local ts = TS()
+    local words = ts and ts:Format("Buying %d costs %s. The shopping list expected %s, so that's %s more (%d%% over).",
+        quantity, "\001", "\002", "\003", warning.percent)
+    if type(words) ~= "string" then return nil end
+    local sums = { ["\001"] = warning.live, ["\002"] = warning.estimate, ["\003"] = warning.more }
+    local out = {}
+    local at = 1
+    while true do
+        local from, to, mark = words:find("([\001\002\003])", at)
+        local text = words:sub(at, (from or 0) - 1)
+        if text ~= "" then out[#out + 1] = Theme.Paint("warn", text) end
+        if not from then break end
+        out[#out + 1] = Glass.Coins(sums[mark]) or ""
+        at = to + 1
+    end
+    return table.concat(out)
 end
 
 function Pane:BuildItem(pane)
@@ -251,6 +283,12 @@ function Pane:DrawCommodity()
     self.total:SetText(Buying.quantity > 0 and (Glass.Coins(total) or "") or "")
 
     local ts = TS()
+    local warning = ts and Buying.item and Buying.quantity > 0 and total and total > 0
+        and ts:BuyWarning(Buying.item.itemID, Buying.quantity, total) or nil
+    local words = warning and Pane.WarnText(Buying.quantity, warning)
+    self.warn:SetText(words or "")
+    self.warn:SetShown(words ~= nil)
+
     local each = ts and ts:Present() and Buying.item and ts:Price(Buying.item.itemID) or nil
     self.valueRow:SetShown(each ~= nil)
     if each then self.value:SetText((Glass.Coins(each) or "") .. " " .. Theme.Paint("muted", L["each"])) end
