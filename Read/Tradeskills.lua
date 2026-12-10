@@ -950,3 +950,85 @@ function TS:SetSnipeList(value)
 end
 
 function TS:SetSnipeSound(on) SetConfig("snipeSound", on and true or false) end
+
+--------------------------------------------------------------------------------
+-- Favors: buying toward the favor goal, a listing at a time
+--------------------------------------------------------------------------------
+
+--- Can the favor goal's buys be drawn and made from here?
+function TS:HasFavors()
+    return self:Present()
+        and type(Read.Field(G, "FavorsView.Steps")) == "function"
+        and type(Read.Field(G, "FavorsView.BuyNext")) == "function"
+end
+
+--- Favors shows only while Tradeskills shows it (a favor goal is set).
+function TS:ShowsFavors()
+    return self:HasFavors() and Plain("PostPanel.ShowsFavors") == true
+end
+
+--- The steps toward the goal (each: itemID, count, price, done, crate,
+--- isNext), how many are left to buy, and the plan (goal, have, gold,
+--- reached), as Tradeskills works them out.
+function TS:FavorSteps()
+    local steps, left, plan = Read.Call(G, "FavorsView.Steps")
+    local out = {}
+    if type(steps) == "table" then
+        for _, step in ipairs(steps) do
+            if type(step) == "table" and type(step.itemID) == "number" then out[#out + 1] = step end
+        end
+    end
+    local nextStep = Plain("FavorsView.NextStep", out)
+    for _, step in ipairs(out) do step.isNext = step == nextStep end
+    return out, Read.Number(left) or 0, type(plan) == "table" and plan or nil, nextStep
+end
+
+--- "search" for something sold one at a time (it is looked up on our Buy
+--- tab), "buy" for a stack Tradeskills buys itself.
+function TS:FavorKind(step)
+    return Plain("FavorsView.Kind", step) or "search"
+end
+
+--- Buy Next: its words and whether it can be clicked.
+function TS:FavorButton(nextStep)
+    local pending = Read.Field(G, "FavorsView.pending")
+    if type(pending) == "table" then
+        if pending.phase == "quoted" and Read.Number(pending.total) then
+            return self:Format("Pay %s", Money(pending.total)), true
+        end
+        return Words("Buy Next"), false
+    end
+    return Words("Buy Next"), nextStep ~= nil
+end
+
+--- Buy Next, from the click: pays for the stack asked about, asks for the
+--- next stack, or answers "search" with the step to look up on our Buy tab.
+function TS:FavorBuyNext(nextStep)
+    local pending = Read.Field(G, "FavorsView.pending")
+    if type(pending) ~= "table" and nextStep and self:FavorKind(nextStep) == "search" then
+        return "search", nextStep
+    end
+    Read.Call(G, "FavorsView.BuyNext")
+    return "buy"
+end
+
+--- The line under the list: what is left to buy, or what to do next.
+function TS:FavorNote(steps, left)
+    if #steps > 0 and left == 0 then return Words("All bought. Fill the crates and take them to the Supply Officer.") end
+    if left > 0 then return self:Format("%d left for your goal. One click buys one listing.", left) end
+    return ""
+end
+
+function TS:FavorEmpty(plan)
+    if plan and plan.reached then return Words("Favor goal reached!") end
+    return Words("No crate has a price yet. Scan the auction house first.")
+end
+
+--- "12 of 40 favor" and "about 3g to go" (or nil).
+function TS:FavorSummary(plan)
+    if not plan or not Read.Number(plan.goal) then return "", nil end
+    local have = math.min(Read.Number(plan.have) or 0, plan.goal)
+    local gold = Read.Number(plan.gold)
+    return self:Format("%d of %d favor", have, plan.goal),
+        gold and gold > 0 and self:Format("about %s to go", Money(gold)) or nil
+end

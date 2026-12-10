@@ -350,6 +350,29 @@ scenes["ah-snipe-lists"] = {
     end,
 }
 
+-- Tradeskills' favor goal on the Favors tab.
+scenes["ah-favors"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns = Load(env, function(ts, tsfake)
+            tsfake.favorPlan = { goal = 40, have = 12, gold = 32400 }
+            tsfake.favorSteps = {
+                { itemID = 9003, count = 1, price = 9000, done = true, crate = true },
+                { itemID = 9015, count = 20, price = 7000, done = true },
+                { itemID = 9003, count = 1, price = 9000, done = false, crate = true },
+                { itemID = 9015, count = 20, price = 7000, done = false },
+                { itemID = 9003, count = 1, price = 9000, done = false, crate = true },
+                { itemID = 9015, count = 20, price = 7000, done = false },
+            }
+            tsfake.favorLeft = 4
+        end)
+        ns.AuctionWindow:SelectTab("favors")
+        env.RunTimers(0.3)
+    end,
+}
+
 scenes["ah-auctions"] = OwnScene("auctions")
 scenes["ah-bids"] = OwnScene("bids")
 

@@ -506,16 +506,21 @@ function Snipe:DrawSoon()
     ns.Coalesce("auctionSnipe.draw", 0.05, function() Snipe:Draw() end)
 end
 
+-- Hooked once each (the same function, so never added twice).
+local function Moved()
+    if Window():Showing("snipe") then Snipe:DrawSoon() end
+end
+
+local function Passed()
+    if Window():Showing("snipe") then
+        ns.Coalesce("auctionSnipe.pass", 0.2, function() Snipe:DrawFoot() end)
+    end
+end
+
 local function Hook()
     local ts = TS()
-    ts:WatchSnipe(function()
-        if Window():Showing("snipe") then Snipe:DrawSoon() end
-    end)
-    ts:WatchSnipePass(function()
-        if Window():Showing("snipe") then
-            ns.Coalesce("auctionSnipe.pass", 0.2, function() Snipe:DrawFoot() end)
-        end
-    end)
+    ts:WatchSnipe(Moved)
+    ts:WatchSnipePass(Passed)
 end
 
 function Snipe:Show()
@@ -535,7 +540,7 @@ function Snipe:Hide()
 end
 
 Window():RegisterTab("snipe", {
-    order = 6,
+    order = 7,
     label = function() return TS():Words("Snipe") end,
     when = function() return TS() ~= nil and TS():ShowsSnipe() end,
     build = function(page) Snipe:Build(page) end,

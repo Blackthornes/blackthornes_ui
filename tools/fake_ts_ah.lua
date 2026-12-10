@@ -227,6 +227,18 @@ function fake.New()
     ts.SnipeView = view
     panel.ShowsSnipe = function() return config.snipeTab == true end
 
+    -- Favors: the steps toward a favor goal.
+    fake.favorSteps, fake.favorLeft, fake.favorPlan, fake.favorKind = {}, 0, nil, {}
+    local favors = { pending = nil }
+    function favors:Steps() return fake.favorSteps, fake.favorLeft, fake.favorPlan end
+    favors.NextStep = function(steps)
+        for _, step in ipairs(steps or {}) do if not step.done then return step end end
+    end
+    favors.Kind = function(step) return fake.favorKind[step.itemID] or "buy" end
+    function favors:BuyNext() Note("FavorBuyNext") end
+    ts.FavorsView = favors
+    panel.ShowsFavors = function() return fake.favorPlan ~= nil end
+
     fake.ts = ts
     return ts
 end
