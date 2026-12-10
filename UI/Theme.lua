@@ -143,6 +143,7 @@ Theme.sizes = {
     -- The bar.
     bar = S(56),
     barSheen = S(28),
+    barFade = S(180),       -- the right end fades out over this width
     emblemCell = S(56),
     emblem = S(30),
     readoutPad = S(22),

@@ -20,3 +20,5 @@ Core\Init.lua
 
 UI\Theme.lua
 UI\Glass.lua
+Logic\TopEdge.lua
+UI\Bar.lua
