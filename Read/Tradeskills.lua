@@ -506,3 +506,71 @@ function TS:SetDuration(value)
     SetConfig("postDuration", value)
     Read.Call(G, "PostPanel.Refresh")
 end
+
+--------------------------------------------------------------------------------
+-- Auctions: Tradeskills' view of your auctions
+--------------------------------------------------------------------------------
+
+function TS:HasAuctions()
+    return self:Present()
+        and type(Read.Field(G, "MyAuctions.Rows")) == "function"
+        and type(Read.Field(G, "AuctionsView.DetailTexts")) == "function"
+end
+
+--- Tradeskills' rows for your auctions (undercut first, then the cheapest,
+--- then those no scan can judge, then your other characters'), or nil.
+function TS:AuctionRows()
+    if not self:HasAuctions() then return nil end
+    local rows, summary = Read.Call(G, "MyAuctions.Rows")
+    if type(rows) ~= "table" then return nil end
+    return rows, type(summary) == "table" and summary or nil
+end
+
+--- The row's line under its name: "20 @ 3s 48c  cheapest 3s 40c  8c under".
+function TS:AuctionDetail(row)
+    local texts = Plain("AuctionsView.DetailTexts", row)
+    if type(texts) == "table" and type(texts[1]) == "string" then return texts[1] end
+    return nil
+end
+
+--- The row's state at its right end ("Cheapest", "Overcut", "Cancelling",
+--- "Log in to cancel"), and its color key.
+function TS:AuctionBadge(row)
+    local text, color = Plain("AuctionsView.BadgeText", row)
+    if type(text) ~= "string" then return nil end
+    return text, color
+end
+
+--- How many of yours someone sells under now.
+function TS:UndercutCount(rows)
+    local n = 0
+    for _, row in ipairs(rows or {}) do
+        if row.mine and row.state == "undercut" and not row.cancelling then n = n + 1 end
+    end
+    return n
+end
+
+--- Cancels the auction undercut the most, from the click (Tradeskills'
+--- Cancel Next: one auction a click, as the game asks).
+function TS:CancelNext()
+    return Read.Call(G, "MyAuctions.CancelNext") == true
+end
+
+function TS:CanCheckPlaces()
+    return Read.Call(G, "MyAuctions.CanCheckPlaces") and true or false
+end
+
+--- Looks up each of your auctions to see how many sell before yours.
+function TS:CheckPlaces()
+    Read.Call(G, "MyAuctions.CheckPlaces")
+end
+
+--- fn() runs when Tradeskills reads your auctions again, cancels one or
+--- learns where one stands.
+function TS:WatchAuctions(fn)
+    local any = false
+    for _, method in ipairs({ "OnRead", "Cancel", "NotePlaces", "NoteMore" }) do
+        any = self:After("MyAuctions", method, fn) or any
+    end
+    return any
+end

@@ -51,6 +51,32 @@ function fake.New()
     ts.SisterKeeps = { SellAnyway = function(_, id) Note("SellAnyway", id) end }
     ts.HiddenItemsWindow = { Toggle = function(_, anchor) Note("ToggleHidden", anchor) end }
     ts.Prices = { WatchScans = function() return true end }
+
+    -- Your auctions, as Tradeskills judges them.
+    fake.auctionRows = {}
+    ts.MyAuctions = {
+        Rows = function() return fake.auctionRows, { up = #fake.auctionRows, undercut = 0, worth = 0, alts = 0, read = true } end,
+        CancelNext = function() Note("CancelNext") return true end,
+        CanCheckPlaces = function() return fake.canCheck ~= false end,
+        CheckPlaces = function() Note("CheckPlaces") end,
+        OnRead = function() end,
+        Cancel = function() end,
+        NotePlaces = function() end,
+        NoteMore = function() end,
+    }
+    ts.AuctionsView = {
+        DetailTexts = function(row)
+            if row.state == "undercut" then return { ("%d @ %d  cheapest %d  %d under"):format(row.quantity, row.unit, row.rival, row.gap) } end
+            if row.alt then return { ("%s  %d @ %d"):format(row.who, row.quantity, row.unit) } end
+            return { ("%d @ %d"):format(row.quantity or 1, row.unit or 0) }
+        end,
+        BadgeText = function(row)
+            if row.alt then return "Log in to cancel", "dim" end
+            if row.state == "cheapest" then return "Cheapest", "profit" end
+            if row.state == "unknown" then return "Unknown", "muted" end
+            return nil
+        end,
+    }
     fake.ts = ts
     return ts
 end

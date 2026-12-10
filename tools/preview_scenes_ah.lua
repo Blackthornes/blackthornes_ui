@@ -24,8 +24,9 @@ local CATEGORIES = { "Weapons", "Armor", "Containers", "Consumables",
     "Ammo", "Recipes", "Quest Items", "Miscellaneous" }
 
 -- Loads the addon over the fake auction house with mockup 11's items.
-local function Load(env)
+local function Load(env, withTS)
     local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")
+    local tsfake = withTS and dofile(lfs_cwd .. "/tools/fake_ts_ah.lua") or nil
     local values = {}
     local ns = env.Load(nil, { before = function()
         fake.Install(env)
@@ -46,10 +47,16 @@ local function Load(env)
             values[id] = math.floor(item[4] * 100 / item[5] + 0.5)
         end
         _G.BlackthornesTS = { Prices = { WatchScans = function() return true end }, UI = { TriggerScan = function() end }, Scanner = {} }
+        if tsfake then
+            local ts = tsfake.New()
+            ts.UI, ts.Scanner = _G.BlackthornesTS.UI, _G.BlackthornesTS.Scanner
+            _G.BlackthornesTS = ts
+            if withTS ~= true then withTS(ts, tsfake, fake) end
+        end
         _G.BlackthornesTS_API = { version = 1, GetPrice = function(id) return values[id] end }
     end })
     fake.Open()
-    return ns, fake
+    return ns, fake, tsfake
 end
 
 local function ShowBuy(env)
@@ -130,6 +137,54 @@ scenes["ah-sell"] = {
         local box = Sell.price.boxes[3]
         box:GetScript("OnEditFocusGained")(box)
         env.RunTimers(0.1)
+    end,
+}
+
+-- Tradeskills' Ready to Sell on our Sell tab (no mockup of its own: drawn
+-- over mockup 12's world, beside its Sell tab).
+local function Line(n, count, most, price, extra)
+    local line = { itemID = 9000 + n, label = ITEMS[n][1], count = most, maxQuantity = most,
+        postQuantity = count, unitPrice = price, postTotal = count * price }
+    for k, v in pairs(extra or {}) do line[k] = v end
+    return line
+end
+
+scenes["ah-ready"] = {
+    mockup = "12-glass-gold-ah-sell.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake, tsfake = Load(env, true)
+        for i, b in ipairs(BAGS) do
+            fake.Bag(math.floor((i - 1) / 16), (i - 1) % 16 + 1, 9000 + b[1], b[2])
+        end
+        local wait = Line(16, 1, 1, 370, { butlerWait = { short = "Equipment backup set" } })
+        local lines = {
+            Line(15, 20, 25, 348),
+            Line(13, 37, 37, 249),
+            Line(7, 1, 1, 21000, { atALoss = true }),
+            Line(4, 6, 6, 60),
+            Line(6, 4, 4, 184),
+            Line(14, 2, 2, 316, { held = "Keep on Hand: 2" }),
+            wait,
+        }
+        tsfake.notes[9013] = { "Price checked", "profit", false }
+        tsfake.ignored = { 1, 2 }
+        tsfake.labels[9016] = "Sell Anyway"
+        _G.BlackthornesTS.Posting.GetIgnored = function() return tsfake.ignored end
+        tsfake.SetLines(lines, { wait })
+        local Window = ns.AuctionWindow
+        Window:SelectTab("sell")
+        env.RunTimers(0.2)
+        local first = ns.AuctionReady.list.rows[1]
+        first:GetScript("OnClick")(first, "LeftButton")
+        env.RunTimers(2)
+        fake.commodities[9015] = {
+            { unitPrice = 349, quantity = 20 }, { unitPrice = 350, quantity = 200 }, { unitPrice = 355, quantity = 1205 },
+            { unitPrice = 360, quantity = 2000 }, { unitPrice = 375, quantity = 40, containsOwnerItem = true, numOwnerItems = 40 },
+        }
+        env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 9015)
+        env.RunTimers(0.2)
     end,
 }
 

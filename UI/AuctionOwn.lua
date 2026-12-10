@@ -23,6 +23,13 @@ local Own = ns.AuctionOwn
 
 local function Window() return ns.AuctionWindow end
 
+--- Tradeskills, when it can judge your auctions (undercut, cheapest).
+local function TSAuctions()
+    local ts = ns.Read and ns.Read.Tradeskills
+    if ts and ts:HasAuctions() then return ts end
+    return nil
+end
+
 OwnUI.tabs = {}
 
 local function Big(n)
@@ -52,7 +59,12 @@ local function SortRows(rows, sort, kind)
     table.sort(rows, function(a, b)
         -- Sold ones first, as the game's own window lists them.
         if kind == "auctions" and a.sold ~= b.sold then return a.sold == true end
-        if not sort then return a.order < b.order end
+        if (a.alt or false) ~= (b.alt or false) then return not a.alt end
+        if not sort then
+            -- Tradeskills' order: undercut first, then the cheapest.
+            if a.tsOrder and b.tsOrder and a.tsOrder ~= b.tsOrder then return a.tsOrder < b.tsOrder end
+            return a.order < b.order
+        end
         local field = sort.key == "time" and "timeLeft" or sort.key
         local x, y = a[field], b[field]
         if field == "name" then x, y = x or "", y or "" end
@@ -86,16 +98,30 @@ end
 -- One tab
 --------------------------------------------------------------------------------
 
-local function Columns(kind)
+local function Columns(kind, withTS)
     local cols = {
-        { key = "name", label = L["Item"], sort = true },
+        { key = "name", label = L["Item"], sort = true, y = withTS and S(16) or nil },
         { key = "count", label = L["Count"], width = S(140), align = "RIGHT", sort = true },
         { key = "time", label = L["Time Left"], width = S(220), align = "RIGHT", sort = true },
     }
     if kind == "bids" then cols[#cols + 1] = { key = "mark", label = "", width = S(170), align = "RIGHT" } end
+    if kind == "auctions" and withTS then cols[#cols + 1] = { key = "mark", label = "", width = S(260), align = "RIGHT" } end
     cols[#cols + 1] = { key = "bid", label = L["Bid"], width = S(250), align = "RIGHT", sort = true }
     cols[#cols + 1] = { key = "buyout", label = L["Buyout"], width = S(250), align = "RIGHT", sort = true }
     return cols
+end
+
+-- Tradeskills' color names in ours.
+local MARK_COLORS = { profit = "good", loss = "bad", warn = "warn", muted = "muted", dim = "muted", accent = "accent" }
+
+--- The line under the name, for Tradeskills' detail.
+local function MakeDetail(row)
+    local detail = Glass.Text(row, Z.fontSmall, "muted")
+    detail:SetPoint("TOPLEFT", row.cells.name, "BOTTOMLEFT", 0, -S(6))
+    detail:SetPoint("TOPRIGHT", row.cells.name, "BOTTOMRIGHT", 0, -S(6))
+    detail:SetJustifyH("LEFT")
+    detail:SetWordWrap(true)
+    row.detail = detail
 end
 
 local function Fill(row, data)
@@ -112,9 +138,15 @@ local function Fill(row, data)
         cells.time:SetTextColor(Theme.Unpack("text"))
     end
     if cells.mark then
-        cells.mark:SetText(data.outbid and L["Outbid"] or "")
-        cells.mark:SetTextColor(Theme.Unpack("bad"))
+        if data.badge then
+            cells.mark:SetText(data.badge)
+            cells.mark:SetTextColor(Theme.Unpack(MARK_COLORS[data.badgeColor] or "muted"))
+        else
+            cells.mark:SetText(data.outbid and L["Outbid"] or "")
+            cells.mark:SetTextColor(Theme.Unpack("bad"))
+        end
     end
+    if row.detail then row.detail:SetText(data.tsDetail or "") end
     cells.bid:SetText(Glass.Coins(data.bid) or "")
     cells.buyout:SetText(Glass.Coins(data.buyout) or "")
 end
@@ -122,16 +154,20 @@ end
 function OwnUI:Build(kind, page)
     local tab = { kind = kind, page = page }
     self.tabs[kind] = tab
+    local ts = kind == "auctions" and TSAuctions() or nil
+    tab.ts = ts ~= nil
     local list = Glass.List(page, {
         icon = true,
-        columns = Columns(kind),
+        rowHeight = ts and S(88) or nil,
+        columns = Columns(kind, ts ~= nil),
+        make = ts and MakeDetail or nil,
         fill = Fill,
         onClick = function(row, data)
             if ns.CallGlobal("IsModifiedClick") and data.link then
                 ns.CallGlobal("HandleModifiedItemClick", data.link)
                 return
             end
-            if kind == "auctions" and data.sold then return end
+            if kind == "auctions" and (data.sold or data.alt) then return end
             tab.picked = data.auctionID
             Own:Disarm()
             if kind == "bids" then
@@ -166,6 +202,7 @@ function OwnUI:Build(kind, page)
         label:SetPoint("RIGHT", cost, "LEFT", -S(14), 0)
         label:SetText(L["Cost:"])
         tab.costLabel = label
+        if ts then self:BuildTSFoot(tab, page, ts) end
     else
         local buyout = Glass.Button(page, L["Buy Now"], {
             main = true, height = S(64), size = S(27),
@@ -194,6 +231,89 @@ function OwnUI:Build(kind, page)
     end
 end
 
+local function Hover(button, words)
+    button:HookScript("OnEnter", function(self)
+        local tip = rawget(_G, "GameTooltip")
+        if type(tip) ~= "table" then return end
+        tip:SetOwner(self, "ANCHOR_TOP")
+        tip:SetText(words, 1, 1, 1, 1, true)
+        tip:Show()
+    end)
+    button:HookScript("OnLeave", TipLeave)
+end
+
+--- Tradeskills' Cancel Next and Check Places, at the foot's left.
+function OwnUI:BuildTSFoot(tab, page, ts)
+    local cancelNext = Glass.Button(page, ts:Words("Cancel Next"), {
+        height = S(64), size = S(27),
+        onClick = function()
+            ts:CancelNext()
+            OwnUI:DrawSoon("auctions")
+        end,
+    })
+    cancelNext:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", S(420), S(28))
+    Hover(cancelNext, ts:Words("Cancels the auction undercut the most. It comes back in the mail."))
+    tab.cancelNext = cancelNext
+    local checkPlaces = Glass.Button(page, ts:Words("Check Places"), {
+        height = S(64), size = S(27),
+        onClick = function()
+            ts:CheckPlaces()
+            OwnUI:DrawSoon("auctions")
+        end,
+    })
+    checkPlaces:SetPoint("LEFT", cancelNext, "RIGHT", S(16), 0)
+    Hover(checkPlaces, ts:Words("Looks up each of your auctions to see how many sell before yours."))
+    tab.checkPlaces = checkPlaces
+end
+
+--- A row for an auction on another character, as Tradeskills last saw it.
+local function AltRow(t, order, ts)
+    local name, _, quality = ns.CallGlobal("GetItemInfo", t.link or t.itemID)
+    local item = rawget(_G, "C_Item")
+    local icon = type(item) == "table" and type(item.GetItemIconByID) == "function"
+        and select(2, pcall(item.GetItemIconByID, t.itemID)) or nil
+    local count = tonumber(t.quantity) or 1
+    local badge, color = ts:AuctionBadge(t)
+    return { alt = true, name = name or "", quality = quality, icon = icon, link = t.link,
+        count = count, buyout = (tonumber(t.unit) or 0) * count, tsOrder = order,
+        tsDetail = ts:AuctionDetail(t), badge = badge, badgeColor = color }
+end
+
+--- Puts Tradeskills' judgment on our rows, adds your other characters'
+--- auctions, and says how many are undercut.
+function OwnUI:Judge(tab, rows)
+    local ts = tab.ts and TSAuctions()
+    if not ts then return 0 end
+    local tsRows = ts:AuctionRows() or {}
+    local byID = {}
+    for i, t in ipairs(tsRows) do
+        if t.mine and t.auctionID then byID[t.auctionID] = { row = t, order = i } end
+    end
+    for _, row in ipairs(rows) do
+        local found = byID[row.auctionID]
+        local t = found and found.row
+        row.tsOrder = found and found.order or nil
+        row.tsDetail = t and ts:AuctionDetail(t) or nil
+        row.badge, row.badgeColor = nil, nil
+        if t then
+            row.badge, row.badgeColor = ts:AuctionBadge(t)
+            if not row.badge and t.state == "undercut" and t.gap then
+                row.badge, row.badgeColor = ts:Format("%s under", Glass.Coins(t.gap) or ""), "loss"
+            end
+        end
+    end
+    for i, t in ipairs(tsRows) do
+        if t.alt then rows[#rows + 1] = AltRow(t, i, ts) end
+    end
+    return ts:UndercutCount(tsRows), ts
+end
+
+function OwnUI:DrawSoon(kind)
+    ns.Coalesce("auctionOwn.draw." .. kind, 0.1, function()
+        if Window():Showing(kind) then OwnUI:Draw(kind) end
+    end)
+end
+
 function OwnUI:Picked(kind)
     local tab = self.tabs[kind]
     if not tab or not tab.picked then return nil end
@@ -208,6 +328,8 @@ function OwnUI:Draw(kind)
     if not tab then return end
     local rows = {}
     for i, row in ipairs(Own:Rows(kind)) do rows[i] = row end
+    local undercut, ts = 0, nil
+    if kind == "auctions" then undercut, ts = self:Judge(tab, rows) end
     SortRows(rows, tab.sort, kind)
     local list = tab.list
     if Own:State(kind) == "waiting" and #rows == 0 then
@@ -229,6 +351,11 @@ function OwnUI:Draw(kind)
         local confirming = can and armed and armed.kind == "cancel" and armed.auctionID == picked.auctionID
         tab.cancel:SetLabel(confirming and L["Confirm"] or L["Cancel"])
         if can then tab.cancel:Enable() else tab.cancel:Disable() end
+        if tab.cancelNext and ts then
+            tab.cancelNext:SetLabel(undercut > 0 and ts:Format("Cancel next (%d)", undercut) or ts:Words("Cancel Next"))
+            tab.cancelNext:SetEnabled(undercut > 0)
+            tab.checkPlaces:SetEnabled(ts:CanCheckPlaces())
+        end
     else
         local here = picked ~= nil and armed and armed.auctionID == picked.auctionID
         tab.bid:SetLabel(here and armed.kind == "bid" and L["Confirm"] or L["Bid"])
@@ -266,6 +393,8 @@ function OwnUI:OnLoad()
     ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function()
         for _, tab in pairs(OwnUI.tabs) do tab.picked = nil end
     end)
+    local ts = TSAuctions()
+    if ts then ts:WatchAuctions(function() OwnUI:DrawSoon("auctions") end) end
 end
 
 for i, kind in ipairs({ "auctions", "bids" }) do
