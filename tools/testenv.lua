@@ -57,7 +57,8 @@ local function New(kind, parent, name)
         _level = 0,
         _layer = "ARTWORK",
         _sublevel = 0,
-        _mouse = false,
+        -- A button or a box takes the mouse from the start, as in the game.
+        _mouse = kind == "Button" or kind == "CheckButton" or kind == "EditBox" or kind == "Slider",
         _calls = {},
         _name = name,
     }
@@ -691,6 +692,7 @@ function env.InstallClient()
     local tip = _G.GameTooltip
     tip._lines = {}
     function tip:SetOwner(owner) self._owner = owner; self._lines = {}; self._shown = true end
+    function tip:IsOwned(owner) return self._shown ~= false and self._owner == owner end
     function tip:AddLine(text) self._lines[#self._lines + 1] = text end
     function tip:AddDoubleLine(left, right) self._lines[#self._lines + 1] = tostring(left) .. " " .. tostring(right) end
     function tip:SetText(text) self._lines = { text } end
@@ -702,6 +704,7 @@ function env.InstallClient()
     _G.BlackthornesUIDB = nil
     _G.BlackthornesUI = nil
     _G.BlackthornesSharedChoices = nil
+    _G.BlackthornesOneSettings = nil
     _G.BlackthornesFarmer = nil
     _G.BlackthornesTS = nil
     _G.BlackthornesTS_API = nil
