@@ -131,7 +131,7 @@ local function MakeRow(list, index)
     row:HookScript("OnLeave", function(self)
         if list.opts.onLeave then pcall(list.opts.onLeave, self, self.data) end
     end)
-    row:EnableMouseWheel(true)
+    row:EnableMouseWheel(not list.passWheel)
     row:SetScript("OnMouseWheel", function(_, delta) list:Scroll(-delta * WHEEL_ROWS) end)
     row:Hide()
     return row
@@ -177,6 +177,15 @@ local function DrawBar(list)
     local y = -(most > 0 and room * list.offset / most or 0)
     thumb:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, y)
     thumb:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, y)
+end
+
+-- Every list made, so the wheel can be let through them all at once.
+local lists = setmetatable({}, { __mode = "k" })
+
+--- While the mouse wheel has a job (Tradeskills' "Mouse Wheel"), every list
+--- lets the turn through to it; their bars still drag.
+function Glass.PassWheels(on)
+    for list in pairs(lists) do list:PassWheel(on) end
 end
 
 --- Builds a list on `parent`; anchor and size it like any frame.
@@ -320,6 +329,18 @@ function Glass.List(parent, opts)
         Fit(self)
         self:Refresh()
     end)
+
+    --- Lets every wheel turn through (on) or scrolls with it again.
+    function list:PassWheel(on)
+        on = on and true or false
+        if (self.passWheel or false) == on then return end
+        self.passWheel = on
+        self.body:EnableMouseWheel(not on)
+        self.bar:EnableMouseWheel(not on)
+        self.thumb:EnableMouseWheel(not on)
+        for _, row in ipairs(self.rows) do row:EnableMouseWheel(not on) end
+    end
+    lists[list] = true
 
     function list:SetData(data)
         self.data = type(data) == "table" and data or {}

@@ -20,6 +20,8 @@
 --                      scan in our window, in Tradeskills' words
 --   TS:CloseItsAuctionWindow()  the window Tradeskills opened by itself for
 --                      the auction house, closed by its own close for it
+--   TS:WheelOn(), TS:SnipeWheelOn(), TS:WheelGap(), TS:DrawerView(),
+--   TS:SetDrawerView(view), TS:WatchConfig(fn)  the mouse wheel
 --
 -- Every call into Tradeskills is here and goes through ns.Read.
 --------------------------------------------------------------------------------
@@ -324,6 +326,46 @@ function TS:ScanHover()
             type(age) == "string" and age or tostring(cooldown))
     end
     return Words("Scan the whole auction house in one go")
+end
+
+--------------------------------------------------------------------------------
+-- The mouse wheel ("Mouse Wheel" on Tradeskills' Settings)
+--------------------------------------------------------------------------------
+
+local function Setting(key) return Read.Call(G, "Config.Get", key) end
+
+--- Is "Mouse Wheel" on?
+function TS:WheelOn()
+    return self:Present() and Setting("mouseWheelListing") == true
+end
+
+--- Does wheel up buy on Snipe (Snipe's own wheel switch, with its tab on)?
+function TS:SnipeWheelOn()
+    return self:Present() and Setting("snipeWheel") == true and Setting("snipeTab") == true
+end
+
+--- How far apart two wheel actions are, so a flick does one.
+function TS:WheelGap()
+    local gap = Read.Number(Read.Field(G, "AuctionWheel.GAP"))
+    return gap and gap > 0 and gap or 0.35
+end
+
+--- The view the drawer stands on ("sell", "buy", ...), or nil.
+function TS:DrawerView()
+    local view = Read.Field(G, "PostPanel.view")
+    return type(view) == "string" and view or nil
+end
+
+--- Puts the drawer on `view`, through its own SetView. True when it can.
+function TS:SetDrawerView(view)
+    if type(Read.Field(G, "PostPanel.SetView")) ~= "function" then return false end
+    if self:DrawerView() ~= view then Read.Call(G, "PostPanel.SetView", view) end
+    return true
+end
+
+--- fn() runs each time a Tradeskills setting is changed.
+function TS:WatchConfig(fn)
+    return self:After("Config", "Set", fn)
 end
 
 --------------------------------------------------------------------------------

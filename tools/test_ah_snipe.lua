@@ -29,7 +29,9 @@ suite.check("a Snipe tab while Tradeskills shows Snipe", Window.tabButtons.snipe
 Window:SelectTab("snipe")
 suite.check("Snipe readies deals by our list", ts.Snipe.viewShown == true and ts.Snipe.topFn ~= nil
     and ts.Snipe.topFn() == ts.Snipe.finds[1])
-suite.check("the drawer's own view stands down", ts.PostPanel.view == "sell")
+env.RunTimers(0.1)
+-- On a view with no wheel job (Logic/AuctionWheel.lua), never its Snipe view.
+suite.check("the drawer's own view stands down", ts.PostPanel.view == "buy", ts.PostPanel.view)
 
 -- The settings, from Tradeskills' saved keys.
 suite.check("Spending Cap: shows its key", Snipe.cap:GetCopper() == 50000)

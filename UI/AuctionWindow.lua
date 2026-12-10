@@ -392,6 +392,12 @@ function Window:SelectTab(key)
         page:Show()
         if def.show then def.show(page) end
     end
+    self:WheelSoon()
+end
+
+--- The mouse wheel follows the tab showing (Logic/AuctionWheel.lua).
+function Window:WheelSoon()
+    if ns.AuctionWheel then ns.AuctionWheel:Soon() end
 end
 
 --- Folds the window to its top strip, or opens it out again.
@@ -412,6 +418,7 @@ function Window:SetFolded(folded)
         end
     end
     self:UpdateScan()
+    self:WheelSoon()
 end
 
 --- Opens ours on Buy, as the game's own window opens.
