@@ -67,8 +67,9 @@ local function LayoutCells(list, row)
         cell:ClearAllPoints()
         local left = spot.left
         if i == 1 and row.icon then left = left + Z.icon + S(14) end
-        cell:SetPoint("LEFT", row, "LEFT", left, col.y or 0)
-        cell:SetPoint("RIGHT", row, "LEFT", spot.right, col.y or 0)
+        local y = row.cellY and row.cellY[col.key] or col.y or 0
+        cell:SetPoint("LEFT", row, "LEFT", left, y)
+        cell:SetPoint("RIGHT", row, "LEFT", spot.right, y)
         cell:SetShown(not col.hidden)
     end
 end
@@ -104,6 +105,7 @@ local function MakeRow(list, index)
         row.cells[col.key] = cell
     end
     LayoutCells(list, row)
+    row.owner = list
     if list.opts.make then list.opts.make(row, list) end
 
     row:SetScript("OnClick", function(self, mouse)
@@ -270,6 +272,15 @@ function Glass.List(parent, opts)
 
     function list:Scroll(rows)
         self:ScrollTo(self.offset + rows)
+    end
+
+    --- Lifts one row's cell off the middle (or back with y 0), for a row
+    --- whose second line is empty.
+    function list:SetCellY(row, key, y)
+        row.cellY = row.cellY or {}
+        if row.cellY[key] == y then return end
+        row.cellY[key] = y
+        LayoutCells(self, row)
     end
 
     function list:SetPicked(fn)

@@ -223,6 +223,75 @@ local function OwnScene(kind)
         end,
     }
 end
+-- Tradeskills' shopping lists on the Lists tab (over mockup 11's world).
+scenes["ah-lists"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake, tsfake = Load(env, function(ts, tsfake)
+            tsfake.unit = { [9015] = 349, [9013] = 250, [9014] = 316, [9012] = 240 }
+            tsfake.have = { [9013] = 12 }
+            tsfake.queueLines = {
+                { itemID = 9015, want = 40, have = 6, need = 34, unit = 349, cost = 11866 },
+                { itemID = 9014, want = 6, have = 0, need = 6, unit = 316, cost = 1896 },
+            }
+            tsfake.lists = {
+                { name = "Blacksmithing to 125", id = 1, items = { { id = 9015, want = 60 }, { id = 9013, want = 40 },
+                    { id = 9012, want = 20 }, { id = 9014, want = 10 }, { id = 9011, want = 5 } } },
+                { name = "Bombs for raid night", id = 2, items = { { id = 9006, want = 20 } } },
+            }
+        end)
+        local Window, Lists = ns.AuctionWindow, ns.AuctionLists
+        Window:SelectTab("lists")
+        env.RunTimers(0.2)
+        local row = Lists.picker.rows[2]
+        row:GetScript("OnClick")(row, "LeftButton")
+        env.RunTimers(0.2)
+    end,
+}
+
+-- Tradeskills' view of your auctions on the Auctions tab.
+scenes["ah-tsauctions"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake, tsfake = Load(env, function(ts, tsfake)
+            tsfake.auctionRows = {
+                { auctionID = 3, mine = true, itemID = 9013, quantity = 40, unit = 280, state = "undercut", rival = 270, gap = 10 },
+                { auctionID = 2, mine = true, itemID = 9015, quantity = 20, unit = 348, state = "cheapest" },
+                { auctionID = 4, mine = true, itemID = 9016, quantity = 1, unit = 3700, state = "unknown" },
+                { alt = true, who = "Brannoc", itemID = 9007, quantity = 1, unit = 19500, state = "unknown" },
+            }
+            ts.AuctionsView.DetailTexts = function(row)
+                local texts = {
+                    [3] = "40 @ 2s 80c   cheapest 2s 70c   10c under   ends in 7h",
+                    [2] = "20 @ 3s 48c   next 3s 49c   First in line   ends in 20h",
+                    [4] = "1 @ 37s   scanned 2h ago   ends in 1h",
+                }
+                return { row.alt and "Brannoc   1 @ 1g 95s" or texts[row.auctionID] or "" }
+            end
+        end)
+        _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
+        local function Key(i) return C_AuctionHouse.MakeItemKey(9000 + i) end
+        fake.owned = {
+            { auctionID = 1, itemKey = Key(7), status = 1, quantity = 1, timeLeft = 3, buyoutAmount = 21000 },
+            { auctionID = 2, itemKey = Key(15), status = 0, quantity = 20, timeLeft = 3, buyoutAmount = 6960 },
+            { auctionID = 3, itemKey = Key(13), status = 0, quantity = 40, timeLeft = 2, buyoutAmount = 11200 },
+            { auctionID = 4, itemKey = Key(16), status = 0, quantity = 1, timeLeft = 1, bidAmount = 3100, buyoutAmount = 3700 },
+        }
+        local Window, OwnUI = ns.AuctionWindow, ns.AuctionOwnTabs
+        Window:SelectTab("auctions")
+        env.RunTimers(2)
+        env.Fire("OWNED_AUCTIONS_UPDATED")
+        env.RunTimers(0.2)
+        local row = OwnUI.tabs.auctions.list.rows[2]
+        row:GetScript("OnClick")(row, "LeftButton")
+        env.RunTimers(0.1)
+    end,
+}
+
 scenes["ah-auctions"] = OwnScene("auctions")
 scenes["ah-bids"] = OwnScene("bids")
 

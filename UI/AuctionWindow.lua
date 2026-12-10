@@ -204,7 +204,7 @@ function Window:UpdateWorth()
     if not frame then return end
     local ts = ns.Read.Tradeskills
     local copper = ts and ts:HasSell() and ts:ReadyWorth() or nil
-    local shown = copper ~= nil and not self.folded
+    local shown = copper ~= nil and copper > 0 and not self.folded
     frame.worth:SetShown(shown)
     if not shown then return end
     frame.worth.label:SetText(ts:Words("Ready to Sell"))

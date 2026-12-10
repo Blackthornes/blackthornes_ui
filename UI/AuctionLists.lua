@@ -452,7 +452,7 @@ function Lists:Draw()
         right = right - (button:GetWidth() or 0) - S(12)
     end
     self.tools.delete:SetLabel(ts:Words(self.armedDelete == (group and group.key) and "Confirm" or "Delete"))
-    self.title:SetPoint("RIGHT", self.page, "TOPLEFT", right - S(18), 0)
+    self.title:SetPoint("TOPRIGHT", self.page, "TOPLEFT", right - S(18), -(TOP + S(6)))
 
     local lines = group and group.lines or {}
     self.items:SetData(lines)

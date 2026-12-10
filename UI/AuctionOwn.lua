@@ -146,7 +146,10 @@ local function Fill(row, data)
             cells.mark:SetTextColor(Theme.Unpack("bad"))
         end
     end
-    if row.detail then row.detail:SetText(data.tsDetail or "") end
+    if row.detail then
+        row.detail:SetText(data.tsDetail or "")
+        row.owner:SetCellY(row, "name", data.tsDetail and S(16) or 0)
+    end
     cells.bid:SetText(Glass.Coins(data.bid) or "")
     cells.buyout:SetText(Glass.Coins(data.buyout) or "")
 end
