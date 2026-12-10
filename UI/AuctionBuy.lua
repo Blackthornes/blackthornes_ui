@@ -326,7 +326,8 @@ function Buy:ResetFilters()
 end
 
 function Buy:BuildMenu(page)
-    local menu = Glass.Panel(page, {})
+    -- As solid as the window, so the results under it don't show through.
+    local menu = Glass.Panel(page, { big = true })
     menu:SetFrameLevel((page:GetFrameLevel() or 1) + 30)
     menu:SetWidth(S(560))
     menu:SetPoint("TOPLEFT", self.filterButton, "BOTTOMLEFT", 0, -S(8))
@@ -377,7 +378,17 @@ function Buy:BuildMenu(page)
     for _, box in ipairs({ minLevel, maxLevel }) do
         box:SetMaxLetters(2)
         box:SetScript("OnTextChanged", function() Buy:DrawFilterButton() end)
-        box:SetScript("OnEnterPressed", function() Buy:Search() end)
+        -- Enter keeps the level, puts the menu away and searches with it.
+        box:SetScript("OnEnterPressed", function(self)
+            self:ClearFocus()
+            Buy.menu:Hide()
+            Buy:Search()
+        end)
+        box:SetScript("OnTabPressed", function(self)
+            self:ClearFocus()
+            local other = self == minLevel and maxLevel or minLevel
+            other:SetFocus()
+        end)
     end
     self.minLevel, self.maxLevel = minLevel, maxLevel
     y = y + Z.input + S(20)
