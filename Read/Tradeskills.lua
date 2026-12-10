@@ -30,15 +30,15 @@
 --   TS:OpenPriceHistory(itemID, link), TS:KeepPrice(...), TS:KeepQuantity(...)
 --                      the Sell rows' tools
 --   TS:SaleTotal(), TS:CanOpenFullWindow(), TS:OpenFullWindow(),
---   TS:PercentOn(), TS:AuctionValue(itemID, link), TS.Percent(price, value)
---                      "Show Percent of Value:" on our price levels and
---                      listings
---   TS:HasBuySets(), TS:BuySetsRun(index), TS:StartBuySets(index, copper),
---   TS:PressSet(i), TS:StopBuySets(), TS:WatchBuySets(fn)  Buy Sets on the
---                      Lists tab
 --   TS:PostCraftedOn(), TS:PostCrafted(mouse), TS:PostCraftedState()
 --                      the top of the window: Potential Sale Total, Full
 --                      Window and Post Crafted
+--   TS:HasBuySets(), TS:BuySetsRun(index), TS:StartBuySets(index, copper),
+--   TS:PressSet(i), TS:StopBuySets(), TS:WatchBuySets(fn)  Buy Sets on the
+--                      Lists tab
+--   TS:PercentOn(), TS:AuctionValue(itemID, link), TS.Percent(price, value)
+--                      "Show Percent of Value:" on our price levels and
+--                      listings
 --
 -- Every call into Tradeskills is here and goes through ns.Read.
 --------------------------------------------------------------------------------
