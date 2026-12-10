@@ -569,49 +569,57 @@ end
 -- Buttons
 --------------------------------------------------------------------------------
 
+-- Bronze Plate in glass (the owner's pick for every button, 2026-12-04; and
+-- 2026-12-10, never solid gold): a solid dark face with gold words, the main
+-- one bronze. Under the mouse the edge lights gold and the words brighten,
+-- and the main one's face lights a step. The same faces the five addons'
+-- buttons wear while this addon is loaded (their UI/GlassLook.lua).
 local BUTTON_STYLES = {
-    plain = { top = "buttonTop", bottom = "buttonBottom", edge = "buttonEdge", text = "buttonText" },
-    picked = { top = "pickedTop", bottom = "pickedBottom", edge = "pickedEdge", text = "text" },
-    main = { top = "accentHi", bottom = "accent", edge = "accentHi", text = "ink" },
+    plain = { top = "plateTop", bottom = "plateBottom", edge = "buttonEdge", text = "accent",
+        litEdge = "accent", litText = "accentHi" },
+    picked = { top = "pickedTop", bottom = "pickedBottom", edge = "pickedEdge", text = "text",
+        litEdge = "accentHi", litText = "text" },
+    main = { top = "bronzeTop", bottom = "bronzeBottom", edge = "bronzeEdge", text = "accentHi",
+        litTop = "bronzeLitTop", litBottom = "bronzeLitBottom", litEdge = "accent", litText = "accentHi" },
 }
 
---- A glass button. opts: main (solid gold, dark words), width (else it fits
---- its words), height, size (font), onClick.
+--- A glass button. opts: main (the bronze one), width (else it fits its
+--- words), height, size (font), onClick.
 function Glass.Button(parent, label, opts)
     opts = opts or {}
     local button = CreateFrame("Button", nil, parent)
     button:SetHeight(opts.height or Z.button)
-    button.glass = Glass.RoundRect(button, { radius = Z.radiusSmall, top = "buttonTop", bottom = "buttonBottom", edge = "buttonEdge" })
+    button.glass = Glass.RoundRect(button, { radius = Z.radiusSmall, top = "plateTop", bottom = "plateBottom", edge = "buttonEdge" })
 
-    local hover = button:CreateTexture(nil, "BACKGROUND", nil, 3)
-    Glass.Fill(hover, "buttonHover")
-    hover:SetPoint("TOPLEFT", button, "TOPLEFT", Glass.Pixel(button), -Glass.Pixel(button))
-    hover:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -Glass.Pixel(button), Glass.Pixel(button))
-    hover:Hide()
-    button.hover = hover
-
-    local text = Glass.Text(button, opts.size or Z.fontButton, "buttonText")
+    local text = Glass.Text(button, opts.size or Z.fontButton, "accent")
     text:SetPoint("CENTER", button, "CENTER", 0, 0)
     text:SetJustifyH("CENTER")
+    text:SetShadowColor(0, 0, 0, 1)
+    text:SetShadowOffset(1, -1)
     button.label = text
     button.fixedWidth = opts.width
 
     if opts.main then
-        button.glow = Glass.Halo(button, "mainGlow", S(11), 0)
+        -- A faint light just inside the top edge; no glow round it.
         local shine = button:CreateTexture(nil, "BORDER", nil, 2)
-        shine:SetColorTexture(1, 1, 1, 0.5)
+        Glass.Fill(shine, "bronzeShine")
         shine:SetPoint("TOPLEFT", button, "TOPLEFT", Z.radiusSmall, -Glass.Pixel(button))
         shine:SetPoint("TOPRIGHT", button, "TOPRIGHT", -Z.radiusSmall, -Glass.Pixel(button))
         shine:SetHeight(Glass.Pixel(button))
         button.shine = shine
     end
 
-    function button:SetStyle(style)
+    --- Paints the button in `style` ("plain", "picked" or "main"), lit while
+    --- the mouse is on it.
+    function button:SetStyle(style, lit)
         self.style = style
+        local enabled = self:IsEnabled() and true or false
+        local on = lit and enabled or false
+        self.lit = lit and true or false
         local look = BUTTON_STYLES[style] or BUTTON_STYLES.plain
-        self.glass:SetBody(look.top, look.bottom)
-        self.glass:SetEdge(look.edge)
-        self.label:SetTextColor(Color(self:IsEnabled() and look.text or "disabled"))
+        self.glass:SetBody(on and look.litTop or look.top, on and look.litBottom or look.bottom)
+        self.glass:SetEdge(on and look.litEdge or look.edge)
+        self.label:SetTextColor(Color(enabled and (on and look.litText or look.text) or "disabled"))
     end
 
     function button:SetLabel(words)
@@ -626,21 +634,19 @@ function Glass.Button(parent, label, opts)
 
     function button:SetPicked(picked)
         if self.style == "main" then return end
-        self:SetStyle(picked and "picked" or "plain")
+        self:SetStyle(picked and "picked" or "plain", self.lit)
     end
 
-    button:SetScript("OnEnter", function(self)
-        if self:IsEnabled() and self.style ~= "main" then self.hover:Show() end
-    end)
-    button:SetScript("OnLeave", function(self) self.hover:Hide() end)
+    button:SetScript("OnEnter", function(self) self:SetStyle(self.style, true) end)
+    button:SetScript("OnLeave", function(self) self:SetStyle(self.style, false) end)
     button:SetScript("OnMouseDown", function(self)
         if self:IsEnabled() then self.label:SetPoint("CENTER", self, "CENTER", 0, -Glass.Pixel(self)) end
     end)
     button:SetScript("OnMouseUp", function(self)
         self.label:SetPoint("CENTER", self, "CENTER", 0, 0)
     end)
-    button:HookScript("OnDisable", function(self) self:SetStyle(self.style) end)
-    button:HookScript("OnEnable", function(self) self:SetStyle(self.style) end)
+    button:HookScript("OnDisable", function(self) self:SetStyle(self.style, self.lit) end)
+    button:HookScript("OnEnable", function(self) self:SetStyle(self.style, self.lit) end)
     if opts.onClick then
         button:SetScript("OnClick", function(self, mouse)
             local ok, err = pcall(opts.onClick, self, mouse)
@@ -905,10 +911,10 @@ function Glass.Switch(parent, label, opts)
         self.on = on and true or false
         knob:ClearAllPoints()
         if self.on then
-            track.glass:SetBody("accentHi", "accent")
-            track.glass:SetEdge("accentHi")
+            track.glass:SetBody("bronzeTop", "bronzeBottom")
+            track.glass:SetEdge("accent")
             knob:SetPoint("RIGHT", track, "RIGHT", -inset, 0)
-            knob:SetVertexColor(Color("ink"))
+            knob:SetVertexColor(Color("accentHi"))
         else
             track.glass:SetBody("input", "input")
             track.glass:SetEdge("inputEdge")

@@ -67,15 +67,13 @@ Theme.colors = {
     shadow = Black(0.55),       -- the soft shadow under a panel
 
     accent = Hex("#E6BC5C"),    -- gold
-    accentHi = Hex("#FFE2A0"),  -- bright gold: picked tabs, the main button
-    ink = Hex("#1C1505"),       -- dark words on a gold button
+    accentHi = Hex("#FFE2A0"),  -- bright gold: picked tabs, the main button's words
 
     text = Hex("#EEF1F4"),      -- values
     muted = Hex("#8E99A6"),     -- second words
     label = Hex("#C9D0D7"),     -- form labels and the category list
     subLabel = Hex("#AEB7C1"),  -- subcategories
     tab = Hex("#8E99A6"),       -- a tab not picked
-    buttonText = Hex("#E8ECEF"),
     good = Hex("#55E08F"),
     bad = Hex("#FF6B5E"),
     warn = Hex("#FFB25C"),      -- a hold or a wait (Tradeskills' notes)
@@ -111,15 +109,21 @@ Theme.colors = {
     scrollTrack = White(0.05),
     iconEdge = White(0.18),     -- the 1 px edge round an item icon
 
-    -- Buttons and boxes.
-    buttonTop = White(0.09),
-    buttonBottom = White(0.03),
+    -- Buttons and boxes. Bronze Plate in glass: a solid dark face so the
+    -- gold words read over see-through glass too, the main one bronze (the
+    -- same faces as the five addons' UI/GlassLook.lua).
+    plateTop = RGB(38, 42, 48, 0.94),
+    plateBottom = RGB(20, 23, 28, 0.94),
+    bronzeTop = RGB(74, 62, 37, 0.96),
+    bronzeBottom = RGB(33, 29, 21, 0.96),
+    bronzeLitTop = RGB(96, 80, 46, 0.96),
+    bronzeLitBottom = RGB(44, 38, 26, 0.96),
+    bronzeEdge = { 230 / 255, 188 / 255, 92 / 255, 0.55 },
+    bronzeShine = { 255 / 255, 226 / 255, 160 / 255, 0.18 },  -- the light inside its top edge
     buttonEdge = White(0.16),
-    buttonHover = White(0.05),
     pickedTop = { 230 / 255, 188 / 255, 92 / 255, 0.35 },
     pickedBottom = { 230 / 255, 188 / 255, 92 / 255, 0.12 },
     pickedEdge = { 230 / 255, 188 / 255, 92 / 255, 0.8 },
-    mainGlow = { 230 / 255, 188 / 255, 92 / 255, 0.35 },
     input = Black(0.38),
     inputEdge = White(0.13),
     inputFocus = { 230 / 255, 188 / 255, 92 / 255, 0.75 },
