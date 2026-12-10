@@ -126,12 +126,13 @@ Theme.colors = {
     inputRing = { 230 / 255, 188 / 255, 92 / 255, 0.12 },
     inputShade = Black(0.4),
 
-    -- The close and fold gems.
-    closeFill = RGB(200, 60, 52, 0.85),
-    closeEdge = RGB(255, 120, 110, 0.6),
+    -- The close and fold gems. The close gem is a calm red with no edge of
+    -- its own; under the mouse it takes a gold one.
+    closeFill = RGB(168, 62, 54, 0.92),
+    closeEdge = RGB(168, 62, 54, 0),
     foldFill = White(0.06),
     foldEdge = White(0.2),
-    gemMark = Hex("#FFFFFF"),
+    gemMark = Hex("#EEF1F4"),
     foldMark = Hex("#CFD6DC"),
 
     disabled = { 0.55, 0.58, 0.62, 1 },
