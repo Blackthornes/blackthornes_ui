@@ -92,3 +92,7 @@ L["Outbid"] = "Перебита"
 -- Tradeskills' lists in our auction house
 L["Want"] = "Нужно"
 L["Cost"] = "Стоимость"
+
+-- The price graph on the Sell tab
+L["30 Day"] = "30 дней"
+L["Available:"] = "Доступно:"

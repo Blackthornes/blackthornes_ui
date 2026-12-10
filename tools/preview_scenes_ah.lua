@@ -24,11 +24,11 @@ local CATEGORIES = { "Weapons", "Armor", "Containers", "Consumables",
     "Ammo", "Recipes", "Quest Items", "Miscellaneous" }
 
 -- Loads the addon over the fake auction house with mockup 11's items.
-local function Load(env, withTS)
+local function Load(env, withTS, locale)
     local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")
     local tsfake = withTS and dofile(lfs_cwd .. "/tools/fake_ts_ah.lua") or nil
     local values = {}
-    local ns = env.Load(nil, { before = function()
+    local ns = env.Load(locale, { before = function()
         fake.Install(env)
         local cats = {}
         for i, c in ipairs(CATEGORIES) do
@@ -594,6 +594,133 @@ local function ScanScene(status, finished)
 end
 scenes["ah-scan"] = ScanScene({ text = "Scanning page 4 (3 read)", fraction = 0.42 })
 scenes["ah-scan-done"] = ScanScene(nil, 12408)
+
+-- The price graph under Total (mockup bui-sell-price-graph): made-up prices
+-- shaped like the mockup's, a player who scans in the evenings.
+local GRAPH_NOW = os.time({ year = 2026, month = 12, day = 10, hour = 16, min = 22, sec = 0 })
+local DAY = 86400
+
+local function GraphAt(month, day, hour)
+    return os.time({ year = 2026, month = month, day = day, hour = hour, min = 0, sec = 0 })
+end
+
+-- Hourly prices over a week, with how many were up each hour.
+local function GraphWeek()
+    local start = GRAPH_NOW - 7 * DAY
+    local keys = { { start, 368 }, { GraphAt(12, 4, 21), 386 }, { GraphAt(12, 6, 20), 358 },
+        { GraphAt(12, 7, 22), 333 }, { GraphAt(12, 8, 22), 302 }, { GraphAt(12, 9, 21), 318 },
+        { GRAPH_NOW, 328 } }
+    local function Base(t)
+        for i = 1, #keys - 1 do
+            local a, b = keys[i], keys[i + 1]
+            if t >= a[1] and t <= b[1] then
+                local f = (t - a[1]) / (b[1] - a[1])
+                f = 0.5 - 0.5 * math.cos(math.pi * f)
+                return a[2] + (b[2] - a[2]) * f
+            end
+        end
+        return keys[#keys][2]
+    end
+    local seed = 7
+    local function Rand()
+        seed = (seed * 1103515245 + 12345) % 2147483648
+        return seed / 2147483648
+    end
+    local points, listed, q = {}, {}, 760
+    for back = 7, 0, -1 do
+        local d = os.date("*t", GRAPH_NOW - back * DAY)
+        local hours = { 17, 18, 19, 20, 21, 22, 23 }
+        if d.wday == 1 or d.wday == 7 then hours = { 10, 11, 12, 13, 18, 19, 20, 21, 22, 23 } end
+        if back == 0 then hours = { 9, 10, 11, 12, 13, 14, 15, 16 } end
+        for _, h in ipairs(hours) do
+            local t = os.time({ year = d.year, month = d.month, day = d.day, hour = h, min = 0, sec = 0 })
+            if t > start and t <= GRAPH_NOW then
+                local p = math.floor(Base(t) + (Rand() * 2 - 1) * 5 + 0.5)
+                q = math.max(320, math.min(1180, q + math.floor(Rand() * 181) - 90))
+                points[#points + 1] = { t = t, p = math.max(304, math.min(384, p)) }
+                listed[#listed + 1] = { t = t, q = q }
+            end
+        end
+    end
+    points[1].p, points[#points].p = 368, 328
+    return { kind = "hourly", tracked = true, seconds = 7 * DAY, now = GRAPH_NOW,
+        points = points, listed = listed, prices = #points }
+end
+
+-- One price a day, for an item nobody crafts: `days` shown, the first
+-- `have` of them missing (the first weeks after the update).
+local function GraphDaily(days, first, last, have)
+    have = have or days
+    local points = {}
+    for i = 0, have - 1 do
+        local t = i == have - 1 and GRAPH_NOW or (GRAPH_NOW - (have - 1 - i) * DAY - 16 * 3600 + 7 * 3600)
+        local f = i / math.max(1, have - 1)
+        points[#points + 1] = { t = t, p = math.floor(first + (last - first) * f ^ 1.3 + 5 * math.sin(i * 1.7) + 0.5), market = true }
+    end
+    points[1].p, points[#points].p = first, last
+    return { kind = "market", tracked = false, seconds = days * DAY, now = GRAPH_NOW,
+        points = points, listed = {}, prices = #points }
+end
+
+-- Tradeskills' German words the graph borrows.
+local TS_DE = { ["7 Day"] = "7 Tage", ["14 Day"] = "14 Tage", Mon = "Mo", Tue = "Di", Wed = "Mi",
+    Thu = "Do", Fri = "Fr", Sat = "Sa", Sun = "So" }
+
+-- Where a time sits across the plot, for the hover scene.
+local function GraphX(graph, t)
+    return graph.X(graph.geo, t)
+end
+
+local function GraphScene(opts)
+    return {
+        mockup = "12-glass-gold-ah-sell.png",
+        crop = { 1050, 60, 1990, 1270 },
+        clear = { WINDOW },
+        build = function(env)
+            local ns, fake, tsfake = Load(env, function(ts)
+                if opts.german then
+                    ts.L = setmetatable(TS_DE, { __index = function(_, key) return key end })
+                end
+            end, opts.german and "deDE" or nil)
+            tsfake.priceWindow = function(_, seconds)
+                local days = math.floor(seconds / DAY + 0.5)
+                if opts.one then
+                    return { seconds = seconds, now = GRAPH_NOW, points = { { t = GRAPH_NOW, p = 328 } }, listed = {}, prices = 1 }
+                end
+                if opts.daily then return GraphDaily(days, opts.daily[1], opts.daily[2], opts.daily[3]) end
+                return GraphWeek()
+            end
+            for i, b in ipairs(BAGS) do
+                fake.Bag(math.floor((i - 1) / 16), (i - 1) % 16 + 1, 9000 + b[1], b[2])
+            end
+            ns.DB().sellGraphDays = opts.days or 7
+            local Window, Sell = ns.AuctionWindow, ns.AuctionSell
+            Window:SelectTab("sell")
+            ns.SellBags:Read()
+            ns.AuctionSelling:Pick(ns.SellBags:ByItem(opts.gear and 9016 or 9015))
+            env.RunTimers(2)
+            ns.AuctionSelling:SetPrice(opts.price or 317, true)
+            Sell:FillForm()
+            env.Layout()
+            if opts.hover then
+                local graph = ns.SellGraph
+                local plot = graph.plot
+                local scale = plot:GetEffectiveScale() or 1
+                env.cursorX = ((plot:GetLeft() or 0) + GraphX(graph, opts.hover)) * scale
+                plot:GetScript("OnEnter")(plot)
+            end
+        end,
+    }
+end
+
+
+scenes["ah-sell-graph"] = GraphScene({})
+scenes["ah-sell-graph-hover"] = GraphScene({ hover = GraphAt(12, 7, 21) })
+scenes["ah-sell-graph-14"] = GraphScene({ days = 14, daily = { 216, 259 }, price = 250 })
+scenes["ah-sell-graph-30"] = GraphScene({ days = 30, daily = { 365, 323, 12 }, price = 317 })
+scenes["ah-sell-graph-one"] = GraphScene({ one = true })
+scenes["ah-sell-graph-gear"] = GraphScene({ gear = true })
+scenes["ah-sell-graph-de"] = GraphScene({ german = true })
 
 scenes["ah-auctions"] = OwnScene("auctions")
 scenes["ah-bids"] = OwnScene("bids")

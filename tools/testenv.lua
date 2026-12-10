@@ -481,8 +481,8 @@ function Object:CreateFontString(name, layer, inherits)
     end
     return fs
 end
-function Object:CreateLine(name, layer)
-    return NewRegion("Line", self, name, layer)
+function Object:CreateLine(name, layer, inherits, sublevel)
+    return NewRegion("Line", self, name, layer, inherits, sublevel)
 end
 function Object:CreateAnimationGroup()
     local group = New("AnimationGroup")
@@ -525,6 +525,12 @@ function Object:SetRotation(angle) self._rotation = angle end
 function Object:SetStartPoint(...) self._lineStart = { ... } end
 function Object:SetEndPoint(...) self._lineEnd = { ... } end
 function Object:SetThickness(value) self._thickness = value end
+--- A texture corner moved (1 top left, 2 bottom left, 3 top right, 4
+--- bottom right), as the client's SetVertexOffset does. The preview draws it.
+function Object:SetVertexOffset(index, x, y)
+    self._vertexOffsets = self._vertexOffsets or {}
+    self._vertexOffsets[index] = { x or 0, y or 0 }
+end
 
 -- Font strings
 function Object:SetFont(path, size, flags)
@@ -626,8 +632,11 @@ function env.InstallClient()
     _G.STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 
     _G.GetTime = function() return env.time end
-    _G.time = function() return math.floor(env.time) + 1700000000 end
-    _G.date = function(fmt) return os.date(fmt, 1700000000 + math.floor(env.time)) end
+    _G.time = function(t)
+        if type(t) == "table" then return os.time(t) end
+        return math.floor(env.time) + 1700000000
+    end
+    _G.date = function(fmt, t) return os.date(fmt, t or (1700000000 + math.floor(env.time))) end
     _G.GetLocale = function() return env.locale or "enUS" end
     _G.GetPhysicalScreenSize = function() return env.PHYSICAL_W, env.PHYSICAL_H end
     _G.GetScreenWidth = function() return env.SCREEN_W end
@@ -636,7 +645,7 @@ function env.InstallClient()
     _G.IsShiftKeyDown = function() return env.shift == true end
     _G.IsControlKeyDown = function() return false end
     _G.IsAltKeyDown = function() return false end
-    _G.GetCursorPosition = function() return 0, 0 end
+    _G.GetCursorPosition = function() return env.cursorX or 0, env.cursorY or 0 end
     _G.PlaySound = function() env.sounds = (env.sounds or 0) + 1 end
     _G.UnitGUID = function(unit) if unit == "player" then return env.guid or "Player-1-0000ABCD" end end
     _G.UnitName = function() return "Tester" end

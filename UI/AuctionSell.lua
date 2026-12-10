@@ -11,6 +11,8 @@
 -- (its SetPostItem), is picked. Logic/AuctionSelling.lua does the asking and
 -- the posting. With Tradeskills: Price History opens its Prices tab on the
 -- item, and a price or count typed is kept as its own for List Next.
+-- Under Total, UI/SellGraph.lua draws the item's price over 7, 14 or 30
+-- days from Tradeskills.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -248,6 +250,9 @@ function Sell:BuildPane(page)
     post:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", S(28), S(28))
     post:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -S(28), S(28))
     self.postButton = post
+
+    -- The price graph between Total and Post (with Tradeskills).
+    ns.SellGraph:Build(pane, Drop)
 end
 
 -- Lays the form rows out from the top; Starting Bid only for an item.
@@ -268,6 +273,9 @@ function Sell:LayoutForm()
         row:SetPoint("TOPLEFT", self.pane, "TOPLEFT", S(28), -y)
         row:SetPoint("TOPRIGHT", self.pane, "TOPRIGHT", -S(28), -y)
     end
+    -- The graph starts a little under Total and runs down to Post.
+    local totalTop = FORM_TOP + (#rows - 1) * FORM_STEP
+    ns.SellGraph:SetTop(totalTop + S(36) + S(50))
 end
 
 --- Puts the values into the boxes (not while the player types in one).
@@ -301,6 +309,7 @@ function Sell:DrawForm()
     self.total:SetText(total and (Glass.Coins(total) or "") or "")
     if Selling:CanPost() then self.postButton:Enable() else self.postButton:Disable() end
     if Selling.item then self.maxButton:Enable() else self.maxButton:Disable() end
+    ns.SellGraph:SetYourPrice(Selling.item and Selling.price)
 end
 
 function Sell:DrawItem()
@@ -322,6 +331,7 @@ function Sell:DrawItem()
     end
     if not item then self.bidRow:Hide() end
     self:LayoutForm()
+    ns.SellGraph:SetItem(item)
     self:FillForm()
     if self.bags then self.bags:Refresh() end
 end
@@ -476,6 +486,7 @@ end
 
 function Sell:Hide()
     TipLeave()
+    ns.SellGraph:HoverStop()
     ns.AuctionReady:Hide()
 end
 
@@ -488,6 +499,7 @@ function Sell:OnLoad()
         elseif what == "listings" then
             Sell:DrawListings()
             Sell:FillForm()
+            ns.SellGraph:RefreshSoon()
         elseif what == "bags" then
             if ns.AuctionReady.shown then ns.AuctionReady.list:Refresh() else Sell:DrawBags(false) end
         else
