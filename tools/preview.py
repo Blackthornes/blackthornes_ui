@@ -397,6 +397,12 @@ def main(argv):
     if "--mockups" in argv:
         mockups = argv[argv.index("--mockups") + 1]
         args = [a for a in args if a != mockups]
+    # --night PATH: a screenshot from the game at night (kept out of the
+    # repo: it is the player's own), drawn behind scenes marked night.
+    night = None
+    if "--night" in argv:
+        night = argv[argv.index("--night") + 1]
+        args = [a for a in args if a != night]
     os.makedirs(OUT, exist_ok=True)
     preview = Preview()
     names = []
@@ -411,7 +417,12 @@ def main(argv):
         background = None
         mock = scene["mockup"]
         clean = None
-        if mockups and mock:
+        if scene["night"]:
+            if not night:
+                print("skipped %s: it needs --night" % name)
+                continue
+            background = night
+        elif mockups and mock:
             mock_path = os.path.join(mockups, mock)
             if scene["background"]:
                 clean = true_background(os.path.join(mockups, scene["background"]), scene["backgroundTop"] or 0)
@@ -424,7 +435,7 @@ def main(argv):
             background = clean_path
         out, crop, _ = preview.run(name, background)
         out.save(os.path.join(OUT, name + ".png"))
-        if mockups and mock:
+        if mockups and mock and not scene["night"]:
             mock_img = Image.open(os.path.join(mockups, mock)).convert("RGB")
             if crop:
                 a, b = mock_img.crop(crop), out.crop(crop)

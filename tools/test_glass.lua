@@ -129,7 +129,7 @@ suite.check("and loses it after", box.glass.edges[1]._vertex[1] == C.inputEdge[1
 
 -- The emblem and gems.
 local emblem = Glass.Emblem(UIParent)
-suite.check("the emblem says B", emblem.letter:GetText() == "B")
+suite.check("the emblem says B, in our bold art", emblem.letter:GetTexture():find("emblem_b") ~= nil)
 local gem = Glass.Gem(UIParent, "close")
 suite.check("the close gem has its X", gem.mark:GetTexture():find("cross") ~= nil)
 

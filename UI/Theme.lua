@@ -86,8 +86,11 @@ Theme.colors = {
 
     -- The bar along the top of the screen.
     barTop = RGB(26, 31, 38, 0.86),
-    barBottom = RGB(9, 11, 14, 0.80),
-    barSheen = White(0.06),
+    barBottom = RGB(9, 11, 14, 0.74),
+    barSheen = White(0.11),
+    barTopLine = White(0.30),   -- the lit hairline along the top
+    barGlow = { 230 / 255, 188 / 255, 92 / 255, 0.16 },
+    barShadow = { 0, 0, 0, 0.45 },  -- the soft shadow under the bar  -- the gold edge's light in the glass
     barDivider = White(0.12),
     xpBack = White(0.06),
     rested = RGB(150, 170, 255, 0.45),
@@ -144,7 +147,9 @@ Theme.sizes = {
 
     -- The bar.
     bar = S(56),
-    barSheen = S(28),
+    barSheen = S(30),
+    barGlow = S(22),        -- how far the gold edge's light rises
+    barShadow = S(16),      -- how far the shadow under the bar reaches
     barFade = S(180),       -- the right end fades out over this width
     emblemCell = S(56),
     emblem = S(30),
