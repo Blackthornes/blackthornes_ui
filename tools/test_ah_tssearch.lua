@@ -236,6 +236,46 @@ fake.commodities[2589] = { { unitPrice = 20, quantity = 80 } }
 env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2589)
 suite.check("picking one fills its own count", Buying.quantity == 3, Buying.quantity)
 
+-- Bought some for the list: the item stays and the box asks for the rest.
+-- Bought all it needs: the item drops off, so no extras are bought.
+local function Shown()
+    local ids = {}
+    for i, row in ipairs(Buy.results.data) do ids[i] = row.itemID end
+    return table.concat(ids, " ")
+end
+stillNeeded[2589] = 1
+env.Fire("COMMODITY_PURCHASE_SUCCEEDED")
+env.RunTimers(0.3)
+env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2589)
+suite.check("bought some: still there", Shown() == "2770 2589", Shown())
+suite.check("and the box asks for the rest", Buying.quantity == 1, Buying.quantity)
+stillNeeded[2589] = 0
+env.Fire("COMMODITY_PURCHASE_SUCCEEDED")
+env.RunTimers(0.3)
+suite.check("bought all it needs: it drops off", Shown() == "2770", Shown())
+suite.check("and the pane lets it go", Buy.picked == nil and Buying.item == nil)
+stillNeeded[2770] = 0
+env.Fire("BAG_UPDATE_DELAYED")
+env.RunTimers(0.3)
+suite.check("the bags covering one drops it too", Shown() == "", Shown())
+suite.check("with Tradeskills' words for a list all bought",
+    Buy.results.emptyText == "That's everything on the list.", tostring(Buy.results.emptyText))
+-- A search of the player's own shows the item, whatever the list says.
+Buy.box:SetText("Copper Ore")
+Buy:Search()
+fake.browse = { Row(2770, 55, 100) }
+env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+env.RunTimers(0.3)
+suite.check("a search of your own shows it", Shown() == "2770", Shown())
+-- And a search that isn't for a list (Favors) shows it too.
+Buy:SearchItems({ 2770 })
+env.RunTimers(0.3)
+fake.browse = { Row(2770, 55, 100) }
+env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+env.RunTimers(0.3)
+suite.check("a search not for a list shows it", Shown() == "2770", Shown())
+stillNeeded[2770], stillNeeded[2589] = 12, nil
+
 --------------------------------------------------------------------------------
 -- Folded, and the game's auction house
 --------------------------------------------------------------------------------

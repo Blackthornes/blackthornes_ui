@@ -120,6 +120,7 @@ suite.check("no Tradeskills: no drawer to move", TS2:SetDrawerView("buy") == fal
 suite.check("no Tradeskills: the wheel gap still has a value", TS2:WheelGap() == 0.35)
 suite.check("no Tradeskills: no searches to watch", not TS2:WatchSearches(function() end))
 suite.check("no Tradeskills: nothing for the buy box", TS2:BuyAmount(2840) == nil and TS2:BuyWarning(2840, 5, 500) == nil)
+suite.check("no Tradeskills: nothing still needed", TS2:StillNeeded(2840) == nil)
 TS2:Want(2840, 5)
 TS2:WantMany({ [2840] = 5 })
 suite.check("no Tradeskills: telling it a count does nothing", true)
@@ -173,11 +174,13 @@ _G.BlackthornesTSPostPanel = nil
 -- The buy box: a call that raises or is missing fills nothing.
 _G.BlackthornesTS.BuyQuantity = { WantFor = function() error("renamed inside") end }
 suite.check("a buy box call that raises fills nothing", TS2:BuyAmount(2840) == nil)
+suite.check("and says nothing still needed", TS2:StillNeeded(2840) == nil)
 _G.BlackthornesTS.BuyQuantity = {
     WantFor = function(_, id) return { itemID = id, quantity = 7 } end,
     StillNeeded = function(_, id, fallback) return fallback end,
 }
 suite.check("what the list still needs", TS2:BuyAmount(2840) == 7)
+suite.check("still needed, for our Buy list", TS2:StillNeeded(2840) == 7 and TS2:StillNeeded("2840") == nil)
 suite.check("only for the item it searched for", TS2:BuyAmount("2840") == nil)
 _G.BlackthornesTS.ShoppingLists = { MaxPayFor = function() return 100 end }
 suite.check("a Most I'll Pay with no listings to count fills nothing", TS2:BuyAmount(2840) == nil)

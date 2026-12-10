@@ -23,8 +23,9 @@
 --   TS:WheelOn(), TS:SnipeWheelOn(), TS:WheelGap(), TS:DrawerView(),
 --   TS:SetDrawerView(view), TS:WatchConfig(fn)  the mouse wheel
 --   TS:WatchSearches(fn), TS:Want(id, n), TS:WantMany(counts),
---   TS:BuyAmount(itemID), TS:BuyWarning(itemID, n, copper)  Tradeskills'
---                      searches and buy box, in our Buy tab
+--   TS:BuyAmount(itemID), TS:StillNeeded(itemID),
+--   TS:BuyWarning(itemID, n, copper)  Tradeskills' searches and buy box, in
+--                      our Buy tab
 --   TS:LineTrend(line), TS:ShowLineCard(owner, line), TS:HoldsBack(line),
 --   TS:AnywayQuantity(line), TS:OpenKeepBox(line, anchor),
 --   TS:OpenPriceHistory(itemID, link), TS:KeepPrice(...), TS:KeepQuantity(...)
@@ -474,6 +475,17 @@ end
 function TS:Want(itemID, quantity) Read.Call(G, "BuyQuantity.Want", itemID, quantity) end
 function TS:WantMany(counts) Read.Call(G, "BuyQuantity.WantMany", counts) end
 
+--- How many of the item a Tradeskills list's search is still short of right
+--- now, as Tradeskills works it out for its buy box (BuyQuantity:StillNeeded):
+--- after bags, bank and what was just bought on the auction house. nil when
+--- the last list search wasn't for this item or it can't be read.
+function TS:StillNeeded(itemID)
+    if not self:Present() or type(itemID) ~= "number" then return nil end
+    local want = Read.Call(G, "BuyQuantity.WantFor", itemID)
+    if type(want) ~= "table" or want.itemID ~= itemID then return nil end
+    return Read.Number(Read.Call(G, "BuyQuantity.StillNeeded", itemID, want.quantity))
+end
+
 --- How many Tradeskills puts in the buy box for this item, as its
 --- BuyQuantity:Fill works it out: after a search from one of its lists,
 --- what the queue is still short of, no more than are listed at the list's
@@ -481,9 +493,7 @@ function TS:WantMany(counts) Read.Call(G, "BuyQuantity.WantMany", counts) end
 function TS:BuyAmount(itemID)
     if not self:Present() or type(itemID) ~= "number" then return nil end
     if Setting("fillBuyQuantity") == false then return nil end
-    local want = Read.Call(G, "BuyQuantity.WantFor", itemID)
-    if type(want) ~= "table" or want.itemID ~= itemID then return nil end
-    local needed = Read.Number(Read.Call(G, "BuyQuantity.StillNeeded", itemID, want.quantity))
+    local needed = self:StillNeeded(itemID)
     if not needed or needed < 1 then return nil end
     local most = Read.Number(Read.Call(G, "ShoppingLists.MaxPayFor", itemID))
         or Read.Number(Read.Call(G, "ListRules.Rule", itemID, "maxPay"))
