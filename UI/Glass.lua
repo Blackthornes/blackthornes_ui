@@ -817,3 +817,34 @@ function Glass.Coins(copper)
     if negative then text = "-" .. text end
     return text
 end
+
+--- Copper as whole gold beside its coin once there is a gold ("159g"),
+--- else as Coins does. For the bar, where a long number crowds the rest.
+function Glass.Gold(copper)
+    if type(copper) ~= "number" then return nil end
+    local ok, whole = pcall(function() return math.floor(math.abs(copper) / 10000) end)
+    if not ok then return nil end
+    if whole < 1 then return Glass.Coins(copper) end
+    return (copper < 0 and "-" or "") .. Theme.Paint("gold", Big(whole)) .. Coin("gold")
+end
+
+local SYMBOLS = {
+    { 10000, "GOLD_AMOUNT_SYMBOL", "g" },
+    { 100, "SILVER_AMOUNT_SYMBOL", "s" },
+    { 1, "COPPER_AMOUNT_SYMBOL", "c" },
+}
+
+--- Copper in its largest coin only, as plain words with the game's own
+--- letter for it ("10g", "45s", "12c"), rounded down. nil for no number.
+function Glass.Short(copper)
+    if type(copper) ~= "number" then return nil end
+    local ok, amount = pcall(function() return math.floor(math.abs(copper) + 0.5) end)
+    if not ok then return nil end
+    for _, s in ipairs(SYMBOLS) do
+        if amount >= s[1] or s[1] == 1 then
+            local letter = rawget(_G, s[2])
+            if type(letter) ~= "string" or letter == "" then letter = s[3] end
+            return Big(math.floor(amount / s[1])) .. letter
+        end
+    end
+end

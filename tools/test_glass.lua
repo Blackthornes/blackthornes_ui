@@ -85,6 +85,15 @@ suite.check("nil for a string", Glass.Coins("5") == nil)
 local secret = setmetatable({}, { __add = function() error("secret") end })
 suite.check("nil for a secret", Glass.Coins(secret) == nil)
 suite.check("gold words are gold", Glass.Coins(193000):find(Theme.Code("gold"), 1, true) == 1)
+suite.check("whole gold only", env.Plain(Glass.Gold(1593456)) == "159g", env.Plain(Glass.Gold(1593456)))
+suite.check("under a gold, as coins", env.Plain(Glass.Gold(4250)) == "42s 50c", env.Plain(Glass.Gold(4250)))
+suite.check("short gold", Glass.Short(100000) == "10g", Glass.Short(100000))
+suite.check("short silver", Glass.Short(4500) == "45s", Glass.Short(4500))
+suite.check("short copper", Glass.Short(12) == "12c", Glass.Short(12))
+suite.check("short of nothing", Glass.Short(0) == "0c", Glass.Short(0))
+_G.GOLD_AMOUNT_SYMBOL = "G"
+suite.check("short uses the game's letter", Glass.Short(52000) == "5G", Glass.Short(52000))
+_G.GOLD_AMOUNT_SYMBOL = nil
 
 -- Buttons fit their words, in any language.
 local long = "Использовать аукционный дом игры"

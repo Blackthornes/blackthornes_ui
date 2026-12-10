@@ -25,5 +25,7 @@ Logic\TopEdge.lua
 UI\Bar.lua
 UI\XPLine.lua
 UI\Readouts.lua
+Logic\Sold.lua
 Read\Read.lua
 Read\Farmer.lua
+Read\Tradeskills.lua
