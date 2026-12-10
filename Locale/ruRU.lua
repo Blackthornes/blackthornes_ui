@@ -33,6 +33,7 @@ L["Settings"] = "Настройки"
 -- Settings
 L["Show the Bar:"] = "Показывать панель:"
 L["Kills & Loot:"] = "Убийства и добыча:"
+L["Rankings:"] = "Рейтинг:"
 L["Grind to 60:"] = "Гринд до 60:"
 L["Goblin Gold:"] = "Гоблинское золото:"
 L["Craft Queue:"] = "Очередь создания:"
