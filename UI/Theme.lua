@@ -138,7 +138,6 @@ Theme.colors = {
     foldEdge = White(0.2),
     gemMark = Hex("#EEF1F4"),
     foldMark = Hex("#CFD6DC"),
-    seeOff = { 230 / 255, 188 / 255, 92 / 255, 0.75 },  -- the See-Through gem's gold while Off
 
     disabled = { 0.55, 0.58, 0.62, 1 },
 }
@@ -208,8 +207,6 @@ Theme.sizes = {
     input = S(52),
     inputPad = S(18),
     gem = S(40),
-    seeMark = S(20),        -- the half-filled ring on the See-Through gem
-    seeGap = S(16),         -- the bar's See-Through gem, right of the readouts
     scrollWidth = S(14),    -- the thumb you see
     scrollLane = S(36),     -- the lane it runs in, all of it a grab
     pickedEdge = S(3),

@@ -28,36 +28,14 @@ local function Parent()
     return rawget(_G, "UIParent")
 end
 
---- The bar's glass pieces, each kept with how it is painted, so See-Through
---- can paint them again thinner (Glass.Piece). The gold edge, the XP line
---- and the readouts stay as they are.
-Bar.glassPieces = {}
-
-local function Piece(texture, paint)
-    return Glass.Piece(Bar.glassPieces, texture, paint)
-end
-
---- A shading piece: `top` to `bottom`, at their alphas (or the keys' own).
-local function Shade(top, bottom, topAlpha, bottomAlpha)
+--- One slice of the bar's glass: the body gradient and the sheen over its
+--- top, both at `scale` of their usual strength.
+local function Slice(frame, scale)
     local C = Theme.colors
-    topAlpha = topAlpha or C[top][4]
-    bottomAlpha = bottomAlpha or C[bottom][4]
-    return function(texture, k) Glass.Vertical(texture, top, bottom, topAlpha * k, bottomAlpha * k) end
-end
-
---- The same on our fading texture: its own alpha falls to nothing at the
---- right end.
-local function ShadeOn(file, top, bottom, topAlpha, bottomAlpha)
-    local C = Theme.colors
-    topAlpha = topAlpha or C[top][4]
-    bottomAlpha = bottomAlpha or C[bottom][4]
-    return function(texture, k) Glass.VerticalOn(texture, file, top, bottom, topAlpha * k, bottomAlpha * k) end
-end
-
---- One slice of the bar's glass: the body gradient and the sheen over its top.
-local function Slice(frame)
-    local body = Piece(frame:CreateTexture(nil, "BACKGROUND", nil, 0), Shade("barTop", "barBottom"))
-    local sheen = Piece(frame:CreateTexture(nil, "BACKGROUND", nil, 1), Shade("barSheen", "barSheen", nil, 0))
+    local body = frame:CreateTexture(nil, "BACKGROUND", nil, 0)
+    Glass.Vertical(body, "barTop", "barBottom", C.barTop[4] * scale, C.barBottom[4] * scale)
+    local sheen = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+    Glass.Vertical(sheen, "barSheen", "barSheen", C.barSheen[4] * scale, 0)
     sheen:SetHeight(Z.barSheen)
     return body, sheen
 end
@@ -72,7 +50,7 @@ function Bar:Build()
     self.frame = frame
 
     -- The glass, full strength up to the fading end.
-    local body, sheen = Slice(frame)
+    local body, sheen = Slice(frame, 1)
     body:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
     body:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -Z.barFade, 0)
     sheen:SetPoint("TOPLEFT", body, "TOPLEFT", 0, 0)
@@ -81,11 +59,13 @@ function Bar:Build()
 
     -- The right end fades out in a straight line: the same glass on a
     -- texture whose alpha falls to nothing.
-    local fade = Piece(frame:CreateTexture(nil, "BACKGROUND", nil, 0), ShadeOn("fade_right", "barTop", "barBottom"))
+    local C = Theme.colors
+    local fade = frame:CreateTexture(nil, "BACKGROUND", nil, 0)
+    Glass.VerticalOn(fade, "fade_right", "barTop", "barBottom", C.barTop[4], C.barBottom[4])
     fade:SetPoint("TOPLEFT", body, "TOPRIGHT", 0, 0)
     fade:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-    local fadeSheen = Piece(frame:CreateTexture(nil, "BACKGROUND", nil, 1),
-        ShadeOn("fade_right", "barSheen", "barSheen", nil, 0))
+    local fadeSheen = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+    Glass.VerticalOn(fadeSheen, "fade_right", "barSheen", "barSheen", C.barSheen[4], 0)
     fadeSheen:SetPoint("TOPLEFT", fade, "TOPLEFT", 0, 0)
     fadeSheen:SetPoint("TOPRIGHT", fade, "TOPRIGHT", 0, 0)
     fadeSheen:SetHeight(Z.barSheen)
@@ -116,17 +96,19 @@ function Bar:Build()
     -- Light in the glass, so it reads as glass over a dark world too: a
     -- lit hairline along the top and the gold edge's light rising into the
     -- bottom, both brightest at the left and gone at the right end.
-    local topLine = Piece(frame:CreateTexture(nil, "BORDER", nil, 1), ShadeOn("fade_right", "barTopLine", "barTopLine"))
+    local topLine = frame:CreateTexture(nil, "BORDER", nil, 1)
+    Glass.VerticalOn(topLine, "fade_right", "barTopLine", "barTopLine")
     topLine:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
     topLine:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
     topLine:SetHeight(px)
-    local glow = Piece(frame:CreateTexture(nil, "BACKGROUND", nil, 2), ShadeOn("fade_right", "barGlow", "barGlow", 0))
+    local glow = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
+    Glass.VerticalOn(glow, "fade_right", "barGlow", "barGlow", 0, C.barGlow[4])
     glow:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
     glow:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
     glow:SetHeight(Z.barGlow)
     -- A short soft shadow under the bar, so it sits above the world.
-    local shadow = Piece(frame:CreateTexture(nil, "BACKGROUND", nil, -1),
-        ShadeOn("fade_right", "barShadow", "barShadow", nil, 0))
+    local shadow = frame:CreateTexture(nil, "BACKGROUND", nil, -1)
+    Glass.VerticalOn(shadow, "fade_right", "barShadow", "barShadow", C.barShadow[4], 0)
     shadow:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, 0)
     shadow:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", 0, 0)
     shadow:SetHeight(Z.barShadow)
@@ -141,45 +123,7 @@ function Bar:Build()
     strip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -Z.barFade, 0)
     self.strip = strip
 
-    -- See-Through, as the five addons' panels have it: the glass thins
-    -- while the mouse is away from the emblem, the readouts, the gem and
-    -- the emblem's menu. Its round gem sits just past the readouts, where
-    -- the glass starts to fade out.
-    self.see = Glass.SeeThrough({
-        key = "bar",
-        fade = function(k) Glass.FadePieces(Bar.glassPieces, k) end,
-        over = function() return Bar:MouseOn() end,
-        words = function() return Bar.strip end,
-        changed = function()
-            if ns.Settings and ns.Settings.Refresh then ns.Settings:Refresh() end
-        end,
-    })
-    self.see:Hook(emblem)
-    local gem = Glass.SeeGem(frame, self.see)
-    gem:SetPoint("LEFT", strip, "RIGHT", Z.seeGap, 0)
-    self.seeGem = gem
-
     return frame
-end
-
-local function Over(frame)
-    if type(frame) ~= "table" or type(frame.IsMouseOver) ~= "function" then return false end
-    local okShown, shown = pcall(frame.IsVisible, frame)
-    if okShown and not shown then return false end
-    local ok, over = pcall(frame.IsMouseOver, frame)
-    return ok and over == true
-end
-
---- True while the mouse is on the emblem, a readout or the gem, or the
---- emblem's menu is open.
-function Bar:MouseOn()
-    if Over(self.emblem) or Over(self.seeGem) then return true end
-    local menu = ns.Menu and ns.Menu.frame
-    if menu and menu:IsShown() then return true end
-    for _, widget in pairs(ns.Readouts and ns.Readouts.widgets or {}) do
-        if Over(widget) then return true end
-    end
-    return false
 end
 
 --- Places the bar on the widest free stretch of the top edge.
@@ -216,7 +160,6 @@ end
 function Bar:OnLogin()
     self:Build()
     self:Fit()
-    self.see:Apply()
     for _, event in ipairs(FIT_EVENTS) do
         ns.RegisterEvent(event, function() Bar:FitSoon() end)
     end

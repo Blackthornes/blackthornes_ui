@@ -42,11 +42,6 @@ L["My Gear:"] = "Mi equipo:"
 L["Pet:"] = "Mascota:"
 L["Butler:"] = "Butler:"
 L["Use the Game's Auction House:"] = "Usar la casa de subastas del juego:"
-L["See-Through:"] = "Transparente:"
-L["Off"] = "Apagado"
-L["Some"] = "Algo"
-L["More"] = "Más"
-L["Most"] = "Mucho"
 
 -- The auction house
 L["Auction House"] = "Casa de subastas"

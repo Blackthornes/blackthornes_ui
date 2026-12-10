@@ -1,7 +1,7 @@
 -- Settings: Blackthornes UI's page in the five addons' one Settings window,
--- or with none of them loaded its own glass window: Show the Bar and
--- See-Through, one switch per readout, Use the Game's Auction House and its
--- See-Through. /bui and the emblem menu open it.
+-- or with none of them loaded its own glass window: Show the Bar, one
+-- switch per readout and Use the Game's Auction House. /bui and the emblem
+-- menu open it.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("settings")
@@ -111,32 +111,13 @@ local spot = db.windowSpots.settings
 suite.check("the spot is saved after a drag", spot and spot[1] == "TOPLEFT" and spot[3] == 120 and spot[4] == -80,
     spot and table.concat({ tostring(spot[1]), tostring(spot[2]), tostring(spot[3]), tostring(spot[4]) }, " "))
 
--- See-Through picks, one for the bar and one for the auction house.
-suite.check("two See-Through picks", #Settings.picks == 2
-    and env.Plain(Settings.picks[1].label._text) == "See-Through:"
-    and env.Plain(Settings.picks[2].label._text) == "See-Through:")
-local barPick = Settings.picks[1]
-local words = {}
-for _, entry in ipairs(barPick.buttons) do words[entry.value + 1] = env.Plain(entry.button.label._text) end
-suite.check("Off, Some, More, Most", table.concat(words, "|") == "Off|Some|More|Most", table.concat(words, "|"))
-suite.check("Off is picked on a fresh save", barPick.value == 0)
-local function Choice(pick, value)
-    for _, entry in ipairs(pick.buttons) do
-        if entry.value == value then return entry.button end
-    end
+-- No See-Through on the bar or our auction house (the owner, 2026-12-10:
+-- it is for the windows used out in the world).
+suite.check("no See-Through gem on the bar", ns.Bar.seeGem == nil and ns.Bar.see == nil)
+for _, switch in ipairs(Settings.switches) do
+    suite.check("no See-Through row: " .. env.Plain(switch.label._text),
+        not env.Plain(switch.label._text):find("See", 1, true))
 end
-Choice(barPick, 3):GetScript("OnClick")(Choice(barPick, 3))
-suite.check("a click on Most saves it for the bar", db.seeThrough.bar == 3 and barPick.value == 3)
-suite.check("the bar thins at once", ns.Bar.see.strength == 0.15)
-suite.check("the auction house keeps its own", db.seeThrough.auction == 0)
-local ahPick = Settings.picks[2]
-Choice(ahPick, 1):GetScript("OnClick")(Choice(ahPick, 1))
-suite.check("Some saves for the auction house", db.seeThrough.auction == 1)
-ns.Bar.seeGem:GetScript("OnClick")(ns.Bar.seeGem)
-suite.check("the bar's gem moves the bar's pick", db.seeThrough.bar == 0 and barPick.value == 0)
-ns.Bar.seeGem:GetScript("OnClick")(ns.Bar.seeGem)
-suite.check("and back to Most", db.seeThrough.bar == 3 and barPick.value == 3)
-suite.check("the label wraps beside the choices", barPick.label._wordWrap == true)
 
 -- The close gem.
 win.close:GetScript("OnClick")(win.close)
@@ -180,38 +161,22 @@ do
     function kit:Switch(label, hover, get, set)
         rows[#rows + 1] = { kind = "switch", label = label, hover = hover, get = get, set = set }
     end
-    function kit:Pick(label, hover, choices, get, set)
-        rows[#rows + 1] = { kind = "pick", label = label, hover = hover, choices = choices, get = get, set = set }
-    end
     entry.page("settings", kit)
     local list = {}
     for _, row in ipairs(rows) do list[#list + 1] = row.kind .. ":" .. row.label end
     local all = table.concat(list, "|")
-    suite.check("Show the Bar, then its See-Through", list[1] == "switch:Show the Bar:" and list[2] == "pick:See-Through:", all)
+    suite.check("Show the Bar first", list[1] == "switch:Show the Bar:", all)
     suite.check("a switch per readout", all:find("switch:Kills & Loot:", 1, true) ~= nil, all)
     suite.check("the auction house last, under its own heading",
-        list[#list - 2] == "section:Auction House" and list[#list - 1] == "switch:Use the Game's Auction House:"
-        and list[#list] == "pick:See-Through:", all)
+        list[#list - 1] == "section:Auction House" and list[#list] == "switch:Use the Game's Auction House:", all)
+    suite.check("no See-Through row", not all:find("See", 1, true), all)
     local hovers = false
     for _, row in ipairs(rows) do if row.hover then hovers = true end end
     suite.check("no hover words", not hovers)
-    local barRow, ahRow = rows[2], rows[#rows]
-    local names = {}
-    for _, choice in ipairs(barRow.choices) do names[#names + 1] = choice.text .. "=" .. choice.value end
-    suite.check("Off to Most", table.concat(names, " ") == "Off=0 Some=1 More=2 Most=3", table.concat(names, " "))
-    suite.check("Off on a fresh save", barRow.get() == 0)
-    barRow.set(2)
-    suite.check("a pick saves the bar's level", ns3.DB().seeThrough.bar == 2 and barRow.get() == 2)
-    suite.check("and thins the bar", ns3.Bar.see.strength == 0.3)
-    ahRow.set(3)
-    suite.check("the auction house's pick saves its own", ns3.DB().seeThrough.auction == 3 and ahRow.get() == 3)
     rows[1].set(false)
     suite.check("Show the Bar off hides it", ns3.DB().bar.shown == false and not ns3.Bar.frame:IsVisible())
     rows[1].set(true)
 
-    -- A gem changes the level: the page reads it again.
-    ns3.Bar.seeGem:GetScript("OnClick")(ns3.Bar.seeGem)
-    suite.check("a gem asks the page to read again", calls[#calls] == "first Refresh", calls[#calls])
     _G.BlackthornesOneSettings = nil
 end
 

@@ -5,11 +5,9 @@
 -- menu's Settings row open it.
 --
 --   Show the Bar:                  db.bar.shown (true)
---   See-Through:                   db.seeThrough.bar (0 Off to 3 Most)
 --   one switch per readout         db.bar.hidden[readoutKey] (nil = shown)
 --   Use the Game's Auction House:  db.useGameAH (false; our auction house
 --                                  reads it)
---   See-Through:                   db.seeThrough.auction (0 Off to 3 Most)
 --
 -- The one window is the five's (their UI/OneSettings.lua, shared through
 -- _G.BlackthornesOneSettings). This addon joins it as an entry with one
@@ -28,7 +26,6 @@ local Theme, Glass = ns.Theme, ns.Glass
 local Z = Theme.sizes
 
 Settings.switches = {}
-Settings.picks = {}
 
 local NAME = "BlackthornesUISettings"
 --- Its key and place in the one Settings window's left column (after the
@@ -37,43 +34,8 @@ Settings.KEY, Settings.ORDER, Settings.PAGE = "ui", 6, "settings"
 
 local function DB() return ns.DB() end
 
-local function See(key)
-    if key == "bar" then return ns.Bar and ns.Bar.see end
-    return ns.AuctionWindow and ns.AuctionWindow.see
-end
-
---- A See-Through row for the panel `key`.
-local function SeeThroughRow(key, lineBefore, section)
-    return {
-        kind = "pick",
-        label = L["See-Through:"],
-        lineBefore = lineBefore,
-        section = section,
-        get = function()
-            local level = tonumber(DB().seeThrough[key])
-            return Glass.SEE_THROUGH[level or 0] and level or 0
-        end,
-        set = function(level)
-            local unit = See(key)
-            if unit then
-                unit:SetLevel(level)
-            elseif level == 0 or Glass.SEE_THROUGH[level] then
-                DB().seeThrough[key] = level
-            end
-        end,
-    }
-end
-
---- The choices on a See-Through row, Off to Most.
-function Settings.SeeThroughChoices()
-    local names = Glass.SeeThroughNames()
-    local list = {}
-    for level = 0, #Glass.SEE_THROUGH do list[#list + 1] = { text = names[level], value = level } end
-    return list
-end
-
--- Each row: a switch, or a pick ("pick"); its label, how it reads the save
--- and what a change does.
+-- Each row: a switch; its label, how it reads the save and what a change
+-- does.
 local function Rows()
     local rows = {
         {
@@ -84,7 +46,6 @@ local function Rows()
                 if ns.Bar then ns.Bar:Apply() end
             end,
         },
-        SeeThroughRow("bar"),
     }
     local readouts = ns.Readouts and ns.Readouts.list or {}
     local first = true
@@ -114,7 +75,6 @@ local function Rows()
             if AH and AH.Apply then pcall(AH.Apply, AH) end
         end,
     }
-    rows[#rows + 1] = SeeThroughRow("auction")
     return rows
 end
 Settings.Rows = Rows
@@ -132,11 +92,7 @@ function Settings.BuildPage(kit)
         elseif row.lineBefore then
             kit:Space(10)
         end
-        if row.kind == "pick" then
-            kit:Pick(row.label, nil, Settings.SeeThroughChoices(), row.get, row.set)
-        else
-            kit:Switch(row.label, nil, row.get, function(on) row.set(on and true or false) end)
-        end
+        kit:Switch(row.label, nil, row.get, function(on) row.set(on and true or false) end)
     end
 end
 
@@ -192,41 +148,6 @@ end
 -- Its own window (when none of the five is loaded)
 --------------------------------------------------------------------------------
 
---- A label on the left and a choice of short words on the right, one
---- picked. control:SetValue(value) picks one quietly; a click picks one and
---- calls control.OnChange(value).
-local function Pick(parent, label, choices)
-    local control = CreateFrame("Frame", nil, parent)
-    control:SetHeight(Z.switchRow)
-    control.buttons = {}
-    local x = 0
-    for i = #choices, 1, -1 do
-        local choice = choices[i]
-        local button = Glass.Button(control, choice.text, {
-            height = Z.pickHeight, size = Z.fontSmall,
-            onClick = function()
-                control:SetValue(choice.value)
-                if control.OnChange then control.OnChange(choice.value) end
-            end,
-        })
-        button:SetPoint("RIGHT", control, "RIGHT", -x, 0)
-        x = x + button:GetWidth() + Z.pickGap
-        control.buttons[#control.buttons + 1] = { button = button, value = choice.value }
-    end
-    local text = Glass.Text(control, Z.fontRow, "text")
-    text:SetPoint("LEFT", control, "LEFT", 0, 0)
-    text:SetPoint("RIGHT", control, "RIGHT", -(x + Z.rowPad), 0)
-    text:SetWordWrap(true)
-    text:SetText(label)
-    control.label = text
-
-    function control:SetValue(value)
-        self.value = value
-        for _, entry in ipairs(self.buttons) do entry.button:SetPicked(entry.value == value) end
-    end
-    return control
-end
-
 function Settings:Build()
     if self.frame then return self.frame end
     local frame = Glass.Panel(rawget(_G, "UIParent"), { name = NAME, strata = "DIALOG" })
@@ -261,14 +182,8 @@ function Settings:Build()
             self.lines[#self.lines + 1] = line
             y = y + 2 * Z.menuGap
         end
-        local control
-        if row.kind == "pick" then
-            control = Pick(frame, row.label, Settings.SeeThroughChoices())
-            self.picks[#self.picks + 1] = control
-        else
-            control = Glass.Switch(frame, row.label)
-            self.switches[#self.switches + 1] = control
-        end
+        local control = Glass.Switch(frame, row.label)
+        self.switches[#self.switches + 1] = control
         control:SetPoint("TOPLEFT", frame, "TOPLEFT", Z.windowPad, -y)
         control:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -Z.windowPad, -y)
         control.get = row.get
@@ -279,15 +194,11 @@ function Settings:Build()
     return frame
 end
 
---- Sets every switch and pick from the save.
+--- Sets every switch from the save.
 function Settings:Sync()
     for _, switch in ipairs(self.switches) do
         local ok, on = pcall(switch.get)
         switch:SetOn(ok and on)
-    end
-    for _, pick in ipairs(self.picks) do
-        local ok, value = pcall(pick.get)
-        pick:SetValue(ok and value or 0)
     end
 end
 
@@ -321,8 +232,7 @@ function Settings:Toggle()
     end
 end
 
---- Reads every row again after a change made elsewhere (a See-Through
---- gem).
+--- Reads every row again after a change made elsewhere.
 function Settings:Refresh()
     if self.frame and self.frame:IsShown() then self:Sync() end
     local drawer = Settings.Drawer()
