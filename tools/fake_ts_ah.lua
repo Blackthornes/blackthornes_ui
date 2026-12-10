@@ -157,6 +157,30 @@ function fake.New()
     lists.Export = function(_, index) return "BTS-LIST:" .. tostring(fake.lists[index].name) end
     lists.Import = function(_, text) Note("Import", text) return lists.Make(nil, "Pasted") end
     ts.ShoppingLists = lists
+    -- Buy Sets, kept as plainly as Tradeskills' ListSets keeps its run.
+    ts.ShoppingListsView = { Refresh = function() end }
+    local sets = { run = nil }
+    function sets:RunFor(key) if self.run and self.run.key == key then return self.run end end
+    function sets:Start(key, limit)
+        Note("StartSets", key, limit)
+        self.run = { key = key, limit = limit, phase = "reading" }
+        ts.ShoppingListsView:Refresh(true)
+    end
+    function sets:Active()
+        local run = self.run
+        if not (run and run.phase == "ready") then return nil end
+        for i, row in ipairs(run.rows) do
+            if row.state and row.state ~= "todo" and row.state ~= "got" then return i end
+        end
+        for i, row in ipairs(run.rows) do if row.state == "todo" then return i end end
+    end
+    function sets:Press(i) Note("PressSet", i) end
+    function sets:Stop()
+        Note("StopSets")
+        self.run = nil
+        ts.ShoppingListsView:Refresh(true)
+    end
+    ts.ListSets = sets
     ts.BuyQuantity = {
         Want = function(_, id, n) Note("Want", id, n) end,
         WantMany = function(_, counts) Note("WantMany", counts) end,

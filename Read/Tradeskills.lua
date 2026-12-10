@@ -30,6 +30,9 @@
 --   TS:OpenPriceHistory(itemID, link), TS:KeepPrice(...), TS:KeepQuantity(...)
 --                      the Sell rows' tools
 --   TS:SaleTotal(), TS:CanOpenFullWindow(), TS:OpenFullWindow(),
+--   TS:HasBuySets(), TS:BuySetsRun(index), TS:StartBuySets(index, copper),
+--   TS:PressSet(i), TS:StopBuySets(), TS:WatchBuySets(fn)  Buy Sets on the
+--                      Lists tab
 --   TS:PostCraftedOn(), TS:PostCrafted(mouse), TS:PostCraftedState()
 --                      the top of the window: Potential Sale Total, Full
 --                      Window and Post Crafted
@@ -1096,6 +1099,57 @@ function TS:ToggleRules(index, anchor) Read.Call(G, "ListRulesUI.Toggle", index,
 --- makes (its index, or nil and why).
 function TS:ExportList(index) return Read.Call(G, "ShoppingLists.Export", index) end
 function TS:ImportList(text) return Read.Call(G, "ShoppingLists.Import", text) end
+
+--------------------------------------------------------------------------------
+-- Buy Sets: Tradeskills' own run (Logic/ListSets.lua) on one of your lists.
+-- It reads each item's listings through its gate, works out how many whole
+-- sets fit under Spend Up To:, and each row is bought with two clicks (Buy,
+-- then Confirm), straight from the click.
+--------------------------------------------------------------------------------
+
+--- Can Buy Sets run from here?
+function TS:HasBuySets()
+    return self:Present() and type(Read.Field(G, "ListSets.Start")) == "function"
+        and type(Read.Field(G, "ListSets.RunFor")) == "function"
+end
+
+--- Buy Sets under way on own list `index`: { phase ("reading" or "ready"),
+--- sets, total, active, rows = { { itemID, buy, cost, state, short } } },
+--- or nil. A row's state is "todo", "asking", "quoted", "buying", "got" or
+--- nil (nothing of it to buy); its cost is the game's price once it gave one.
+function TS:BuySetsRun(index)
+    if not self:HasBuySets() then return nil end
+    local run = Read.Call(G, "ListSets.RunFor", index)
+    if type(run) ~= "table" then return nil end
+    local out = { phase = run.phase == "ready" and "ready" or "reading",
+        sets = Read.Number(run.sets) or 0, total = Read.Number(run.total) or 0, rows = {} }
+    if out.phase == "ready" then
+        for _, row in ipairs(type(run.rows) == "table" and run.rows or {}) do
+            if type(row) == "table" and type(row.itemID) == "number" then
+                out.rows[#out.rows + 1] = { itemID = row.itemID, buy = Read.Number(row.buy) or 0,
+                    cost = Read.Number(row.quote) or Read.Number(row.cost) or 0,
+                    state = type(row.state) == "string" and row.state or nil, short = row.short == true }
+            end
+        end
+        out.active = Read.Number(Read.Call(G, "ListSets.Active"))
+    end
+    return out
+end
+
+--- Starts Buy Sets on own list `index`, spending up to `copper`.
+function TS:StartBuySets(index, copper) Read.Call(G, "ListSets.Start", index, copper) end
+
+--- Buy Sets row `i`'s button: Buy asks the game's price, Confirm pays it.
+function TS:PressSet(i) Read.Call(G, "ListSets.Press", i) end
+
+--- Stops Buy Sets; anything bought stays bought.
+function TS:StopBuySets() Read.Call(G, "ListSets.Stop") end
+
+--- fn() runs each time Buy Sets moves (it redraws Tradeskills' lists then).
+function TS:WatchBuySets(fn)
+    if not self:HasBuySets() then return false end
+    return self:After("ShoppingListsView", "Refresh", fn)
+end
 
 --------------------------------------------------------------------------------
 -- Snipe: Tradeskills' deal hunter
