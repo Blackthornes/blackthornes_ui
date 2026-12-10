@@ -40,3 +40,5 @@ UI\Menu.lua
 UI\Settings.lua
 Logic\AuctionHouse.lua
 UI\AuctionWindow.lua
+Logic\AuctionSearch.lua
+UI\AuctionBuy.lua

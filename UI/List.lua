@@ -18,6 +18,10 @@
 --   })
 --   list:SetData(rows)  list:Refresh()  list:SetPicked(fn)  list:SetEmpty(text)
 --   list:SetSort(key, reverse)  list.OnSort = function(key, reverse) end
+--   list:ShowColumn(key, shown)   -- a hidden column takes no room
+--
+-- More opts: noHeading, fontSize, rowInset (rows stand in from both sides),
+-- rowOpts (handed to Glass.Row: noBand, noLine).
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -40,8 +44,9 @@ local function Columns(list)
     for i = #list.columns, 1, -1 do
         local col = list.columns[i]
         if col.width then
-            spots[i] = { left = right - col.width, right = right }
-            right = right - col.width
+            local width = col.hidden and 0 or col.width
+            spots[i] = { left = right - width, right = right }
+            right = right - width
         end
     end
     local left = Z.rowPad
@@ -63,13 +68,17 @@ local function LayoutCells(list, row)
         if i == 1 and row.icon then left = left + Z.icon + S(14) end
         cell:SetPoint("LEFT", row, "LEFT", left, 0)
         cell:SetPoint("RIGHT", row, "LEFT", spot.right, 0)
+        cell:SetShown(not col.hidden)
     end
 end
 
 local function MakeRow(list, index)
-    local row = Glass.Row(list.body, index, { height = list.rowHeight })
-    row:SetPoint("TOPLEFT", list.body, "TOPLEFT", 0, -(index - 1) * list.rowHeight)
-    row:SetPoint("TOPRIGHT", list.body, "TOPRIGHT", 0, -(index - 1) * list.rowHeight)
+    local rowOpts = { height = list.rowHeight }
+    for k, v in pairs(list.opts.rowOpts or {}) do rowOpts[k] = v end
+    local row = Glass.Row(list.body, index, rowOpts)
+    local inset = list.opts.rowInset or 0
+    row:SetPoint("TOPLEFT", list.body, "TOPLEFT", inset, -(index - 1) * list.rowHeight)
+    row:SetPoint("TOPRIGHT", list.body, "TOPRIGHT", -inset, -(index - 1) * list.rowHeight)
     if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
 
     if list.opts.icon then
@@ -287,12 +296,27 @@ function Glass.List(parent, opts)
         self:LayoutHeadings()
     end
 
+    --- Shows or hides one column; a hidden one takes no room.
+    function list:ShowColumn(key, shown)
+        local changed = false
+        for _, col in ipairs(self.columns) do
+            if col.key == key and (not col.hidden) ~= (shown and true or false) then
+                col.hidden = not shown
+                changed = true
+            end
+        end
+        if not changed then return end
+        for _, row in ipairs(self.rows) do LayoutCells(self, row) end
+        self:Refresh()
+    end
+
     function list:LayoutHeadings()
         if not self.headings then return end
         local spots = Columns(self)
         for i, col in ipairs(self.columns) do
             local button = self.headings[col.key]
             local spot = spots[i]
+            button:SetShown(not col.hidden)
             button:ClearAllPoints()
             button:SetPoint("LEFT", self.heading, "LEFT", spot.left, 0)
             button:SetWidth(math.max(1, spot.right - spot.left))
