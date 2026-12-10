@@ -2,8 +2,9 @@
 -- Read/Farmer.lua: Farmer's numbers on the bar.
 --
 --   farmer.hour   gold an hour, the big readout (TrackerUI:PerHour(), nil
---                 until the session has run a few minutes); a click shows
---                 or hides Kills & Loot as Farmer's own switch does
+--                 until the session has run a few minutes, when it says
+--                 Farmer's own "Kills & Loot"); always first, and a click
+--                 shows or hides Kills & Loot as Farmer's own switch does
 --   farmer.level  "Level 25 in 1h 04m" (XP:Summary(): level, cap, toLevel
 --                 in seconds), hidden at the cap; a click opens Grind to 60
 --
@@ -107,7 +108,8 @@ Readouts.Register({
     label = L["Kills & Loot:"],
     read = function()
         local v = Farmer:Values()
-        return v and v.perHour and AnHour(v.perHour) or nil
+        if not v then return nil end
+        return v.perHour and AnHour(v.perHour) or Words("Kills & Loot")
     end,
     hover = function() return Words("Kills & Loot") end,
     click = function() Farmer:ToggleKillsAndLoot() end,
@@ -115,7 +117,7 @@ Readouts.Register({
 })
 
 Readouts.Register({
-    key = "farmer.level", group = "farmer", order = 2,
+    key = "farmer.level", group = "farmer", order = 3,
     label = L["Grind to 60:"],
     read = function()
         local v = Farmer:Values()
