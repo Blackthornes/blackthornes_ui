@@ -42,6 +42,11 @@ L["My Gear:"] = "Моя экипировка:"
 L["Pet:"] = "Питомец:"
 L["Butler:"] = "Butler:"
 L["Use the Game's Auction House:"] = "Использовать аукцион игры:"
+L["See-Through:"] = "Прозрачность:"
+L["Off"] = "Выкл"
+L["Some"] = "Немного"
+L["More"] = "Больше"
+L["Most"] = "Сильно"
 
 -- The auction house
 L["Auction House"] = "Аукцион"

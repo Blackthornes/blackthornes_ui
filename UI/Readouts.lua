@@ -111,6 +111,8 @@ local function Widget(key)
         local d = Readouts.defs[self.key]
         if d and d.click then pcall(d.click, button) end
     end)
+    -- The bar's See-Through hears where the mouse is from its readouts.
+    if ns.Bar and ns.Bar.see then ns.Bar.see:Hook(widget) end
     widget:Hide()
     Readouts.widgets[key] = widget
     return widget
