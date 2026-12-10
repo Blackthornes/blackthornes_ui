@@ -239,6 +239,36 @@ scenes["ah-ready"] = {
     end,
 }
 
+-- Buy Sets under way on a list of your own (over mockup 11's world).
+scenes["ah-lists-sets"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake, tsfake = Load(env, function(ts, tsfake)
+            tsfake.unit = { [9015] = 349, [9013] = 250 }
+            tsfake.lists = {
+                { name = "Blacksmithing to 125", id = 1, items = { { id = 9015, want = 3 }, { id = 9013, want = 2 },
+                    { id = 9012, want = 1 }, { id = 9014, want = 1 } } },
+            }
+        end)
+        local Window, Lists = ns.AuctionWindow, ns.AuctionLists
+        Window:SelectTab("lists")
+        env.RunTimers(0.2)
+        local row = Lists.picker.rows[2]
+        row:GetScript("OnClick")(row, "LeftButton")
+        env.RunTimers(0.2)
+        local ts = _G.BlackthornesTS
+        ts.ListSets.run = { key = 1, phase = "ready", sets = 12, total = 251400, rows = {
+            { itemID = 9015, buy = 36, cost = 12600, quote = 12564, state = "got" },
+            { itemID = 9013, buy = 24, cost = 6000, state = "quoted", quote = 6024 },
+            { itemID = 9012, buy = 12, cost = 2880, state = "todo" },
+            { itemID = 9014, buy = 9, cost = 2844, state = "todo", short = true },
+        } }
+        Lists:Draw()
+    end,
+}
+
 -- The Auctions and Bids tabs have no mockup of their own: they are drawn
 -- over mockup 11's world, beside its Buy tab, to keep one look.
 local function OwnScene(kind)

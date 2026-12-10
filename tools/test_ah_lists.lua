@@ -159,6 +159,78 @@ suite.check("another list keeps its own order", Text(Lists.title) == "Herbs" and
 Click(Lists.picker.rows[1])
 suite.check("and each list keeps its sort", Order() == "2770 2589 2840" and headings.have.arrow:IsShown(), Order())
 
+-- Buy Sets on your own list: Spend Up To:, then Tradeskills' run.
+local ts = _G.BlackthornesTS
+tsfake.lists[1].items = { { id = 2589, want = 2 }, { id = 2840, want = 1 } }
+Click(Lists.picker.rows[2])
+suite.check("your list with wants offers Spend Up To: and Buy Sets", Lists.spendBox:IsShown()
+    and Lists.buySets:IsShown() and env.HasText(page, "Spend Up To:") and Text(Lists.buySets.label) == "Buy Sets")
+suite.check("the box starts empty", Lists.spendBox.gold:GetText() == "")
+suite.check("the items make room for it", Lists.items:GetHeight() < Lists.itemsHeight)
+Click(Lists.picker.rows[1])
+suite.check("not on the queue's list", not Lists.buySets:IsShown() and Lists.items:GetHeight() == Lists.itemsHeight)
+Click(Lists.picker.rows[2])
+tsfake.Clear()
+Click(Lists.buySets)
+suite.check("nothing typed, nothing starts", not tsfake.Called("StartSets"))
+env.Type(Lists.spendBox.gold, "5")
+Click(Lists.buySets)
+call = tsfake.Called("StartSets")
+suite.check("Buy Sets starts Tradeskills' run on that list", call and call[2] == 1 and call[3] == 50000)
+env.RunTimers(0.2)
+suite.check("while it reads, the tools wait", not Lists.tools.rename:IsShown() and not Lists.addBox:IsShown()
+    and not Lists.buySets:IsShown())
+suite.check("and Search All reads Stop", Text(Lists.searchAll.label) == "Stop" and Lists.searchAll:IsEnabled())
+
+local run = ts.ListSets.run
+run.phase, run.sets, run.total = "ready", 2, 1240
+run.rows = {
+    { itemID = 2589, buy = 4, cost = 480, state = "todo" },
+    { itemID = 2840, buy = 2, cost = 760, state = "todo", short = true },
+    { itemID = 2592, buy = 0, cost = 0 },
+}
+ts.ShoppingListsView:Refresh(true)
+env.RunTimers(0.2)
+local setRows = Lists.sets.rows
+suite.check("once read, its rows take the items' place", Lists.sets:IsShown() and not Lists.items:IsShown()
+    and #Lists.sets.data == 3)
+suite.check("each row: how many and what it costs", Text(setRows[1].cells.name) == "Linen Cloth"
+    and Text(setRows[1].cells.buy) == "4" and Text(setRows[1].cells.cost) == "4s 80c")
+suite.check("the row to do next has the gold Buy", setRows[1].press:IsShown()
+    and Text(setRows[1].press.label) == "Buy" and setRows[1].press.style == "main")
+suite.check("a row short of listings says so", not setRows[2].press:IsShown() and setRows[2].tag:IsShown()
+    and Text(setRows[2].tag) == "Only 2 Up")
+suite.check("a row with nothing to buy shows no button", not setRows[3].press:IsShown() and not setRows[3].tag:IsShown())
+suite.check("Sets That Fit: and its total in the foot", Lists.fit:IsShown() and Text(Lists.fit) == "2"
+    and env.HasText(page, "Sets That Fit:") and Text(Lists.total) == "12s 40c")
+tsfake.Clear()
+Click(setRows[1].press)
+suite.check("Buy goes to Tradeskills, from the click", tsfake.Called("PressSet") and tsfake.Called("PressSet")[2] == 1)
+run.rows[1].state = "asking"
+ts.ShoppingListsView:Refresh(true)
+env.RunTimers(0.2)
+suite.check("waiting on the game, the button rests", setRows[1].press:IsShown() and not setRows[1].press:IsEnabled())
+run.rows[1].state, run.rows[1].quote = "quoted", 500
+ts.ShoppingLists.version = 1
+ts.ShoppingListsView:Refresh(true)
+env.RunTimers(0.2)
+suite.check("with the game's price it reads Confirm", Text(setRows[1].press.label) == "Confirm"
+    and setRows[1].press:IsEnabled() and Text(setRows[1].cells.cost) == "5s 0c")
+run.rows[1].state = "got"
+ts.ShoppingListsView:Refresh(true)
+env.RunTimers(0.2)
+suite.check("a bought row says Got", Text(setRows[1].tag) == "Got" and not setRows[1].press:IsShown())
+suite.check("and the next row gets the gold Buy", setRows[2].press:IsShown() and setRows[2].press.style == "main")
+tsfake.Clear()
+Click(Lists.searchAll)
+suite.check("Stop ends the run", tsfake.Called("StopSets") and not tsfake.Called("SearchForItemKeys")
+    and Lists.items:IsShown() and not Lists.sets:IsShown())
+suite.check("the tools come back, the amount kept", Lists.tools.rename:IsShown() and Lists.buySets:IsShown()
+    and Lists.spendBox:GetCopper() == 50000 and Text(Lists.searchAll.label) == "Search All")
+Click(Lists.picker.rows[1])
+Click(Lists.picker.rows[2])
+suite.check("each list keeps its own amount", Lists.spendBox:GetCopper() == 50000)
+
 -- Without Tradeskills there is no Lists tab.
 _G.BlackthornesTS = nil
 Window.frame:Hide()

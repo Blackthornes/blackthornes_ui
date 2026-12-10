@@ -8,7 +8,9 @@
 -- Copy, Rules, Delete; Save as a list for the queue), a row per item (Have,
 -- Want, Cost, Search, and an x on your own lists; a click on a heading sorts
 -- it, as Tradeskills sorts a group), Add Item: at the foot of your own lists,
--- then Total: and Search All.
+-- then Total: and Search All. Spend Up To: and Buy Sets run Tradeskills' Buy
+-- Sets on your own list: its rows (Buy, then Confirm) take the items' place,
+-- Sets That Fit: joins the foot and Search All reads Stop.
 --
 -- Search looks the item up on our Buy tab and opens it there; Search All
 -- looks up every item still needed. Tradeskills' own code keeps the lists
@@ -31,6 +33,7 @@ local RIGHT_LEFT = S(510)
 local TOP = S(90)
 local BOTTOM = S(1110)
 local BUTTON = S(52)
+local SPEND_ROW = S(76)     -- Spend Up To: and Buy Sets, above the foot
 
 local function Big(n)
     local fn = rawget(_G, "BreakUpLargeNumbers")
@@ -167,6 +170,87 @@ local function FillItemRow(row, line)
     row.search:SetShown(ts:CanSearchLine(line))
     row.remove:SetShown(own)
 end
+
+--------------------------------------------------------------------------------
+-- Buy Sets rows: each item, how many to buy, what it costs, and Buy (then
+-- Confirm once the game gave its price), Got or Only N Up, in Tradeskills'
+-- words. The row to do next has the gold button.
+--------------------------------------------------------------------------------
+
+local function MakeSetRow(row)
+    local ts = TS()
+    local press = Glass.Button(row, ts:Words("Confirm"), { height = S(44), size = Z.fontSmall })
+    local confirmWidth = press:GetWidth()
+    press:SetLabel(ts:Words("Buy"))
+    press.fixedWidth = math.max(confirmWidth, press:GetWidth())
+    press:SetLabel(ts:Words("Buy"))
+    press:SetPoint("RIGHT", row, "RIGHT", -Z.rowPad, 0)
+    press:SetScript("OnClick", function()
+        if not row.setIndex then return end
+        TS():PressSet(row.setIndex)
+        Lists:Draw()
+    end)
+    row.press = press
+    local tag = Glass.Text(row, Z.fontSmall, "good")
+    tag:SetPoint("CENTER", press, "CENTER", 0, 0)
+    row.tag = tag
+end
+
+local function FillSetRow(row, data)
+    local ts = TS()
+    local name, quality, icon = ItemInfo(data.itemID)
+    local got = data.state == "got"
+    row.icon:SetTexture(icon)
+    row.cells.name:SetText(name or ("#" .. tostring(data.itemID)))
+    if got then
+        row.cells.name:SetTextColor(Theme.Unpack("muted"))
+    else
+        row.cells.name:SetTextColor(QualityColor(quality))
+    end
+    row.cells.buy:SetText(Big(data.buy or 0))
+    row.cells.buy:SetTextColor(Theme.Unpack(got and "muted" or "text"))
+    row.cells.cost:SetText(Glass.Coins(data.cost or 0) or "")
+    row.cells.cost:SetTextColor(Theme.Unpack(got and "muted" or "text"))
+    row.setIndex = data.index
+    row.press:Hide()
+    row.tag:Hide()
+    if got then
+        row.tag:SetText(ts:Words("Got"))
+        row.tag:SetTextColor(Theme.Unpack("good"))
+        row.tag:Show()
+        return
+    end
+    if not data.state then return end   -- nothing of this one to buy
+    if data.short and not data.active then
+        row.tag:SetText(ts:Format("Only %d Up", data.buy or 0))
+        row.tag:SetTextColor(Theme.Unpack("bad"))
+        row.tag:Show()
+        return
+    end
+    local quoted = data.state == "quoted"
+    row.press:SetLabel(ts:Words(quoted and "Confirm" or "Buy"))
+    row.press:SetStyle(data.active and "main" or "plain")
+    -- Waiting on the game: the button rests until it answers.
+    row.press:SetEnabled(data.state == "todo" or quoted)
+    row.press:Show()
+end
+
+--- Buy Sets: works out the sets for the picked list, up to what was typed
+--- in Spend Up To:. Nothing happens until a number is typed.
+function Lists:StartSets()
+    local group = self:Picked()
+    if not (group and group.own) then return end
+    local copper = self.spendBox:GetCopper()
+    if copper <= 0 then
+        self.spendBox.gold:SetFocus()
+        return
+    end
+    self.spend[group.key] = copper
+    TS():StartBuySets(group.index, copper)
+    self:Draw()
+end
+
+Lists.spend = {}    -- what was typed in Spend Up To:, by list (this session)
 
 --------------------------------------------------------------------------------
 -- Sorting a list by its headings, as Tradeskills sorts a group: a click on a
@@ -335,8 +419,47 @@ function Lists:Build(page)
     })
     items.OnSort = function(key) Lists:SortBy(key) end
     items:SetPoint("TOPLEFT", page, "TOPLEFT", RIGHT_LEFT, -(TOP + BUTTON + S(18)))
-    items:SetSize(S(2866) - RIGHT_LEFT, BOTTOM - TOP - BUTTON - S(18) - S(90))
+    self.itemsHeight = BOTTOM - TOP - BUTTON - S(18) - S(90)
+    items:SetSize(S(2866) - RIGHT_LEFT, self.itemsHeight)
     self.items = items
+
+    -- Buy Sets under way: its rows in the items' place.
+    local sets = Glass.List(page, {
+        icon = true,
+        columns = {
+            { key = "name", label = L["Item"] },
+            { key = "buy", label = ts:Words("Buy"), width = S(180), align = "RIGHT" },
+            { key = "cost", label = L["Cost"], width = S(250), align = "RIGHT" },
+            { key = "act", label = "", width = S(300) },
+        },
+        make = MakeSetRow,
+        fill = FillSetRow,
+        onEnter = ItemEnter,
+        onLeave = TipLeave,
+    })
+    sets:SetPoint("TOPLEFT", page, "TOPLEFT", RIGHT_LEFT, -(TOP + BUTTON + S(18)))
+    sets:SetSize(S(2866) - RIGHT_LEFT, self.itemsHeight)
+    sets:Hide()
+    self.sets = sets
+
+    -- Spend Up To: and Buy Sets, above the foot, on your own lists.
+    local buySets = Glass.Button(page, ts:Words("Buy Sets"), { height = BUTTON, size = Z.fontSmall })
+    buySets:SetPoint("BOTTOMRIGHT", page, "TOPLEFT", S(2866), -(BOTTOM - S(90) - S(12)))
+    buySets:SetScript("OnClick", function() Lists:StartSets() end)
+    self.buySets = buySets
+    local spendBox = Glass.MoneyInput(page)
+    spendBox:SetPoint("RIGHT", buySets, "LEFT", -S(24), 0)
+    spendBox.OnChange = function(copper)
+        local group = Lists:Picked()
+        if group then Lists.spend[group.key] = copper > 0 and copper or nil end
+    end
+    spendBox.OnEnter = function() Lists:StartSets() end
+    self.spendBox = spendBox
+    local spendLabel = Glass.Text(page, Z.fontRow, "label")
+    spendLabel:SetPoint("RIGHT", spendBox, "LEFT", -S(18), 0)
+    spendLabel:SetText(ts:Words("Spend Up To:"))
+    self.spendLabel = spendLabel
+    self.spendParts = { spendLabel, spendBox, buySets }
 
     -- The foot: Add Item: on your own lists; Total: and Search All.
     local addLabel = Glass.Text(page, Z.fontRow, "label")
@@ -355,7 +478,16 @@ function Lists:Build(page)
 
     local searchAll = Glass.Button(page, ts:Words("Search All"), { main = true, height = S(60) })
     searchAll:SetPoint("BOTTOMRIGHT", page, "TOPLEFT", S(2866), -BOTTOM)
-    searchAll:SetScript("OnClick", function() Lists:SearchAll() end)
+    -- It reads Stop while Buy Sets runs on the list, as Tradeskills' does.
+    searchAll:SetScript("OnClick", function()
+        local group = Lists:Picked()
+        if group and group.own and TS():BuySetsRun(group.index) then
+            TS():StopBuySets()
+            Lists:Draw()
+            return
+        end
+        Lists:SearchAll()
+    end)
     self.searchAll = searchAll
     local total = Glass.Text(page, Z.fontRow, "text")
     total:SetPoint("RIGHT", searchAll, "LEFT", -S(28), 0)
@@ -364,6 +496,14 @@ function Lists:Build(page)
     totalLabel:SetPoint("RIGHT", total, "LEFT", -S(14), 0)
     totalLabel:SetText(ts:Words("Total:"))
     self.totalLabel = totalLabel
+    -- Sets That Fit: while Buy Sets runs, left of Total:.
+    local fit = Glass.Text(page, Z.fontRow, "accentHi")
+    fit:SetPoint("RIGHT", totalLabel, "LEFT", -S(40), 0)
+    self.fit = fit
+    local fitLabel = Glass.Text(page, Z.fontRow, "label")
+    fitLabel:SetPoint("RIGHT", fit, "LEFT", -S(14), 0)
+    fitLabel:SetText(ts:Words("Sets That Fit:"))
+    self.fitLabel = fitLabel
 
     -- Shift-click an item anywhere while one of your lists shows: it goes in
     -- the Add Item: box, as Tradeskills' own list does.
@@ -497,8 +637,10 @@ function Lists:Draw()
     self.title:SetText(group and group.name or "")
 
     -- The tools for this kind of list, right to left from the window's edge.
+    -- Buy Sets under way on this list: its rows show, and the tools wait.
+    local run = group and group.own and ts:BuySetsRun(group.index) or nil
     local shown = {}
-    if not naming and group then
+    if not naming and group and not run then
         if group.own then shown = { "delete", "rules", "copy", "rename" } end
         if group.queue and #group.lines > 0 then shown = { "save" } end
     end
@@ -522,12 +664,43 @@ function Lists:Draw()
         or ts:Words("That's everything on the list.")) or nil)
 
     local own = group ~= nil and group.own == true
-    for _, part in ipairs({ self.addLabel, self.addBox, self.add }) do part:SetShown(own) end
-    local total = ts:ListTotal(lines)
+    for _, part in ipairs({ self.addLabel, self.addBox, self.add }) do part:SetShown(own and not run) end
+
+    -- Spend Up To: and Buy Sets, on your own lists with something wanted.
+    local wanted = false
+    for _, line in ipairs(lines) do if (line.want or 0) > 0 then wanted = true end end
+    local spending = own and not run and not naming and wanted and ts:HasBuySets()
+    for _, part in ipairs(self.spendParts) do part:SetShown(spending) end
+    if spending and self.spendFor ~= group.key then
+        -- Empty, not 0: nothing happens until a number is typed.
+        self.spendFor = group.key
+        local copper = self.spend[group.key]
+        if copper then self.spendBox:SetCopper(copper) else self.spendBox:Clear() end
+    end
+    if not spending then self.spendFor = nil end
+    self.items:SetHeight(self.itemsHeight - (spending and SPEND_ROW or 0))
+
+    local ready = run ~= nil and run.phase == "ready"
+    self.items:SetShown(not ready)
+    self.sets:SetShown(ready)
+    if ready then
+        local rows = {}
+        for i, row in ipairs(run.rows) do
+            rows[i] = { index = i, itemID = row.itemID, buy = row.buy, cost = row.cost,
+                state = row.state, short = row.short, active = i == run.active }
+        end
+        self.sets:SetData(rows)
+    end
+    self.fit:SetText(ready and Big(run.sets) or "")
+    self.fit:SetShown(ready)
+    self.fitLabel:SetShown(ready)
+
+    local total = ready and run.total or ts:ListTotal(lines)
     self.total:SetText(Glass.Coins(total) or "")
     self.total:SetShown(total > 0)
     self.totalLabel:SetShown(total > 0)
-    self.searchAll:SetEnabled(#ts:SearchableIDs(lines) > 0)
+    self.searchAll:SetLabel(ts:Words(run and "Stop" or "Search All"))
+    self.searchAll:SetEnabled(run ~= nil or #ts:SearchableIDs(lines) > 0)
 end
 
 function Lists:DrawSoon()
@@ -538,6 +711,15 @@ function Lists:OnLoad()
     ns.RegisterEvent("BAG_UPDATE_DELAYED", function()
         if Window():Showing("lists") then Lists:DrawSoon() end
     end)
+    -- Buy Sets moves on its own (the game's price, a buy going through).
+    ns.RegisterEvent("AUCTION_HOUSE_SHOW", function()
+        local ts = TS()
+        if ts then ts:WatchBuySets(Lists.SetsMoved) end
+    end)
+end
+
+function Lists.SetsMoved()
+    if Window():Showing("lists") then Lists:DrawSoon() end
 end
 
 Window():RegisterTab("lists", {

@@ -130,6 +130,11 @@ suite.check("no Tradeskills: nothing kept", not TS2:KeepPrice(1, 500) and not TS
 suite.check("no Tradeskills: a Shift-click lists the row's own amount", TS2:AnywayQuantity({ postQuantity = 4 }) == 4)
 TS2:OpenFullWindow()
 TS2:PostCrafted("LeftButton")
+TS2:StartBuySets(1, 500)
+TS2:PressSet(1)
+TS2:StopBuySets()
+suite.check("no Tradeskills: no Buy Sets", not TS2:HasBuySets() and TS2:BuySetsRun(1) == nil
+    and not TS2:WatchBuySets(function() end))
 suite.check("no Tradeskills: no Sale Total, Full Window or Post Crafted", TS2:SaleTotal() == nil
     and not TS2:CanOpenFullWindow() and not TS2:PostCraftedOn() and TS2:PostCraftedState() == nil)
 local scanned = 0
@@ -200,6 +205,15 @@ _G.BlackthornesTS.Print = function() end
 TS2:PostCrafted("LeftButton")
 local state = TS2:PostCraftedState()
 suite.check("Post Crafted calls that raise: its name and a hover, no error", state and state.label == "Post Crafted")
+
+-- Buy Sets: a run that raises or reads oddly gives nothing odd back.
+_G.BlackthornesTS.ListSets = { Start = function() end, RunFor = function() error("renamed inside") end }
+suite.check("a Buy Sets run that raises: none", TS2:BuySetsRun(1) == nil)
+_G.BlackthornesTS.ListSets.RunFor = function() return { phase = "ready", sets = "x", rows = { "bad", { itemID = 5, buy = 2 } } } end
+_G.BlackthornesTS.ListSets.Active = function() error("renamed inside") end
+local run = TS2:BuySetsRun(1)
+suite.check("odd rows are left out and bad numbers read as none", run and run.sets == 0 and #run.rows == 1
+    and run.rows[1].cost == 0 and run.active == nil)
 _G.BlackthornesTS, _G.BlackthornesTS_API = nil, nil
 
 suite.done()
