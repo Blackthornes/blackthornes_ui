@@ -1,0 +1,261 @@
+"""Write the addon's own art: the textures the glass look is drawn with.
+
+    python tools/make_glass_art.py          writes every file into Media/
+
+Every texture is made here in code, never copied, and nearly all are white
+with a soft alpha edge, so the addon tints them with a Theme color. Files are
+uncompressed 32-bit TGA with the first row at the top, which the game reads,
+in power-of-two sizes. No outside library is needed: each pixel is sampled
+16 times for smooth edges.
+
+What each one is for (see UI/Glass.lua):
+
+- corner_fill: a quarter disc, the rounded corner of a panel's body.
+- corner_edge10, corner_edge7: the 1-pixel edge round a corner, for corners
+  of 10 and 7 screen pixels (at 4K).
+- shadow_corner: the corner of a blurred box, reaching two blur widths out
+  from the box edge and two in. Parts of it make the soft shadow under a
+  panel and the glow round a gold button, at any blur size.
+- bump_v, bump: a soft bump across a strip and a round one, for the glow
+  under a thin gold line and its ends.
+- disc, ring, gem_shade: round gems (close, fold) and the switch knob.
+- cross: the close gem's mark.
+- emblem_fill, emblem_ring, emblem_glow: the Blackthornes diamond.
+- magnifier, star, star_fill, arrow_up, arrow_right: small marks for the
+  search box, Favorites, sorting and the menu.
+"""
+
+import math
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MEDIA = os.path.join(ROOT, "Media")
+
+SAMPLES = 4  # per side, so 16 samples a pixel
+
+
+def tga_bytes(width, height, pixels):
+    """An uncompressed 32-bit TGA, top row first. pixels: rows of (r, g, b, a)."""
+    header = bytes([
+        0, 0, 2,              # no id, no colour map, true colour
+        0, 0, 0, 0, 0,        # colour map spec (unused)
+        0, 0, 0, 0,           # x and y origin
+        width & 255, width >> 8,
+        height & 255, height >> 8,
+        32,                   # bits per pixel
+        0x28,                 # 8 alpha bits, first row at the top
+    ])
+    body = bytearray()
+    for row in pixels:
+        for r, g, b, a in row:
+            body += bytes([b, g, r, a])
+    return header + bytes(body)
+
+
+def render(width, height, coverage, color=None):
+    """Sample coverage(x, y) -> 0..1 over each pixel (x, y in pixel units).
+    color(x, y) -> (r, g, b) 0..1, white when None."""
+    rows = []
+    for py in range(height):
+        row = []
+        for px in range(width):
+            total = 0.0
+            for sy in range(SAMPLES):
+                for sx in range(SAMPLES):
+                    x = px + (sx + 0.5) / SAMPLES
+                    y = py + (sy + 0.5) / SAMPLES
+                    total += coverage(x, y)
+            alpha = max(0.0, min(1.0, total / (SAMPLES * SAMPLES)))
+            if color:
+                r, g, b = color(px + 0.5, py + 0.5)
+            else:
+                r = g = b = 1.0
+            row.append((round(r * 255), round(g * 255), round(b * 255), round(alpha * 255)))
+        rows.append(row)
+    return rows
+
+
+def phi(t):
+    """The normal curve's running total: how much of a blurred edge has come."""
+    return 0.5 * (1 + math.erf(t / math.sqrt(2)))
+
+
+# Shadow pieces run from two blur widths outside the box edge (alpha near 0)
+# to two inside (near 1).
+REACH = 2.0
+
+
+def shadow_g(u):
+    """u from 0 (far outside) to 1 (well inside the box)."""
+    return phi(-REACH + u * 2 * REACH)
+
+
+def stroke_segment(x, y, ax, ay, bx, by, half):
+    """1 when (x, y) is within `half` of the segment a-b."""
+    dx, dy = bx - ax, by - ay
+    length = dx * dx + dy * dy
+    t = 0 if length == 0 else max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / length))
+    cx, cy = ax + t * dx, ay + t * dy
+    return 1.0 if (x - cx) ** 2 + (y - cy) ** 2 <= half * half else 0.0
+
+
+def inside_polygon(x, y, points):
+    inside = False
+    j = len(points) - 1
+    for i in range(len(points)):
+        xi, yi = points[i]
+        xj, yj = points[j]
+        if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+            inside = not inside
+        j = i
+    return inside
+
+
+def star_points(cx, cy, outer, inner):
+    points = []
+    for i in range(10):
+        angle = -math.pi / 2 + i * math.pi / 5
+        radius = outer if i % 2 == 0 else inner
+        points.append((cx + radius * math.cos(angle), cy + radius * math.sin(angle)))
+    return points
+
+
+def make_all():
+    art = {}
+
+    # A quarter disc: the corner of the texture's bottom right is the
+    # circle's middle, so it draws as a top-left corner.
+    def corner_fill(x, y):
+        return 1.0 if (32 - x) ** 2 + (32 - y) ** 2 <= 32 * 32 else 0.0
+    art["corner_fill"] = (32, 32, render(32, 32, corner_fill))
+
+    # One screen pixel wide when the corner draws `px` pixels across.
+    def corner_edge(px):
+        width = 32.0 / px
+
+        def cover(x, y):
+            d = math.hypot(32 - x, 32 - y)
+            return 1.0 if 32 - width <= d <= 32 else 0.0
+        return cover
+    art["corner_edge10"] = (32, 32, render(32, 32, corner_edge(10)))
+    art["corner_edge7"] = (32, 32, render(32, 32, corner_edge(7)))
+
+    # Blurred box pieces. The corner's outside is its top left.
+    art["shadow_corner"] = (64, 64, render(
+        64, 64, lambda x, y: shadow_g(x / 64) * shadow_g(y / 64)))
+
+    # A soft bump across a strip, and a round one, for glows under thin
+    # gold lines (a picked tab, the XP line) and their ends.
+    def bump(u):
+        return math.exp(-((u - 0.5) * 2 * REACH) ** 2 / 2)
+    art["bump_v"] = (8, 64, render(8, 64, lambda x, y: bump(y / 64)))
+    art["bump"] = (64, 64, render(64, 64, lambda x, y: bump(x / 64) * bump(y / 64)))
+
+    # Round gems, 64 across. The ring is one screen pixel at 40 pixels.
+    art["disc"] = (64, 64, render(64, 64, lambda x, y: 1.0 if math.hypot(x - 32, y - 32) <= 32 else 0.0))
+    ring_width = 64 / 40.0
+    art["ring"] = (64, 64, render(
+        64, 64, lambda x, y: 1.0 if 32 - ring_width <= math.hypot(x - 32, y - 32) <= 32 else 0.0))
+
+    # A disc lit from its upper left, white to half grey, tinted in code.
+    def shade(x, y):
+        d = math.hypot(x - 0.40 * 64, y - 0.35 * 64) / (0.75 * 64)
+        v = 1.0 - 0.5 * min(1.0, d)
+        return (v, v, v)
+    art["gem_shade"] = (64, 64, render(
+        64, 64, lambda x, y: 1.0 if math.hypot(x - 32, y - 32) <= 32 else 0.0, shade))
+
+    art["cross"] = (32, 32, render(32, 32, lambda x, y: max(
+        stroke_segment(x, y, 9, 9, 23, 23, 1.6), stroke_segment(x, y, 23, 9, 9, 23, 1.6))))
+
+    # The emblem: a diamond in a 64 square that stands for the bar's 56
+    # pixel cell. Its half width is 21 pixels, its ring 2 pixels.
+    scale = 64 / 56.0
+    half = 21 * scale
+    ring = 2 * scale
+
+    def diamond(x, y):
+        return abs(x - 32) + abs(y - 32)
+    art["emblem_fill"] = (64, 64, render(64, 64, lambda x, y: 1.0 if diamond(x, y) <= half else 0.0))
+    art["emblem_ring"] = (64, 64, render(
+        64, 64, lambda x, y: 1.0 if half - ring * 1.414 <= diamond(x, y) <= half else 0.0))
+    # Its glow is a shadow outside the diamond only, as a page draws one:
+    # a 12 pixel blur, measured square to the diamond's edges.
+    glow_sigma = 6 * scale
+
+    def emblem_glow(x, y):
+        d = diamond(x, y)
+        if d <= half:
+            return 0.0
+        return phi((half - d) / math.sqrt(2) / glow_sigma) * 0.9
+    art["emblem_glow"] = (64, 64, render(64, 64, emblem_glow))
+
+    # The addon list's icon: the diamond, dark inside, gold ring, gold B.
+    def b_mark(x, y):
+        hit = stroke_segment(x, y, 27, 21, 27, 43, 1.9)
+        for top, bottom in ((21, 32), (32, 43)):
+            mid = (top + bottom) / 2.0
+            radius = (bottom - top) / 2.0
+            hit = max(hit, stroke_segment(x, y, 27, top, 33, top, 1.9))
+            hit = max(hit, stroke_segment(x, y, 27, bottom, 33, bottom, 1.9))
+            for i in range(12):
+                a1 = -math.pi / 2 + i * math.pi / 12
+                a2 = a1 + math.pi / 12
+                hit = max(hit, stroke_segment(
+                    x, y, 33 + radius * math.cos(a1), mid + radius * math.sin(a1),
+                    33 + radius * math.cos(a2), mid + radius * math.sin(a2), 1.9))
+        return hit
+
+    def icon_cover(x, y):
+        return 1.0 if diamond(x, y) <= 30 else 0.0
+
+    def icon_color(x, y):
+        gold = (1.0, 0.886, 0.627)
+        if b_mark(x, y) or 27 <= diamond(x, y) <= 30:
+            return gold
+        return (0.07, 0.08, 0.10)
+    art["emblem"] = (64, 64, render(64, 64, icon_cover, icon_color))
+
+    # A magnifying glass: a ring and a short handle down to the right.
+    def magnifier(x, y):
+        d = math.hypot(x - 13, y - 13)
+        ring_hit = 1.0 if 7.5 <= d <= 10 else 0.0
+        return max(ring_hit, stroke_segment(x, y, 20, 20, 27, 27, 1.7))
+    art["magnifier"] = (32, 32, render(32, 32, magnifier))
+
+    points = star_points(16, 17, 14, 5.8)
+
+    def star_outline(x, y):
+        hit = 0.0
+        for i in range(len(points)):
+            a, b = points[i], points[(i + 1) % len(points)]
+            hit = max(hit, stroke_segment(x, y, a[0], a[1], b[0], b[1], 1.3))
+        return hit
+    art["star"] = (32, 32, render(32, 32, star_outline))
+    art["star_fill"] = (32, 32, render(32, 32, lambda x, y: 1.0 if inside_polygon(x, y, points) else 0.0))
+
+    up = [(8, 3), (14, 13), (2, 13)]
+    art["arrow_up"] = (16, 16, render(16, 16, lambda x, y: 1.0 if inside_polygon(x, y, up) else 0.0))
+    right = [(13, 8), (3, 2), (3, 14)]
+    art["arrow_right"] = (16, 16, render(16, 16, lambda x, y: 1.0 if inside_polygon(x, y, right) else 0.0))
+
+    # Full at the left, gone at the right, in a straight line: the bar's
+    # fading end, tinted top to bottom in code.
+    art["fade_right"] = (64, 4, render(64, 4, lambda x, y: 1.0 - x / 64.0))
+
+    return art
+
+
+def main(argv):
+    os.makedirs(MEDIA, exist_ok=True)
+    art = make_all()
+    for name, (width, height, pixels) in sorted(art.items()):
+        with open(os.path.join(MEDIA, name + ".tga"), "wb") as handle:
+            handle.write(tga_bytes(width, height, pixels))
+    print("wrote %d textures to Media/" % len(art))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

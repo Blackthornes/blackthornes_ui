@@ -1,0 +1,110 @@
+-- Tradeskills' readouts: the gold you have and made today, crafts queued,
+-- and auctions sold since the last look.
+
+local env = dofile(lfs_cwd .. "/tools/testenv.lua")
+local suite = env.NewSuite("read_tradeskills")
+
+local calls = {}
+local function Note(what) calls[#calls + 1] = what end
+local total, today, queued = 1590000, 100000, 4
+local function FakeTS()
+    return {
+        L = setmetatable({}, { __index = function(_, k) return k end }),
+        GoldGoal = {
+            Total = function() return total, 3 end,
+            Today = function() return today end,
+        },
+        Queue = {
+            Count = function() return queued end,
+            ShowQueue = function() Note("queue") end,
+        },
+        GoldGoalUI = {
+            frame = { IsShown = function() return true end },
+            ShowCard = function() Note("card") end,
+            HideCard = function() Note("hide card") end,
+        },
+        UI = {
+            Show = function() Note("show") end,
+            SelectTab = function(_, key) Note("tab " .. key) end,
+        },
+    }
+end
+
+local ns = env.Load(nil, { before = function() _G.BlackthornesTS = FakeTS() end })
+local Readouts, TS = ns.Readouts, ns.Read.Tradeskills
+suite.check("Tradeskills' read file loads", type(TS) == "table")
+
+local function Text(key)
+    local w = Readouts.widgets[key]
+    if not (w and w:IsVisible()) then return nil end
+    return env.Plain(w.text._text)
+end
+local function Refresh()
+    Readouts:RefreshAll()
+end
+
+suite.check("gold and today", Text("tradeskills.gold") == "159g +10g today", Text("tradeskills.gold"))
+today = 0
+Refresh()
+suite.check("nothing made today: gold alone", Text("tradeskills.gold") == "159g", Text("tradeskills.gold"))
+today = -52000
+Refresh()
+suite.check("gold spent today", Text("tradeskills.gold") == "159g -5g today", Text("tradeskills.gold"))
+local raw = Readouts.widgets["tradeskills.gold"].text._text
+suite.check("spent is in red", raw:find(ns.Theme.Code("bad"), 1, true) ~= nil)
+today = 4500
+Refresh()
+suite.check("under a gold today shows silver", Text("tradeskills.gold") == "159g +45s today", Text("tradeskills.gold"))
+total = 4250
+today = nil
+Refresh()
+suite.check("under a gold in all shows silver and copper", Text("tradeskills.gold") == "42s 50c", Text("tradeskills.gold"))
+total, today = 1590000, 100000
+Refresh()
+
+suite.check("crafts queued", Text("tradeskills.queue") == "4 to craft", Text("tradeskills.queue"))
+queued = 0
+Refresh()
+suite.check("nothing queued: hidden", Text("tradeskills.queue") == nil)
+queued = 4
+Refresh()
+
+suite.check("nothing sold: hidden", Text("tradeskills.sold") == nil)
+ns.Sold:Add(3)
+Refresh()
+suite.check("sold since the last look", Text("tradeskills.sold") == "3 sold", Text("tradeskills.sold"))
+
+-- Clicks.
+local function Click(key)
+    calls = {}
+    local w = Readouts.widgets[key]
+    w:GetScript("OnClick")(w, "LeftButton")
+    return table.concat(calls, ", ")
+end
+suite.check("gold opens the Goblin Gold card", Click("tradeskills.gold") == "card", table.concat(calls, ", "))
+suite.check("a second click puts it away", Click("tradeskills.gold") == "hide card", table.concat(calls, ", "))
+_G.BlackthornesTS.GoldGoalUI.frame = nil
+suite.check("with no Goblin Gold bar, gold opens the Sales tab", Click("tradeskills.gold") == "show, tab sales", table.concat(calls, ", "))
+suite.check("crafts open the queue", Click("tradeskills.queue") == "queue", table.concat(calls, ", "))
+suite.check("sold opens the Sales tab", Click("tradeskills.sold") == "show, tab sales", table.concat(calls, ", "))
+env.RunTimers(1)
+suite.check("opening the sales clears the count", ns.Sold:Count() == 0 and Text("tradeskills.sold") == nil)
+
+-- A raising call hides only its own readout.
+_G.BlackthornesTS.Queue.Count = function() error("boom") end
+Refresh()
+suite.check("a raising queue hides the queue", Text("tradeskills.queue") == nil)
+suite.check("gold stays", Text("tradeskills.gold") ~= nil)
+
+-- No Tradeskills: no group.
+local ns2 = env.Load()
+ns2.Sold:Add(2)
+ns2.Readouts:RefreshAll()
+local any = false
+for key, w in pairs(ns2.Readouts.widgets) do
+    if key:find("^tradeskills") and w:IsVisible() then any = true end
+end
+suite.check("no Tradeskills: no readouts", not any)
+suite.check("no Tradeskills: not there", not ns2.Read.Tradeskills:Present())
+
+suite.done()

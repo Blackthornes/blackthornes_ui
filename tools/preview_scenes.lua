@@ -1,0 +1,135 @@
+-- Scenes for tools/preview.py: each opens one screen in the fake game with
+-- made-up numbers, as the mockups show it.
+--
+--   build(env)   loads the addon and opens the screen
+--   mockup       the mockup file it is compared with
+--   crop         { x0, y0, x1, y1 } in mockup pixels for the side by side
+--   background   a mockup that shows the same world with no glass on it,
+--                used as the world behind ours (backgroundTop: rows at the
+--                top hidden under the old bar, mirrored from below)
+--   clear        when there is no such mockup: boxes of the mockup's own
+--                panels, taken out of the background before ours is drawn
+
+local scenes = {}
+
+local function K(env) return env.PHYSICAL_H / env.SCREEN_H end
+
+-- The glass pieces on their own, where mockup 10's drop-down sits.
+scenes.kit = {
+    mockup = "10-glass-gold-world.png",
+    crop = { 0, 0, 900, 1060 },
+    background = "01-bar-closed.png",
+    backgroundTop = 58,
+    build = function(env)
+        local ns = env.Load()
+        local Glass, Theme = ns.Glass, ns.Theme
+        local S = Theme.S
+        local panel = Glass.Panel(UIParent, { squareTop = true, radius = S(8) })
+        panel:SetPoint("TOPLEFT", UIParent, "TOPLEFT", S(60), -S(56))
+        panel:SetSize(S(700), S(960))
+        local title = Glass.Text(panel, S(36), "text")
+        title:SetPoint("TOPLEFT", panel, "TOPLEFT", S(22), -S(20))
+        title:SetText(Glass.Coins(193000) .. " " .. Theme.Paint("muted", "an hour"))
+        local y = -S(344)
+        local rows = { "This Session", "Bloodfury Windcaller", "Worth per kill", "Rank", "Waiting on", "World drops, level 24" }
+        for i, words in ipairs(rows) do
+            local row = Glass.Row(panel, i, { height = S(42) })
+            row:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, y)
+            row:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, y)
+            local text = Glass.Text(row, S(21), i == 2 and "accentHi" or "text")
+            text:SetPoint("LEFT", row, "LEFT", S(22), 0)
+            text:SetText(words)
+            if i == 2 then row:SetPicked(true) end
+            y = y - S(42)
+        end
+        local a = Glass.Button(panel, "Zone Board", { height = S(38), size = S(20) })
+        a:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -S(300), -S(286))
+        local main = Glass.Button(panel, "Buy Now", { main = true })
+        main:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", S(22), S(40))
+        main:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -S(22), S(40))
+        local box = Glass.Input(panel, { icon = "magnifier" })
+        box:SetPoint("TOPLEFT", panel, "TOPLEFT", S(22), -S(700))
+        box:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -S(22), -S(700))
+        box:SetText("copper")
+        local close = Glass.Gem(panel, "close")
+        close:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -S(18), -S(100))
+        local fold = Glass.Gem(panel, "fold")
+        fold:SetPoint("RIGHT", close, "LEFT", -S(10), 0)
+        local emblem = Glass.Emblem(UIParent)
+        emblem:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+        box:GetScript("OnEditFocusGained")(box)
+    end,
+}
+
+-- Made-up sisters with mockup 10's numbers, and the game's buffs and
+-- minimap where that picture has them.
+local function Words() return setmetatable({}, { __index = function(_, k) return k end }) end
+local function Sisters(env)
+    env.class, env.xp, env.xpMax = "WARRIOR", 90, 1000
+    _G.GetXPExhaustion = function() return 65 end
+    env.GameFrame("BuffFrame", 1240, env.SCREEN_H - 40, 130, 40)
+    env.GameFrame("MinimapCluster", 1384, env.SCREEN_H - 200, 179, 200)
+    _G.BlackthornesFarmer = {
+        L = Words(), db = {},
+        TrackerUI = { PerHour = function() return 193000 end },
+        XP = { Summary = function() return { level = 24, cap = 60, toLevel = 3840 } end },
+    }
+    _G.BlackthornesTS = {
+        L = Words(),
+        GoldGoal = { Total = function() return 1590000, 3 end, Today = function() return 100000 end },
+        Queue = { Count = function() return 4 end },
+    }
+    _G.BlackthornesEquipment = {
+        L = Words(),
+        UI = { ReadBags = function() return { [5] = { { link = "chest", where = "bags" } } } end },
+    }
+    _G.BlackthornesButler = {
+        L = Words(),
+        Jobs = { Read = function() return { { name = "A" }, { name = "B" } } end, Ignored = function() return false end },
+    }
+    _G.BlackthornesMinimap = { entries = {
+        farmer = { key = "farmer", order = 0, name = "Blackthornes Farmer", icon = "Interface\\Icons\\INV_Misc_Bag_10" },
+        tradeskills = { key = "tradeskills", order = 1, name = "Blackthornes Tradeskills", icon = "Interface\\Icons\\INV_Misc_Note_01" },
+        equipment = { key = "equipment", order = 2, name = "Blackthornes Equipment", icon = "Interface\\Icons\\INV_Chest_Plate01" },
+        pets = { key = "pets", order = 3, name = "Blackthornes Pets", icon = "Interface\\Icons\\Ability_Hunter_BeastCall" },
+        butler = { key = "butler", order = 4, name = "Blackthornes Butler", icon = "Interface\\Icons\\INV_Misc_Key_03" },
+    } }
+end
+
+local function LoadBar(env)
+    local ns = env.Load(nil, { before = function() Sisters(env) end })
+    ns.Sold:Add(3)
+    ns.Readouts:RefreshAll()
+    env.RunTimers(1)
+    return ns
+end
+
+-- The bar along the top, as in mockup 10, with Kills & Loot's readout lit.
+scenes.bar = {
+    mockup = "10-glass-gold-world.png",
+    crop = { 0, 0, 3100, 110 },
+    stack = true,
+    background = "01-bar-closed.png",
+    backgroundTop = 58,
+    build = function(env)
+        local ns = LoadBar(env)
+        ns.Readouts:SetOn("farmer.hour", true)
+    end,
+}
+
+-- The emblem menu open, as in mockup 03.
+scenes.menu = {
+    mockup = "03-menu.png",
+    crop = { 0, 0, 1300, 700 },
+    background = "01-bar-closed.png",
+    backgroundTop = 58,
+    build = function(env)
+        local ns = LoadBar(env)
+        local emblem = ns.Bar.emblem
+        emblem:GetScript("OnClick")(emblem, "LeftButton")
+        local row = ns.Menu.rows[1]
+        if row and row:GetScript("OnEnter") then row:GetScript("OnEnter")(row) end
+    end,
+}
+
+return scenes

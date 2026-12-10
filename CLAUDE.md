@@ -1,0 +1,155 @@
+# Notes for Claude
+
+Read this before working in this repo. Blackthornes UI is the sixth
+Blackthornes addon: a glass bar along the top of the screen with the other
+five addons' numbers on it (Farmer, Tradeskills, Equipment, Pets, Butler),
+and an auction house window of its own with every feature of the game's.
+Each of the five lives in its own repo with its own CLAUDE.md.
+
+Nothing private goes in this file (no local paths, emails or account names).
+It never ships: `.pkgmeta` leaves it out of the zip and
+`tools/check_package.py` refuses it.
+
+## What this addon may and may not touch
+
+- **Step one (now): no change to the five addons.** Nothing is committed to
+  their repos for this addon. Without Blackthornes UI they look and work
+  exactly as before. Step two (glass Theme and Widgets files in each of the
+  five, used only when this addon is loaded) waits for the owner's own go.
+- **Every read of a sister goes through `Read/<Addon>.lua`** and
+  `ns.Read.Call`, inside a pcall. A missing addon, a module not built yet, a
+  renamed call or a secret value hides that readout and nothing else. A
+  rename in a sister then breaks one file here, not the whole bar.
+- **Never fade, close or move a sister's panel,** with one exception: the
+  Tradeskills drawer is faded while our auction house is open, because its
+  tools move into ours.
+- **Never call Hide, Show, SetPoint or the game's update functions on a
+  game frame, and never move one.** The bar fits around the game's frames at
+  the top edge. The game's auction house window is faded with its mouse off
+  (`UI/Veil.lua`, the sisters' way), never in a fight, and comes back on the
+  "Use the Game's Auction House:" switch and on any error.
+- **No CurseForge project and no release or upload workflow** until the
+  owner says it is ready. The TOC has no `X-Curse-Project-ID`.
+- **The bar and our auction house start on** when the addon is loaded (the
+  owner's pick, 2026-12-10, over "big features start off").
+
+## Keep the session small
+
+A session that fills up stops and its work is lost.
+
+- Checks, quiet: `python tools/runtests.py -q` (failures and the total;
+  `-q bar read` runs just the suites with those words in their name) and
+  `python tools/syntaxcheck.py -q`. They need `pip install lupa`.
+- `grep -n` first, then read 80 to 150 lines. Pipe long output through
+  `tail` or `cut -c1-160`.
+- Commit and push each step, so a new session can pick up from the branch.
+
+## Checking a change
+
+Before every PR, follow `.claude/skills/verify/SKILL.md`: a bug fix starts
+with a test that fails the way the game failed; act the steps out in the
+fake game (`tools/testenv.lua`, which also lays frames out from their
+anchors); run `python tools/check_house_rules.py` and
+`python tools/checklist_for_change.py`. For anything drawn, run
+`python tools/preview.py` and compare its pictures with the mockups. Every
+PR body ends with `Checked:` and `Not checked:` lines. After three failed
+rounds, stop and ask the owner.
+
+**As good in game as in the mockups** (the owner, 2026-12-10): a screen
+that looks worse in game than its mockup is not done. Before the owner is
+asked to approve a screen, an in-game screenshot from his PC is put side by
+side with its mockup and every place it falls short is fixed.
+
+## The look: smoked glass with a gold accent
+
+This addon has its own look, apart from the five addons' brown and gold:
+dark see-through smoked glass, thin bright edges, a faint sheen at the top,
+a soft shadow and one gold accent ("think advanced HUD, not a flat brown").
+Every color is a key in `UI/Theme.lua`; every piece is drawn by
+`UI/Glass.lua`; every texture is our own art written by
+`tools/make_glass_art.py`. Sizes in `UI/Theme.lua` are the mockups' 4K
+pixels turned into game units, so one number tunes them all. Edges are
+snapped to whole screen pixels (`Glass.Pixel`). No blur of the world behind
+a panel: the game can't draw it. No animation on rows or hovers.
+
+## Saved data
+
+`BlackthornesUIDB` (account wide). Never rename a saved variable or a key
+in it; a new key gets a default in `ns.DEFAULTS` (`Core/Init.lua`). A key
+written for a character is its GUID (`ns.PlayerKey()`); when the GUID can't
+be read, nothing is written. Window spots are kept in `windowSpots`.
+
+## Standing rules (from the five addons' CLAUDE.md)
+
+- **One key per character.** A character is its GUID in saved data, never
+  a name. A GUID the client won't read means write nothing.
+- **Mute All Sounds.** Every sound asks `ns.Muted()`, which reads the five
+  addons' shared board. `check_house_rules.py` flags one that does not.
+- **Writing for players.** Plain, warm, sixth grade. Short sentences. No
+  hype, no filler, no em-dashes, no questions to the reader. Labels in
+  Title Case ending in ":". The game's own font. Words wrap, never "...".
+  Never shorten a character's last name. A hover says only what the player
+  needs, in one sentence. Cut taglines, helper text and secondary labels.
+- **Plain prose everywhere** (the owner, 2026-11-21): notes, commits, PRs
+  and replies as well as player words. Say plainly what you mean, with no
+  stock figures of speech. Use a short word where one will do. Cut every
+  word you can, but keep the context the reader needs. Use the active
+  voice. Use everyday words or the reader's own term, not foreign phrases,
+  jargon or words made up during the work.
+- **No title plate across a window's top** (the owner, 2026-12-02): a window
+  names itself in plain words inside its top left corner.
+- **No red gems on a rim's ends** (the owner, 2026-11-22). The red close gem
+  (the X) stays.
+- **Settings use switches,** never check boxes.
+- **Clear to post.** Nothing is published or uploaded without the owner's
+  go-ahead. He tags releases himself.
+- **Keep his data safe.** Never commit saved variables, tokens or anything
+  from his machine (`tools/check_private_files.py` refuses them). Never ask
+  him to paste a key.
+- **Every reply that ships code says the PR is ready and whether the game
+  needs `/reload` or a full restart** (a restart when a file is added,
+  removed or renamed, or the TOC changes). Never merge or pull by hand on
+  github.com or GitHub Desktop.
+- **Smooth play first, never at the cost of looks.** Nothing polls on a
+  timer; readouts change on events, coalesced (`ns.Coalesce`). Skip hidden
+  frames. Re-lay the bar only when a readout's width or shown state changed.
+- **Made for Forever** (the owner, 2026-12-02): nothing sets Forever's
+  content apart as "Forever" or "Forever's own".
+- **The client is WoW: Forever** (`## Interface: 16001`, a retail engine,
+  classic classes). Read client values inside a pcall; register events
+  through `ns.RegisterEvent`. Never assume an API exists: check with
+  `/bui probe` and note it in `docs/FOREVER_API_FINDINGS.md`.
+- **The auction house** (from Tradeskills' findings): the throttled channel
+  is shared by every addon and the game's own window, so every search, buy,
+  post and cancel waits behind one gate (Tradeskills' `AHQueue` when it is
+  loaded, else ours). A post, buy, bid or cancel goes straight from the
+  player's click, never from a timer; a post that answers it needs a
+  confirm gets the confirm in the same click.
+
+## Rules every job follows
+
+These hold for every job in every addon, so a brief need not repeat them
+(the owner, 2026-12-06). Keep this section the same in all five files.
+
+- **These repos are public.** Code, notes, commits and PR titles, bodies
+  and comments never name the owner, a player or a data site. Write "the
+  owner". A PR has no "Requested by" line. The only other addons named are
+  TomTom, TradeSkillMaster and Auctionator.
+- **A bug fix ships with a test that fails without the fix,** and the test
+  stays as a guard (the owner, 2026-11-27).
+- **Fix and build PRs merge once the work is done and every check passes**
+  (the owner, 2026-12-01). A PR titled "Changelog for X.Y.Z" is a release:
+  never open or merge one before the owner's word.
+- **A new screen starts as a mockup,** drawn over a real game screenshot at
+  real size, and is built on the owner's yes. New player words need his
+  yes too.
+- **UI work starts with the `blackthornes-house-look` skill.**
+- **All six languages change together:** English, Deutsch, Français,
+  Español, Русский and 简体中文.
+- **Big features start switched off.** Never change a player's settings,
+  overwrite saved data, rename a saved variable or delete an item.
+- **Commit and push each step,** so a new session can pick up from the
+  branch.
+
+(Here the bar and our auction house start on: the owner's own pick for this
+addon, 2026-12-10.)

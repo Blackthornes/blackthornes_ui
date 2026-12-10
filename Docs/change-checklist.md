@@ -1,0 +1,69 @@
+# Change checklist
+
+Things to make sure of, each with what sets it off. Before a PR, run
+`python tools/checklist_for_change.py` and it prints only the items this
+change touches. Make sure of each one, or say in the PR why it does not
+apply.
+
+When something slips through anyway (a fix that passed the tests but not the
+game, a reviewer's catch), add an item here in the same PR as the fix, if the
+miss can be spotted from a diff. Take an item out when the code it guards is
+gone. Keep each item short.
+
+Fields: `Files` is matched against each changed path, `Lines` against each
+added or removed line (both are regular expressions; either one matching is
+enough). `Check` is what to make sure of. `Why` is the miss behind it.
+
+## A game frame
+Lines: (AuctionHouseFrame|BuffFrame|DebuffFrame|MinimapCluster|PlayerFrame|TargetFrame|UIWidget\w+)\s*[:.]\s*(Hide|Show|SetPoint|ClearAllPoints|SetParent|SetScale|SetSize)
+Check: Nothing hides, shows, moves or resizes a game frame. To put one out of
+  sight, UI/Veil.lua fades it and turns its mouse off, never in a fight.
+Why: Hide and Show on a game frame run its code as this addon and taint it
+  (the sisters' "never hide Blizzard frames" rule).
+
+## Reading a sister addon
+Files: ^Read/
+Lines: _G\.Blackthornes(Farmer|TS|Equipment|Pets|Butler)\b
+Check: Every read of a sister goes through its Read/<Addon>.lua file and
+  ns.Read.Call, inside a pcall. With the addon missing, its module not built,
+  a call renamed or a value secret, the readout hides and nothing errors.
+  A test covers each.
+Why: A sister's rename must break one file here, not the whole bar.
+
+## Dragging or placing a window
+Lines: StartMoving|StopMovingOrSizing|ClearAllPoints|KeepSpot|OnDragStart|OnDragStop
+Check: Nothing places the window while it is dragged, a spot is saved only
+  on the drop, and it stays on screen. The fake game cannot show a drag, so
+  the PR says "Not checked: dragging in game".
+Why: The sisters' one window snapped back under the cursor mid-drag.
+
+## A saved key
+Files: ^Core/Init\.lua$
+Lines: BlackthornesUIDB|DEFAULTS|db\.\w+\s*=
+Check: No saved key is renamed or dropped; a new one has a default in
+  ns.DEFAULTS. A key written for a character uses its GUID, and nothing is
+  written when the GUID can't be read.
+Why: Players keep their saves across updates.
+
+## Player words
+Lines: L\[|L\.Format\(
+Check: New words are ones the owner said yes to, in all six languages, plain
+  and warm, no em-dashes, no questions, no "...", labels in Title Case
+  ending in ":".
+Why: Standing rules for every Blackthornes addon.
+
+## The glass look
+Files: ^UI/(Theme|Glass)\.lua$|^tools/make_glass_art\.py$
+Check: Colors come from Theme keys, edges are snapped to whole screen
+  pixels, and the look still matches mockups 10, 11, 12 and 20 in
+  `python tools/preview.py`. The PR says "Not checked: in game" until the
+  owner's screenshot is compared.
+Why: The owner's rule: in game it must look as good as the mockups.
+
+## The auction house
+Files: ^(Logic|UI)/(Auction|AH|Gate|Veil)
+Check: Buying, bidding, posting and cancelling go straight from the
+  player's click, through the shared gate, never from a timer. The game's
+  own window comes back on the switch and on any error.
+Why: A send from a timer is refused by the game, and a stuck window leaves
+  the player unable to use the auction house.

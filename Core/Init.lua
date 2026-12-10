@@ -1,0 +1,378 @@
+-- Blackthornes UI -- Core/Init.lua
+-- The addon's namespace, events, saved data and slash command.
+--
+-- Blackthornes UI is the sixth Blackthornes addon: a glass bar along the top
+-- of the screen with the other five addons' numbers on it, and an auction
+-- house window of its own. It changes nothing in the other five. It reads
+-- their globals inside a pcall, one read file each (Read/), and when one is
+-- missing its numbers just don't show.
+--
+-- The client is WoW: Forever (## Interface: 16001), a retail engine. Every
+-- client value is read inside a pcall, and every event is registered through
+-- ns.RegisterEvent, since registering one the client does not know raises.
+
+local ADDON, ns = ...
+
+_G.BlackthornesUI = ns
+ns.ADDON = ADDON
+
+local L = ns.L
+
+--- The chat prefix, in the Theme's gold once UI/Theme.lua has loaded.
+local function Prefix()
+    local Theme = ns.Theme
+    local code = Theme and Theme.Code and ns.Try(Theme.Code, "accent")
+    return (code or "") .. "Blackthornes UI" .. (code and "|r" or "") .. ": "
+end
+
+--------------------------------------------------------------------------------
+-- Small helpers
+--------------------------------------------------------------------------------
+
+--- Calls fn(...) in a pcall and hands back its first value, or nil.
+function ns.Try(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, value = pcall(fn, ...)
+    if ok then return value end
+    return nil
+end
+
+--- A global function by name, or nil. Never raises.
+function ns.Global(name)
+    local value = rawget(_G, name)
+    return value
+end
+
+--- Calls a global function by name inside a pcall; all its values, or nil.
+function ns.CallGlobal(name, ...)
+    local fn = rawget(_G, name)
+    if type(fn) ~= "function" then return nil end
+    local results = { pcall(fn, ...) }
+    if not results[1] then return nil end
+    return unpack(results, 2, table.maxn(results))
+end
+
+function ns.Print(...)
+    local frame = rawget(_G, "DEFAULT_CHAT_FRAME")
+    if not frame then return end
+    local parts = {}
+    for i = 1, select("#", ...) do parts[#parts + 1] = tostring((select(i, ...))) end
+    pcall(frame.AddMessage, frame, Prefix() .. table.concat(parts, " "))
+end
+
+function ns.Debug(...)
+    if ns.db and ns.db.debug then ns.Print(...) end
+end
+
+--- Seconds since the client started, or 0 when it can't say.
+function ns.Now()
+    return tonumber(ns.CallGlobal("GetTime")) or 0
+end
+
+--------------------------------------------------------------------------------
+-- Modules
+--------------------------------------------------------------------------------
+
+ns.modules = {}
+ns.moduleOrder = {}
+
+--- A table that hears OnLoad (saved data is in) and OnLogin (the world is
+--- there), in the order the files were loaded.
+function ns.NewModule(name)
+    assert(type(name) == "string", "module name must be a string")
+    assert(not ns.modules[name], "two modules named " .. name)
+    local module = { moduleName = name }
+    ns.modules[name] = module
+    ns.moduleOrder[#ns.moduleOrder + 1] = module
+    ns[name] = module
+    return module
+end
+
+local function RunAll(method)
+    for _, module in ipairs(ns.moduleOrder) do
+        local fn = module[method]
+        if type(fn) == "function" then
+            local ok, err = pcall(fn, module)
+            if not ok then
+                local handler = ns.CallGlobal("geterrorhandler")
+                if type(handler) == "function" then pcall(handler, err) end
+            end
+        end
+    end
+end
+ns.RunAll = RunAll
+
+--------------------------------------------------------------------------------
+-- Events
+--------------------------------------------------------------------------------
+
+local eventFrame = CreateFrame("Frame", "BlackthornesUIEventFrame")
+ns.eventFrame = eventFrame
+
+local handlers = {}
+local unknown = {}
+
+--- Calls fn(event, ...) each time the event fires. Any number of handlers
+--- may share an event; one that raises does not stop the rest. Returns
+--- false when this client does not know the event.
+function ns.RegisterEvent(event, fn)
+    if type(fn) ~= "function" or type(event) ~= "string" then return false end
+    local list = handlers[event]
+    if not list then
+        if unknown[event] then return false end
+        local ok = pcall(eventFrame.RegisterEvent, eventFrame, event)
+        if not ok then
+            unknown[event] = true
+            return false
+        end
+        list = {}
+        handlers[event] = list
+    end
+    list[#list + 1] = fn
+    return true
+end
+
+--- Stops one handler hearing the event.
+function ns.UnregisterEvent(event, fn)
+    local list = handlers[event]
+    if not list then return end
+    for i = #list, 1, -1 do
+        if list[i] == fn then table.remove(list, i) end
+    end
+end
+
+--- Did this client know the event when it was registered?
+function ns.KnowsEvent(event)
+    return handlers[event] ~= nil and not unknown[event]
+end
+
+eventFrame:SetScript("OnEvent", function(_, event, ...)
+    local list = handlers[event]
+    if not list then return end
+    for i = 1, #list do
+        local fn = list[i]
+        if fn then
+            local ok, err = pcall(fn, event, ...)
+            if not ok then
+                local handler = ns.CallGlobal("geterrorhandler")
+                if type(handler) == "function" then pcall(handler, err) end
+            end
+        end
+    end
+end)
+
+--------------------------------------------------------------------------------
+-- Coalescing: a burst of events does the work once
+--------------------------------------------------------------------------------
+
+local pending = {}
+
+--- Runs fn once, `seconds` after the first ask under `key`. Asks that come
+--- while one is waiting are folded into it. Nothing repeats on a timer.
+function ns.Coalesce(key, seconds, fn)
+    if pending[key] then return false end
+    local timer = rawget(_G, "C_Timer")
+    if type(timer) ~= "table" or type(timer.After) ~= "function" then
+        pcall(fn)
+        return true
+    end
+    pending[key] = true
+    local ok = pcall(timer.After, seconds or 0, function()
+        pending[key] = nil
+        local done, err = pcall(fn)
+        if not done then
+            local handler = ns.CallGlobal("geterrorhandler")
+            if type(handler) == "function" then pcall(handler, err) end
+        end
+    end)
+    if not ok then
+        pending[key] = nil
+        pcall(fn)
+    end
+    return true
+end
+
+--- Is work waiting under `key`?
+function ns.IsPending(key)
+    return pending[key] == true
+end
+
+--------------------------------------------------------------------------------
+-- Mute All Sounds
+--------------------------------------------------------------------------------
+
+--- True while the player has every Blackthornes sound off. The state lives
+--- on the shared board the five addons keep (`_G.BlackthornesSharedChoices`,
+--- each addon's `muteSounds` and `muteSoundsAt`, the newest winning). This
+--- addon has no switch of its own for it.
+function ns.Muted()
+    local board = rawget(_G, "BlackthornesSharedChoices")
+    if type(board) ~= "table" then return false end
+    local readers = type(board.muteReaders) == "table" and board.muteReaders or {}
+    local on = type(board.mute) == "table" and board.mute.on == true
+    local newest = type(board.mute) == "table" and tonumber(board.mute.at) or 0
+    for _, read in pairs(readers) do
+        local ok, value, at = pcall(read)
+        at = tonumber(at)
+        if ok and at and at > newest then
+            newest = at
+            on = value == true
+        end
+    end
+    return on
+end
+
+--------------------------------------------------------------------------------
+-- The one playing
+--------------------------------------------------------------------------------
+
+--- The character playing, as its GUID, or nil when the client won't say.
+--- Nil means "not sure who is playing": write nothing for anyone.
+function ns.PlayerKey()
+    local ok, guid = pcall(function() return UnitGUID("player") end)
+    if not ok or type(guid) ~= "string" then return nil end
+    local plain = pcall(function() return guid .. "" end)
+    if not plain or guid == "" then return nil end
+    return guid
+end
+
+--------------------------------------------------------------------------------
+-- Saved data
+--------------------------------------------------------------------------------
+
+-- Never rename a key here: players' saves keep them.
+ns.DEFAULTS = {
+    debug = false,
+    bar = {
+        -- "Show the Bar:"
+        shown = true,
+        -- [readout key] = true when the player turned that readout off.
+        hidden = {},
+    },
+    -- "Use the Game's Auction House:"; ours is on unless this is ticked.
+    useGameAH = false,
+    -- Where each window was dragged: [key] = { point, relativePoint, x, y }.
+    windowSpots = {},
+    -- Auctions sold since the player last looked, per character GUID.
+    soldSeen = {},
+}
+
+local function Fill(target, defaults)
+    for key, value in pairs(defaults) do
+        if type(value) == "table" then
+            if type(target[key]) ~= "table" then target[key] = {} end
+            Fill(target[key], value)
+        elseif target[key] == nil then
+            target[key] = value
+        end
+    end
+end
+
+function ns.LoadSavedVariables()
+    local db = rawget(_G, "BlackthornesUIDB")
+    if type(db) ~= "table" then
+        db = {}
+        _G.BlackthornesUIDB = db
+    end
+    Fill(db, ns.DEFAULTS)
+    ns.db = db
+    return db
+end
+
+--- The account save, with every default filled in.
+function ns.DB()
+    return ns.db or ns.LoadSavedVariables()
+end
+
+--------------------------------------------------------------------------------
+-- Slash command
+--------------------------------------------------------------------------------
+
+ns.commands = {}
+
+--- /bui <name> runs fn(rest). With no name, /bui opens Settings.
+function ns.RegisterCommand(name, fn)
+    ns.commands[name] = fn
+end
+
+function ns.HandleSlash(input)
+    input = tostring(input or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    local name, rest = input:match("^(%S+)%s*(.*)$")
+    name = name and name:lower()
+    local fn = name and ns.commands[name]
+    if fn then
+        local ok, err = pcall(fn, rest)
+        if not ok then ns.Print(tostring(err)) end
+        return
+    end
+    if ns.Settings and ns.Settings.Toggle then
+        ns.Settings:Toggle()
+    end
+end
+
+_G.SLASH_BLACKTHORNESUI1 = "/bui"
+if type(rawget(_G, "SlashCmdList")) == "table" then
+    _G.SlashCmdList.BLACKTHORNESUI = ns.HandleSlash
+end
+
+--------------------------------------------------------------------------------
+-- Start up
+--------------------------------------------------------------------------------
+
+local loaded, loggedIn = false, false
+
+ns.RegisterEvent("ADDON_LOADED", function(_, name)
+    if name ~= ADDON or loaded then return end
+    loaded = true
+    ns.LoadSavedVariables()
+    RunAll("OnLoad")
+end)
+
+ns.RegisterEvent("PLAYER_LOGIN", function()
+    if loggedIn then return end
+    if not loaded then
+        loaded = true
+        ns.LoadSavedVariables()
+        RunAll("OnLoad")
+    end
+    loggedIn = true
+    RunAll("OnLogin")
+end)
+
+--------------------------------------------------------------------------------
+-- Window spots
+--------------------------------------------------------------------------------
+
+--- Lets the player drag `frame` and keeps where it was left, as
+--- db.windowSpots[key] = { point, relativePoint, x, y } (never rename).
+--- Puts it back there now when a spot is kept.
+function ns.KeepSpot(frame, key)
+    frame:SetMovable(true)
+    frame:SetClampedToScreen(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    frame:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local ok, point, _, relativePoint, x, y = pcall(self.GetPoint, self, 1)
+        local db = ns.DB()
+        if ok and point and db and type(db.windowSpots) == "table" then
+            db.windowSpots[key] = { point, relativePoint, x, y }
+        end
+    end)
+    local db = ns.DB()
+    local spot = db and type(db.windowSpots) == "table" and db.windowSpots[key]
+    if type(spot) == "table" and spot[1] then
+        frame:ClearAllPoints()
+        frame:SetPoint(spot[1], rawget(_G, "UIParent"), spot[2] or spot[1], tonumber(spot[3]) or 0, tonumber(spot[4]) or 0)
+        return true
+    end
+    return false
+end
+
+--- Has PLAYER_LOGIN run the modules yet?
+function ns.LoggedIn()
+    return loggedIn
+end
+
+ns.L = L

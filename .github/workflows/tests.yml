@@ -1,0 +1,55 @@
+name: Tests
+
+# Runs the addon's checks on every push and pull request. There is no release
+# or upload workflow: the owner says when the addon is ready.
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lua:
+    name: Lua syntax, logic tests and house checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install the Lua runtime the tests run against
+        run: pip install lupa
+
+      - name: Every .lua file parses
+        run: python tools/syntaxcheck.py
+
+      - name: Logic tests
+        run: python tools/runtests.py
+
+      - name: The art script writes what the addon loads
+        run: python tools/test_make_glass_art.py
+
+      - name: No saved variables, WTF folders, keys or .env files
+        run: python tools/check_private_files.py
+
+      - name: The package holds only the addon
+        run: |
+          mkdir -p .release/Blackthornes_UI
+          cp -r Blackthornes_UI.toc Core Locale UI Logic Read Media LICENSE .release/Blackthornes_UI/ 2>/dev/null || true
+          sed -i 's/@project-version@/0.0.0/' .release/Blackthornes_UI/Blackthornes_UI.toc
+          python tools/check_package.py .release/Blackthornes_UI
+
+      - name: Translations (warns only, never fails)
+        continue-on-error: true
+        run: python tools/check_locale.py
+
+      - name: New player words have a German line
+        run: |
+          git fetch --quiet --deepen=300 origin main:refs/remotes/origin/main || true
+          python tools/check_locale.py --new
+
+      - name: House rules on this change
+        run: |
+          git fetch --quiet --deepen=300 origin main:refs/remotes/origin/main || true
+          python tools/check_house_rules.py

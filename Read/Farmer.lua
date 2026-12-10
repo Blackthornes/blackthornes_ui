@@ -1,0 +1,129 @@
+--------------------------------------------------------------------------------
+-- Read/Farmer.lua: Farmer's numbers on the bar.
+--
+--   farmer.hour   gold an hour, the big readout (TrackerUI:PerHour(), nil
+--                 until the session has run a few minutes); a click shows
+--                 or hides Kills & Loot as Farmer's own switch does
+--   farmer.level  "Level 25 in 1h 04m" (XP:Summary(): level, cap, toLevel
+--                 in seconds), hidden at the cap; a click opens Grind to 60
+--
+-- Every call into Farmer is here and goes through ns.Read, inside a pcall.
+--------------------------------------------------------------------------------
+
+local _, ns = ...
+local L = ns.L
+local Read, Readouts, Glass, Theme = ns.Read, ns.Readouts, ns.Glass, ns.Theme
+
+local G = "BlackthornesFarmer"
+local Farmer = {}
+Read.Farmer = Farmer
+
+local function F() return _G[G] end
+
+function Farmer:Present()
+    return type(F()) == "table"
+end
+
+--- { perHour = copper|nil, nextLevel = n|nil, toLevelSeconds = n|nil }
+function Farmer:Values()
+    if not self:Present() then return nil end
+    local out = {}
+    local perHour = Read.Number(Read.Call(G, "TrackerUI.PerHour"))
+    if perHour and perHour >= 0 then out.perHour = math.floor(perHour) end
+    local summary = Read.Call(G, "XP.Summary")
+    pcall(function()
+        if type(summary) ~= "table" then return end
+        local level = Read.Number(summary.level)
+        local cap = Read.Number(summary.cap) or 60
+        local toLevel = Read.Number(summary.toLevel)
+        if level and level < cap and toLevel and toLevel > 0 then
+            out.nextLevel = level + 1
+            out.toLevelSeconds = toLevel
+        end
+    end)
+    return out
+end
+
+local function Words(key) return Read.Words(G, key) end
+
+--- Shows Kills & Loot, or hides it, as Farmer's own switch does.
+function Farmer:ToggleKillsAndLoot()
+    local f = F()
+    if not f then return end
+    local hidden = Read.Field(G, "db.trackerHidden") == true
+    Read.Call(G, "SettingsUI.SetTrackerShown", hidden)
+end
+
+--- Opens Farmer's window on a tab.
+function Farmer:OpenTab(tab)
+    if not self:Present() then return end
+    Read.Call(G, "UI.Show")
+    Read.Call(G, "UI.ShowTab", tab)
+end
+
+--- Opens the Grind tab on Grind to 60 (when that's switched on in Farmer).
+function Farmer:OpenGrindTo60()
+    if not self:Present() then return end
+    if Read.Call(G, "LevelUp.IsOn") then
+        Read.Call(G, "Grinding.SetGives", "levelup")
+    end
+    self:OpenTab("grind")
+end
+
+function Farmer:Windows()
+    if not self:Present() then return {} end
+    local list = {}
+    local function Add(label, open) list[#list + 1] = { label = label, open = open } end
+    local function Tab(key) return function() Farmer:OpenTab(key) end end
+    Add(Words("Search"), Tab("search"))
+    Add(Words("Rankings"), Tab("rankings"))
+    Add(Words("Grind"), Tab("grind"))
+    if Read.Call(G, "SavedFarms.On") then Add(Words("Farms"), Tab("farms")) end
+    Add(Words("Stats"), Tab("stats"))
+    if Read.Call(G, "ZoneBoard.IsOn") and Read.Field(G, "ZoneBoardUI") then
+        Add(Words("Zone Board"), function() Read.Call(G, "ZoneBoardUI.Toggle") end)
+    end
+    Add(Words("Kills & Loot"), function() Farmer:ToggleKillsAndLoot() end)
+    if Read.Field(G, "FishingPanel") then
+        Add(Words("Fishing"), function() Read.Call(G, "FishingPanel.Toggle") end)
+    end
+    return list
+end
+
+-- "%s an hour" with the coins in their colors and the words muted.
+local function AnHour(copper)
+    -- With gold to show, copper only makes the number longer.
+    if copper >= 10000 then copper = math.floor(copper / 100) * 100 end
+    local coins = Glass.Coins(copper)
+    if not coins then return nil end
+    local before, after = L["%s an hour"]:match("^(.-)%%s(.*)$")
+    if not before then return coins end
+    local function Muted(words) return words ~= "" and Theme.Paint("muted", words) or "" end
+    return Muted(before) .. coins .. Muted(after)
+end
+
+Readouts.Register({
+    key = "farmer.hour", group = "farmer", order = 1, big = true,
+    label = L["Kills & Loot:"],
+    read = function()
+        local v = Farmer:Values()
+        return v and v.perHour and AnHour(v.perHour) or nil
+    end,
+    hover = function() return Words("Kills & Loot") end,
+    click = function() Farmer:ToggleKillsAndLoot() end,
+    events = { "LOOT_CLOSED", "CHAT_MSG_MONEY", "CHAT_MSG_LOOT" },
+})
+
+Readouts.Register({
+    key = "farmer.level", group = "farmer", order = 2,
+    label = L["Grind to 60:"],
+    read = function()
+        local v = Farmer:Values()
+        if not (v and v.nextLevel) then return nil end
+        local time = ns.Duration(v.toLevelSeconds)
+        return time and L.Format("Level %d in %s", v.nextLevel, time) or nil
+    end,
+    hover = function() return Words("Grind to 60") end,
+    click = function() Farmer:OpenGrindTo60() end,
+    events = { "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP" },
+})

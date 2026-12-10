@@ -1,0 +1,116 @@
+-- Settings: one glass window of switches. Show the Bar, one per readout,
+-- and Use the Game's Auction House. /bui opens it.
+
+local env = dofile(lfs_cwd .. "/tools/testenv.lua")
+local suite = env.NewSuite("settings")
+
+local function Farmer()
+    _G.BlackthornesFarmer = {
+        L = setmetatable({}, { __index = function(_, k) return k end }),
+        TrackerUI = { PerHour = function() return 193000 end },
+        XP = { Summary = function() return { level = 24, cap = 60, toLevel = 3840 } end },
+    }
+end
+local ns = env.Load(nil, { before = Farmer })
+local Settings, Glass, Bar, Readouts = ns.Settings, ns.Glass, ns.Bar, ns.Readouts
+local db = ns.DB()
+
+suite.check("a fresh save shows the bar", db.bar.shown == true)
+local anyHidden = false
+for _ in pairs(db.bar.hidden) do anyHidden = true end
+suite.check("a fresh save shows every readout", not anyHidden)
+suite.check("a fresh save uses our auction house", db.useGameAH == false)
+
+-- The switch.
+local changed
+local switch = Glass.Switch(UIParent, "Test Switch:")
+switch.OnChange = function(on) changed = on end
+switch:SetOn(true)
+suite.check("a switch turned on is on", switch:IsOn() == true)
+suite.check("setting it doesn't call OnChange", changed == nil)
+switch:GetScript("OnClick")(switch)
+suite.check("a click turns it off", switch:IsOn() == false and changed == false)
+switch:GetScript("OnClick")(switch)
+suite.check("a click turns it on again", switch:IsOn() == true and changed == true)
+suite.check("the label is on the switch", env.Plain(switch.label._text) == "Test Switch:")
+
+-- /bui opens the window.
+ns.HandleSlash("")
+local frame = Settings.frame
+suite.check("/bui opens Settings", frame and frame:IsVisible())
+suite.check("the window names itself in its top left", env.HasText(frame, "Blackthornes UI"))
+local labels = {}
+for _, s in ipairs(Settings.switches) do labels[#labels + 1] = env.Plain(s.label._text) end
+local all = table.concat(labels, "|")
+suite.check("Show the Bar is first", labels[1] == "Show the Bar:", labels[1])
+suite.check("a switch per readout", all:find("Kills & Loot:", 1, true) and all:find("Grind to 60:", 1, true)
+    and all:find("Goblin Gold:", 1, true) and all:find("Craft Queue:", 1, true) and all:find("Sales:", 1, true)
+    and all:find("My Gear:", 1, true) and all:find("Pet:", 1, true) and all:find("Butler:", 1, true), all)
+suite.check("the auction house switch is last", labels[#labels] == "Use the Game's Auction House:", labels[#labels])
+for _, text in ipairs(labels) do
+    suite.check(text .. " ends in a colon", text:sub(-1) == ":")
+end
+
+local function Find(label)
+    for _, s in ipairs(Settings.switches) do
+        if env.Plain(s.label._text) == label then return s end
+    end
+end
+
+-- Show the Bar.
+local barSwitch = Find("Show the Bar:")
+suite.check("Show the Bar starts on", barSwitch:IsOn())
+barSwitch:GetScript("OnClick")(barSwitch)
+suite.check("off hides the bar", not Bar.frame:IsVisible() and db.bar.shown == false)
+
+-- It stays off after a reload.
+local saved = _G.BlackthornesUIDB
+local ns2 = env.Load(nil, { before = function() Farmer(); _G.BlackthornesUIDB = saved end })
+suite.check("off stays off after a reload", ns2.DB().bar.shown == false and not ns2.Bar.frame:IsVisible())
+ns2.DB().bar.shown = true
+ns2.Bar:Apply()
+
+-- One readout off.
+ns = ns2
+Settings, Readouts, db = ns2.Settings, ns2.Readouts, ns2.DB()
+Readouts:RefreshAll()
+local function Shown(key) local w = Readouts.widgets[key]; return w and w:IsVisible() end
+suite.check("both Farmer readouts show", Shown("farmer.hour") and Shown("farmer.level"))
+Settings:Toggle()
+local kl
+for _, s in ipairs(Settings.switches) do
+    if env.Plain(s.label._text) == "Kills & Loot:" then kl = s end
+end
+suite.check("Kills & Loot starts on", kl:IsOn())
+kl:GetScript("OnClick")(kl)
+suite.check("off hides that readout at once", not Shown("farmer.hour"))
+suite.check("and leaves the rest", Shown("farmer.level"))
+suite.check("saved by its key", db.bar.hidden["farmer.hour"] == true)
+kl:GetScript("OnClick")(kl)
+suite.check("on shows it again", Shown("farmer.hour") and db.bar.hidden["farmer.hour"] == nil)
+
+-- The auction house switch.
+local ah
+for _, s in ipairs(Settings.switches) do
+    if env.Plain(s.label._text) == "Use the Game's Auction House:" then ah = s end
+end
+suite.check("Use the Game's Auction House starts off", not ah:IsOn())
+ah:GetScript("OnClick")(ah)
+suite.check("on saves it", db.useGameAH == true)
+ah:GetScript("OnClick")(ah)
+
+-- The window's spot is kept after a drag.
+local win = Settings.frame
+win:GetScript("OnDragStart")(win)
+win:ClearAllPoints()
+win:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 120, -80)
+win:GetScript("OnDragStop")(win)
+local spot = db.windowSpots.settings
+suite.check("the spot is saved after a drag", spot and spot[1] == "TOPLEFT" and spot[3] == 120 and spot[4] == -80,
+    spot and table.concat({ tostring(spot[1]), tostring(spot[2]), tostring(spot[3]), tostring(spot[4]) }, " "))
+
+-- The close gem.
+win.close:GetScript("OnClick")(win.close)
+suite.check("the close gem closes it", not win:IsVisible())
+
+suite.done()

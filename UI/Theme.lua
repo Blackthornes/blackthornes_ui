@@ -1,0 +1,238 @@
+-- Blackthornes UI -- UI/Theme.lua
+-- Every color and size the glass look uses, in one place.
+--
+-- The look (the owner, 2026-12-10, mockups 10, 11, 12 and 20): dark
+-- see-through smoked glass with a thin bright edge, a faint sheen at the top,
+-- a soft shadow and one gold accent. Colors are the mockups' own values
+-- (their source is the mockup folder's src/glass.py). No other file names a
+-- color number: take a key from here.
+--
+-- Sizes are written as the mockups' 4K pixels and turned into game units by
+-- Theme.S, so the whole look is tuned in game with one number,
+-- PIXELS_PER_UNIT. At the owner's UI scale on his 4K screen one game unit is
+-- about 2.46 screen pixels (measured from his screenshot, where the
+-- Equipment quest panel, 250 units wide, spans 614 pixels). A player with
+-- another UI scale gets the bar bigger or smaller with the rest of the game.
+
+local _, ns = ...
+
+local Theme = {}
+ns.Theme = Theme
+
+Theme.PIXELS_PER_UNIT = 2.456
+
+--- Mockup pixels (at 4K) to game units.
+function Theme.S(px)
+    return px / Theme.PIXELS_PER_UNIT
+end
+local S = Theme.S
+
+local function Hex(hex, alpha)
+    hex = hex:gsub("#", "")
+    return {
+        tonumber(hex:sub(1, 2), 16) / 255,
+        tonumber(hex:sub(3, 4), 16) / 255,
+        tonumber(hex:sub(5, 6), 16) / 255,
+        alpha or 1,
+    }
+end
+
+local function RGB(r, g, b, alpha)
+    return { r / 255, g / 255, b / 255, alpha or 1 }
+end
+
+local WHITE, BLACK = 1, 0
+
+local function White(alpha) return { WHITE, WHITE, WHITE, alpha } end
+local function Black(alpha) return { BLACK, BLACK, BLACK, alpha } end
+
+Theme.colors = {
+    -- The glass body: a top-to-bottom gradient through a middle stop at 55%.
+    bodyTop = RGB(30, 35, 43),
+    bodyMid = RGB(13, 16, 20),
+    bodyBottom = RGB(9, 11, 14),
+    -- Panels and drop-downs; big windows (the auction house) are less
+    -- see-through so their words stay easy to read.
+    bodyAlpha = 0.88,
+    bodyMidAlpha = 0.86,
+    bigAlpha = 0.95,
+    bigMidAlpha = 0.94,
+
+    edge = White(0.13),         -- the thin bright edge
+    edgeInner = White(0.12),    -- a line just inside the top edge
+    edgeDark = Black(0.35),     -- a dark line just inside the edge
+    sheen = White(0.055),       -- the light at the top, fading to nothing
+    shadow = Black(0.55),       -- the soft shadow under a panel
+
+    accent = Hex("#E6BC5C"),    -- gold
+    accentHi = Hex("#FFE2A0"),  -- bright gold: picked tabs, the main button
+    ink = Hex("#1C1505"),       -- dark words on a gold button
+
+    text = Hex("#EEF1F4"),      -- values
+    muted = Hex("#8E99A6"),     -- second words
+    label = Hex("#C9D0D7"),     -- form labels and the category list
+    subLabel = Hex("#AEB7C1"),  -- subcategories
+    tab = Hex("#8E99A6"),       -- a tab not picked
+    buttonText = Hex("#E8ECEF"),
+    good = Hex("#55E08F"),
+    bad = Hex("#FF6B5E"),
+
+    -- Money numbers, beside the game's own coin icons.
+    gold = Hex("#FFD86B"),
+    silver = Hex("#E3E6EA"),
+    copper = Hex("#F0A068"),
+
+    -- The bar along the top of the screen.
+    barTop = RGB(26, 31, 38, 0.86),
+    barBottom = RGB(9, 11, 14, 0.80),
+    barSheen = White(0.06),
+    barDivider = White(0.12),
+    xpBack = White(0.06),
+    rested = RGB(150, 170, 255, 0.45),
+
+    -- Lists.
+    rowAlt = White(0.022),      -- every other row
+    rowLine = White(0.05),      -- the line under each row
+    rowHover = White(0.06),     -- under the mouse, with a gold edge
+    rowHoverEdge = { 230 / 255, 188 / 255, 92 / 255, 0.35 },
+    rowPickedFrom = { 230 / 255, 188 / 255, 92 / 255, 0.24 },
+    rowPickedTo = { 230 / 255, 188 / 255, 92 / 255, 0.04 },
+    headingLine = { 230 / 255, 188 / 255, 92 / 255, 0.30 },
+    pane = White(0.03),
+    paneEdge = White(0.07),
+    scrollThumb = White(0.22),
+
+    -- Buttons and boxes.
+    buttonTop = White(0.09),
+    buttonBottom = White(0.03),
+    buttonEdge = White(0.16),
+    buttonHover = White(0.05),
+    pickedTop = { 230 / 255, 188 / 255, 92 / 255, 0.35 },
+    pickedBottom = { 230 / 255, 188 / 255, 92 / 255, 0.12 },
+    pickedEdge = { 230 / 255, 188 / 255, 92 / 255, 0.8 },
+    mainGlow = { 230 / 255, 188 / 255, 92 / 255, 0.35 },
+    input = Black(0.38),
+    inputEdge = White(0.13),
+    inputFocus = { 230 / 255, 188 / 255, 92 / 255, 0.75 },
+    inputRing = { 230 / 255, 188 / 255, 92 / 255, 0.12 },
+    inputShade = Black(0.4),
+
+    -- The close and fold gems.
+    closeFill = RGB(200, 60, 52, 0.85),
+    closeEdge = RGB(255, 120, 110, 0.6),
+    foldFill = White(0.06),
+    foldEdge = White(0.2),
+    gemMark = Hex("#FFFFFF"),
+    foldMark = Hex("#CFD6DC"),
+
+    disabled = { 0.55, 0.58, 0.62, 1 },
+}
+
+Theme.sizes = {
+    -- Words, in game font sizes.
+    font = S(22),           -- the bar and small words
+    fontBig = S(27),        -- gold an hour on the bar
+    fontRow = S(25),        -- list rows and form words
+    fontSmall = S(20),
+    fontHeading = S(22),    -- column headings
+    fontTab = S(27),
+    fontTitle = S(30),      -- a window's name in its top left corner
+    fontButton = S(24),
+    fontItem = S(36),       -- the item picked, beside its icon
+
+    -- The bar.
+    bar = S(56),
+    barSheen = S(28),
+    barFade = S(180),       -- the right end fades out over this width
+    emblemCell = S(56),
+    emblem = S(30),
+    readoutPad = S(22),
+    readoutGap = S(8),      -- between a number and its second words
+    groupPad = S(6),
+    dividerInset = S(14),
+    xpLine = S(3),
+
+    -- The emblem's menu and its flyout (mockup 03).
+    menuWidth = S(330),
+    flyoutWidth = S(300),
+    menuRow = S(44),
+    fontMenu = S(20),
+    menuIcon = S(26),
+    menuArrow = S(16),
+    menuGap = S(8),
+
+    -- Settings.
+    settingsWidth = S(820),
+    switchRow = S(54),
+    switchWidth = S(64),
+    switchHeight = S(32),
+    switchKnob = S(24),
+    windowPad = S(28),
+    titleTop = S(20),
+    pickedLine = S(2),
+    pickedInset = S(10),
+
+    -- Panels.
+    radius = S(10),
+    radiusSmall = S(7),
+    sheen = S(120),
+    shadowReach = S(60),    -- how far the shadow spreads past the edge
+    shadowDrop = S(22),     -- how far it sits below the panel
+
+    -- Lists and controls.
+    row = S(54),
+    heading = S(50),
+    rowPad = S(18),
+    icon = S(42),
+    button = S(52),
+    buttonPad = S(28),
+    input = S(52),
+    inputPad = S(18),
+    gem = S(40),
+    scrollWidth = S(5),
+    pickedEdge = S(3),
+    tabLine = S(3),
+}
+
+--- r, g, b, a of a color key. An unknown key is white, so a typo shows.
+function Theme.Unpack(key)
+    local color = Theme.colors[key]
+    if type(color) ~= "table" then return 1, 1, 1, 1 end
+    return color[1], color[2], color[3], color[4] or 1
+end
+
+--- The color as a "|cffRRGGBB" code, for words inside a line.
+function Theme.Code(key)
+    local r, g, b = Theme.Unpack(key)
+    return ("|cff%02x%02x%02x"):format(math.floor(r * 255 + 0.5),
+        math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5))
+end
+
+--- Words in a color, closed again.
+function Theme.Paint(key, text)
+    return Theme.Code(key) .. tostring(text) .. "|r"
+end
+
+--- The game's own font: the one this client draws its words in, so Russian
+--- and Chinese clients get their letters.
+function Theme.FontPath()
+    local path = rawget(_G, "STANDARD_TEXT_FONT")
+    if type(path) == "string" and path ~= "" then return path end
+    return "Fonts\\FRIZQT__.TTF"
+end
+
+--- Sets a font string to the game's font at `size` (game units) and a color.
+function Theme.Font(fs, size, colorKey, flags)
+    if type(fs) ~= "table" then return fs end
+    local ok = pcall(fs.SetFont, fs, Theme.FontPath(), size or Theme.sizes.font, flags or "")
+    if not ok then pcall(fs.SetFontObject, fs, "GameFontHighlight") end
+    if colorKey then fs:SetTextColor(Theme.Unpack(colorKey)) end
+    return fs
+end
+
+--- Where the addon's own art lives.
+Theme.MEDIA = "Interface\\AddOns\\Blackthornes_UI\\Media\\"
+
+function Theme.Media(name)
+    return Theme.MEDIA .. name
+end
