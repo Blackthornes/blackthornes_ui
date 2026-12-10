@@ -48,7 +48,7 @@ end
 
 --- The item's link, for a modified click, or nil.
 function Buy:Link(data)
-    local _, link = ns.CallGlobal("GetItemInfo", data.itemID)
+    local _, link = ns.ItemInfo(data.itemID)
     return type(link) == "string" and link or nil
 end
 
@@ -160,7 +160,7 @@ function Buy:SearchItems(itemIDs)
     self.category = nil
     self.autoPick = #itemIDs == 1 and itemIDs[1] or nil
     if self.box then
-        local name = #itemIDs == 1 and ns.CallGlobal("GetItemInfo", itemIDs[1]) or nil
+        local name = #itemIDs == 1 and ns.ItemInfo(itemIDs[1]) or nil
         self.box:SetText(name or "")
         self.box:ClearFocus()
     end
@@ -186,7 +186,7 @@ function Buy:ShowTaken(claim)
     self.autoPick = claim.itemID or (items and #items == 1 and items[1]) or nil
     if self.box then
         local name = claim.name
-        if not name and self.autoPick then name = ns.CallGlobal("GetItemInfo", self.autoPick) end
+        if not name and self.autoPick then name = ns.ItemInfo(self.autoPick) end
         self.box:SetText(type(name) == "string" and name or "")
         self.box:ClearFocus()
     end

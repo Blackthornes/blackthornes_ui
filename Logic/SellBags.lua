@@ -46,7 +46,7 @@ local function Location(bag, slot)
 end
 
 local function NameFrom(link)
-    local name = ns.CallGlobal("GetItemInfo", link)
+    local name = ns.ItemInfo(link)
     if type(name) == "string" and name ~= "" then return name end
     return type(link) == "string" and link:match("%[(.-)%]") or nil
 end

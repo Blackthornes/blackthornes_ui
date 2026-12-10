@@ -35,14 +35,9 @@ local BUTTON = S(52)
 local GAP = S(26)
 
 local function ItemInfo(itemID)
-    local name, link, quality = ns.CallGlobal("GetItemInfo", itemID)
-    local item = rawget(_G, "C_Item")
-    local icon
-    if type(item) == "table" and type(item.GetItemIconByID) == "function" then
-        local ok, value = pcall(item.GetItemIconByID, itemID)
-        if ok then icon = value end
-    end
-    return name, quality, icon, link
+    local name, link, quality = ns.ItemInfo(itemID)
+    if not name then ns.WaitForItem("snipe", itemID) end
+    return name, quality, ns.ItemIcon(itemID), link
 end
 
 local function QualityColor(quality)
@@ -505,6 +500,11 @@ end
 function Snipe:DrawSoon()
     ns.Coalesce("auctionSnipe.draw", 0.05, function() Snipe:Draw() end)
 end
+
+-- A name the game loads late takes the place of "that item".
+ns.OnItemLoaded("snipe", function()
+    if Snipe.finds and Window():Showing("snipe") then Snipe.finds:Refresh() end
+end)
 
 -- Hooked once each (the same function, so never added twice).
 local function Moved()

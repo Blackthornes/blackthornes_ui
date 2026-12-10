@@ -96,15 +96,24 @@ function fake.Install(env)
     }
     _G.AuctionCategories[3].flags = { WOW_TOKEN_FLAG = true }
 
-    _G.GetItemInfo = function(item)
-        local id = tonumber(item) or tonumber(tostring(item):match("item:(%d+)"))
-        local info = id and fake.info[id]
-        if not info then return nil end
-        return info.name, "|cffffffff|Hitem:" .. id .. "|h[" .. info.name .. "]|h|r", info.quality,
-            1, 1, "Trade Goods", "Metal & Stone", 20, "", info.icon, info.vendor
-    end
+    -- Forever has no GetItemInfo global: only C_Item's. An item in
+    -- fake.unloaded answers nil until fake.LoadItem(id), as the game does
+    -- before it has loaded one; asking records a load request.
+    fake.unloaded = {}
+    fake.loadAsked = {}
+    _G.GetItemInfo = nil
     _G.C_Item = {
-        GetItemInfo = _G.GetItemInfo,
+        GetItemInfo = function(item)
+            local id = tonumber(item) or tonumber(tostring(item):match("item:(%d+)"))
+            local info = id and fake.info[id]
+            if not info or fake.unloaded[id] then return nil end
+            return info.name, "|cffffffff|Hitem:" .. id .. "|h[" .. info.name .. "]|h|r", info.quality,
+                1, 1, "Trade Goods", "Metal & Stone", 20, "", info.icon, info.vendor
+        end,
+        RequestLoadItemDataByID = function(item)
+            local id = tonumber(item) or tonumber(tostring(item):match("item:(%d+)"))
+            if id then fake.loadAsked[id] = (fake.loadAsked[id] or 0) + 1 end
+        end,
         GetItemIconByID = function(id) return fake.info[id] and fake.info[id].icon end,
         GetItemQualityColor = function(q)
             local c = ITEM_QUALITY_COLORS[q] or ITEM_QUALITY_COLORS[1]
@@ -246,6 +255,12 @@ end
 
 --- The player talks to the auctioneer: the game shows its window, then
 --- tells every addon.
+--- The game finishes loading an item: it answers, and says so.
+function fake.LoadItem(id, success)
+    fake.unloaded[id] = nil
+    fake.env.Fire("GET_ITEM_INFO_RECEIVED", id, success ~= false)
+end
+
 function fake.Open()
     _G.AuctionHouseFrame._shown = true
     fake.env.Fire("AUCTION_HOUSE_SHOW")

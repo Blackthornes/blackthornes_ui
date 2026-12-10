@@ -92,7 +92,7 @@ local function Named(row, info)
         row.name, row.quality, row.icon = keyInfo.itemName, keyInfo.quality, keyInfo.iconFileID
     end
     if not row.name and info.itemLink then
-        local name, _, quality, _, _, _, _, _, _, icon = ns.CallGlobal("GetItemInfo", info.itemLink)
+        local name, _, quality, _, _, _, _, _, _, icon = ns.ItemInfo(info.itemLink)
         row.name = name or (type(info.itemLink) == "string" and info.itemLink:match("%[(.-)%]")) or nil
         row.quality, row.icon = row.quality or quality, row.icon or icon
     end

@@ -177,7 +177,7 @@ end
 --- show (ItemTooltip:AuctionValue), in copper, or nil. Grey items have none.
 function TS:AuctionValue(itemID, link)
     if not (self:Present() and type(itemID) == "number") then return nil end
-    local quality = select(3, ns.CallGlobal("GetItemInfo", link or itemID))
+    local quality = select(3, ns.ItemInfo(link or itemID))
     if quality == 0 then return nil end
     local value = Read.Number(Read.Call(G, "ItemTooltip.AuctionValue", itemID, link))
     if not value or value <= 0 then return nil end
