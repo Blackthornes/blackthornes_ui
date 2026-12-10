@@ -28,6 +28,8 @@ local S = Theme.S
 local NAME = "BlackthornesUIAuctionHouse"
 Window.WIDTH, Window.HEIGHT = S(2880), S(1180)
 Window.FOLDED = S(80)
+-- The header buttons line up from here, left of the three gems.
+local HEADER_RIGHT = S(176)
 
 Window.defs = {}
 Window.order = {}
@@ -149,6 +151,28 @@ function Window:Build()
     fold:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(68), -S(16))
     frame.fold = fold
 
+    -- See-Through, as the five addons' panels have it: the glass thins
+    -- while the mouse is away from the window. Its gem sits left of fold.
+    self.see = Glass.SeeThrough({
+        key = "auction",
+        fade = function(k) frame:SetGlassFade(k) end,
+        over = function() return frame:IsMouseOver() end,
+        words = function() return frame end,
+        changed = function()
+            if ns.Settings and ns.Settings.Refresh then ns.Settings:Refresh() end
+        end,
+    })
+    self.see:Hook(frame)
+    local see = Glass.SeeGem(frame, self.see)
+    see:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(118), -S(16))
+    frame.seeGem = see
+    -- Every piece that takes the mouse says when it comes and goes; pages
+    -- built later are hooked when picked (SelectTab).
+    frame:HookScript("OnShow", function(self)
+        Window.see:HookAll(self)
+        Window.see:Apply()
+    end)
+
     -- Scan, when Tradeskills' scan can be started from here. It reads Cancel
     -- while a scan runs, at one width so nothing beside it moves.
     local scan = Glass.Button(frame, L["Cancel"], { onClick = function()
@@ -160,7 +184,7 @@ function Window:Build()
     scan:SetLabel(L["Scan"])
     scan.fixedWidth = math.max(cancelWidth, scan:GetWidth())
     scan:SetLabel(L["Scan"])
-    scan:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(126), -S(12))
+    scan:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -HEADER_RIGHT, -S(12))
     scan:HookScript("OnEnter", function(self)
         local tip = rawget(_G, "GameTooltip")
         local words = ns.Read.Tradeskills and ns.Try(ns.Read.Tradeskills.ScanHover, ns.Read.Tradeskills)
@@ -300,7 +324,7 @@ function Window:LayHeader()
         if last then
             button:SetPoint("TOPRIGHT", last, "TOPLEFT", -S(16), 0)
         else
-            button:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(126), -S(12))
+            button:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -HEADER_RIGHT, -S(12))
         end
         last = button
     end
@@ -314,7 +338,7 @@ function Window:LayHeader()
         if last then
             piece:SetPoint("TOPRIGHT", last, "TOPLEFT", -S(24), 0)
         else
-            piece:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(126), -S(12))
+            piece:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -HEADER_RIGHT, -S(12))
         end
     end
 end
@@ -526,6 +550,7 @@ function Window:SelectTab(key)
         page:Show()
         if def.show then def.show(page) end
     end
+    if self.see then self.see:HookAll(page) end
     self:WheelSoon()
 end
 

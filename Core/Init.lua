@@ -337,6 +337,10 @@ ns.DEFAULTS = {
     },
     -- "Use the Game's Auction House:"; ours is on unless this is ticked.
     useGameAH = false,
+    -- "See-Through:" for the bar and our auction house: 0 (Off) to 3 (Most).
+    seeThrough = { bar = 0, auction = 0 },
+    -- The level each round See-Through gem goes back to: More until picked.
+    seeThroughLast = { bar = 2, auction = 2 },
     -- Where each window was dragged: [key] = { point, relativePoint, x, y }.
     windowSpots = {},
     -- Auctions sold since the player last looked, per character GUID.

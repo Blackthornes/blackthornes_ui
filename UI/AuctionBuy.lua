@@ -70,6 +70,7 @@ end
 --- Searches with the words, the category, the filters and the sort.
 function Buy:Search()
     self.favoritesPicked = false
+    self.forList = false
     if self.box then self.box:ClearFocus() end
     Search:Browse(self:Query())
     self:DrawCategories()
@@ -79,6 +80,7 @@ end
 --- Searches the player's favorites.
 function Buy:SearchFavorites()
     self.favoritesPicked = true
+    self.forList = false
     self.category = nil
     Search:Favorites(self.sort)
     self:DrawCategories()
@@ -115,31 +117,48 @@ local function SortRows(rows, sort)
     end)
 end
 
---- Redraws the results from our copy of the last search.
+-- A Tradeskills list's search: has the list all it needs of this item now
+-- (bought here, or in the bags), as Tradeskills counts it?
+local function Covered(ts, itemID)
+    local needed = ts:StillNeeded(itemID)
+    return needed ~= nil and needed < 1
+end
+
+--- Redraws the results from our copy of the last search. After a Tradeskills
+--- list's search, an item the list has all it needs of drops off, so no
+--- extras are bought.
 function Buy:Redraw()
     local list = self.results
     if not list then return end
     local ts = TS()
     local hasValue = ts ~= nil and ts:Present()
     list:ShowColumn("value", hasValue)
-    local rows = {}
-    for i, row in ipairs(Search:Results()) do
-        row.value = hasValue and ts:Price(row.itemID) or nil
-        row.percent = nil
-        if row.value and row.price then row.percent = math.floor(row.price / row.value * 100 + 0.5) end
-        row.favorite = Search:IsFavorite(row.itemKey)
-        rows[i] = row
+    local rows, covered, pickedGone = {}, 0, false
+    for _, row in ipairs(Search:Results()) do
+        if self.forList and hasValue and Covered(ts, row.itemID) then
+            covered = covered + 1
+            if self.picked and self.picked.itemID == row.itemID then pickedGone = true end
+        else
+            row.value = hasValue and ts:Price(row.itemID) or nil
+            row.percent = nil
+            if row.value and row.price then row.percent = math.floor(row.price / row.value * 100 + 0.5) end
+            row.favorite = Search:IsFavorite(row.itemKey)
+            rows[#rows + 1] = row
+        end
     end
     if self.localSort then SortRows(rows, self.localSort) end
     local state = Search:State()
     if state == "waiting" then
         list.emptyText = L["Searching"]
+    elseif state == "done" and #rows == 0 and covered > 0 then
+        list.emptyText = ts:Words("That's everything on the list.")
     elseif state == "done" then
         list.emptyText = L["Nothing found."]
     else
         list.emptyText = nil
     end
     list:SetData(state == "waiting" and {} or rows)
+    if pickedGone then self:Pick(nil) end
     -- A shopping list's Search: its item opens in the pane once it is found.
     if self.autoPick and state == "done" then
         local want = self.autoPick
@@ -151,12 +170,14 @@ function Buy:Redraw()
 end
 
 --- Searches for exactly these items on Buy (a shopping list's Search and
---- Search All). One item opens in the pane once it is found.
-function Buy:SearchItems(itemIDs)
+--- Search All). One item opens in the pane once it is found. `forList`: the
+--- search is for a Tradeskills list, so what it has all of drops off.
+function Buy:SearchItems(itemIDs, forList)
     if type(itemIDs) ~= "table" or #itemIDs == 0 then return false end
     local window = ns.AuctionWindow
     if window.current ~= "buy" then window:SelectTab("buy") end
     self.favoritesPicked = false
+    self.forList = forList == true
     self.category = nil
     self.autoPick = #itemIDs == 1 and itemIDs[1] or nil
     if self.box then
@@ -180,6 +201,9 @@ function Buy:ShowTaken(claim)
     if window.folded then window:SetFolded(false) end
     if window.current ~= "buy" then window:SelectTab("buy") end
     self.favoritesPicked = false
+    -- Tradeskills says what each search is for (BuyQuantity:Want), afresh
+    -- every time: only an item one of its lists wants can drop off.
+    self.forList = true
     self.category = nil
     self.localSort = nil
     local items = claim.items
@@ -545,10 +569,23 @@ function Buy:OnLoad()
         end
         if Window():Showing("buy") then Buy:Redraw() end
     end
+    -- After a list's search: a buy, or the bags filling, may cover an item.
+    -- Tradeskills counts the buy on the same event, so ours looks a moment on.
+    local function Recount()
+        if not (Buy.forList and Window():Showing("buy")) then return end
+        ns.Coalesce("auctionBuy.recount", 0.2, function()
+            if Buy.forList and Window():Showing("buy") then Buy:Redraw() end
+        end)
+    end
+    for _, event in ipairs({ "COMMODITY_PURCHASE_SUCCEEDED", "AUCTION_HOUSE_PURCHASE_COMPLETED",
+        "BAG_UPDATE_DELAYED" }) do
+        ns.RegisterEvent(event, Recount)
+    end
     ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function()
         Buy.askedThisVisit = false
         Buy.picked = nil
         Buy.favoritesPicked = false
+        Buy.forList = false
         if Buy.menu then Buy.menu:Hide() end
     end)
 end

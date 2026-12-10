@@ -99,12 +99,38 @@ _G.GOLD_AMOUNT_SYMBOL = nil
 local long = "Использовать аукционный дом игры"
 local button = Glass.Button(UIParent, long)
 suite.check("a button is wider than its words", button:GetWidth() > button.label:GetStringWidth())
+-- Bronze Plate in glass: dark faces with gold words, the main one bronze,
+-- never solid gold (the owner, 2026-12-10).
+local function Same(color, key)
+    local want = C[key]
+    return color and math.abs(color[1] - want[1]) < 1e-6 and math.abs(color[2] - want[2]) < 1e-6
+        and math.abs(color[3] - want[3]) < 1e-6
+end
+suite.check("a plain button has a dark face", Same(button.glass.topStrip._color, "plateTop"))
+suite.check("and gold words", Same(button.label._textColor, "accent"))
+suite.check("with a shadow under them", button.label._shadowColor and button.label._shadowColor[4] == 1)
+button:GetScript("OnEnter")(button)
+suite.check("under the mouse its edge lights gold", Same(button.glass.edges[#button.glass.edges]._color, "accent"))
+suite.check("and its words brighten", Same(button.label._textColor, "accentHi"))
+button:GetScript("OnLeave")(button)
+suite.check("then go back", Same(button.label._textColor, "accent")
+    and Same(button.glass.edges[#button.glass.edges]._color, "buttonEdge"))
 local main = Glass.Button(UIParent, "Buy Now", { main = true })
-suite.check("the main button is gold", main.glass.topStrip._color[1] == C.accentHi[1])
-suite.check("the main button has dark words", main.label._textColor[1] == C.ink[1])
-suite.check("the main button glows", main.glow and #main.glow > 0)
+suite.check("the main button is bronze", Same(main.glass.topStrip._color, "bronzeTop"))
+local face = main.glass.topStrip._color
+suite.check("not solid gold", face[1] < 0.5 and face[2] < 0.5 and face[3] < 0.5, face[1])
+suite.check("with bright gold words", Same(main.label._textColor, "accentHi"))
+suite.check("and no glow round it", main.glow == nil)
+main:GetScript("OnEnter")(main)
+suite.check("its face lights under the mouse", Same(main.glass.topStrip._color, "bronzeLitTop"))
+main:GetScript("OnLeave")(main)
+suite.check("and goes back", Same(main.glass.topStrip._color, "bronzeTop"))
 main:Disable()
 suite.check("a disabled button greys its words", main.label._textColor[1] == C.disabled[1])
+main:Enable()
+local switch = Glass.Switch(UIParent, "Test:")
+switch:SetOn(true)
+suite.check("a switch that is on is bronze, not solid gold", Same(switch.track.glass.topStrip._color, "bronzeTop"))
 
 -- Rows.
 local row1 = Glass.Row(UIParent, 1)
