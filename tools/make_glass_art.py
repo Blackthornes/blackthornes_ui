@@ -13,10 +13,9 @@ What each one is for (see UI/Glass.lua):
 - corner_fill: a quarter disc, the rounded corner of a panel's body.
 - corner_edge10, corner_edge7: the 1-pixel edge round a corner, for corners
   of 10 and 7 screen pixels (at 4K).
-- shadow_corner, shadow_edge_h, shadow_edge_v: a blurred box, cut into a
-  corner and two edges, for the soft shadow under a panel and the glow under
-  a gold button. Each reaches two blur widths out from the box edge and two
-  in, so the same pieces serve any blur size.
+- shadow_corner: the corner of a blurred box, reaching two blur widths out
+  from the box edge and two in. Parts of it make the soft shadow under a
+  panel and the glow round a gold button, at any blur size.
 - bump_v, bump: a soft bump across a strip and a round one, for the glow
   under a thin gold line and its ends.
 - disc, ring, gem_shade: round gems (close, fold) and the switch knob.
@@ -145,8 +144,6 @@ def make_all():
     # Blurred box pieces. The corner's outside is its top left.
     art["shadow_corner"] = (64, 64, render(
         64, 64, lambda x, y: shadow_g(x / 64) * shadow_g(y / 64)))
-    art["shadow_edge_h"] = (64, 8, render(64, 8, lambda x, y: shadow_g(x / 64)))
-    art["shadow_edge_v"] = (8, 64, render(8, 64, lambda x, y: shadow_g(y / 64)))
 
     # A soft bump across a strip, and a round one, for glows under thin
     # gold lines (a picked tab, the XP line) and their ends.

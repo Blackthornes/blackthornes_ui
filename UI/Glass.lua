@@ -302,54 +302,69 @@ end
 
 --- A soft shadow (or glow) round `frame`, drawn behind it: a box the size
 --- of the frame, `drop` units lower, blurred by `sigma` units, in `key`.
---- Nothing is drawn under the middle of the frame. Returns the pieces.
+--- Like a web page's box shadow, nothing is drawn under the frame itself, so
+--- the world seen through the glass is not darkened.
+---
+--- The blur is our blurred-box corner texture (two blur widths each side of
+--- the box edge). The ground round the frame is cut into cells where each
+--- direction either fades or stays flat, and each cell shows the matching
+--- part of the texture. Every cell is anchored to the frame's edges, so it
+--- follows the frame as it grows. The frame should be at least four blur
+--- widths across and four plus the drop tall.
 function Glass.Halo(frame, key, sigma, drop, layer, sublevel)
     local reach = 2 * sigma
-    local size = 2 * reach
     drop = drop or 0
     local r, g, b, a = Color(key)
     local pieces = {}
-    local function Tex()
-        local tex = frame:CreateTexture(nil, layer or "BACKGROUND", nil, sublevel or -8)
-        pieces[#pieces + 1] = tex
-        return tex
+
+    -- Where the shading reads its texture, from how far a point is inside
+    -- the box edge (negative outside): 0 far outside, 1 well inside.
+    local function U(inside)
+        inside = math.max(-reach, math.min(reach, inside))
+        return (inside / sigma + 2) / 4
     end
 
-    local corners = {
-        { "TOPLEFT", -reach, reach - drop, 0, 1, 0, 1 },
-        { "TOPRIGHT", reach, reach - drop, 1, 0, 0, 1 },
-        { "BOTTOMLEFT", -reach, -reach - drop, 0, 1, 1, 0 },
-        { "BOTTOMRIGHT", reach, -reach - drop, 1, 0, 1, 0 },
+    -- Cells across: offsets from the frame's left or right edge, with how
+    -- far inside the box each end is. The middle cell is flat.
+    local across = {
+        { "LEFT", -reach, "LEFT", 0, -reach, 0, false },
+        { "LEFT", 0, "LEFT", reach, 0, reach, true },
+        { "LEFT", reach, "RIGHT", -reach, reach, reach, true },
+        { "RIGHT", -reach, "RIGHT", 0, reach, 0, true },
+        { "RIGHT", 0, "RIGHT", reach, 0, -reach, false },
     }
-    local made = {}
-    for i, c in ipairs(corners) do
-        local tex = Tex()
-        tex:SetSize(size, size)
-        tex:SetPoint(c[1], frame, c[1], c[2], c[3])
-        tex:SetTexture(MEDIA .. "shadow_corner")
-        tex:SetTexCoord(c[4], c[5], c[6], c[7])
-        tex:SetVertexColor(r, g, b, a)
-        made[i] = tex
+    -- Cells up and down: offsets from the frame's top or bottom edge (up is
+    -- plus), with how far inside the box (which sits `drop` lower) each end
+    -- is, and whether the cell lies beside the frame rather than above or
+    -- below it.
+    local tall = {
+        { "TOP", reach - drop, "TOP", 0, -reach, -drop, false },
+        { "TOP", 0, "TOP", -drop, -drop, 0, true },
+        { "TOP", -drop, "TOP", -drop - reach, 0, reach, true },
+        { "TOP", -drop - reach, "BOTTOM", reach - drop, reach, reach, true },
+        { "BOTTOM", reach - drop, "BOTTOM", 0, reach, drop, true },
+        { "BOTTOM", 0, "BOTTOM", -drop, drop, 0, false },
+        { "BOTTOM", -drop, "BOTTOM", -drop - reach, 0, -reach, false },
+    }
+
+    for _, x in ipairs(across) do
+        for _, y in ipairs(tall) do
+            -- A cell inside both the frame's width and its height is under
+            -- the frame: leave it out.
+            local under = x[7] and y[7]
+            local width = (x[3] == x[1]) and (x[4] - x[2]) or nil
+            local height = (y[3] == y[1]) and (y[2] - y[4]) or nil
+            if not under and (width == nil or width > 0) and (height == nil or height > 0) then
+                local tex = frame:CreateTexture(nil, layer or "BACKGROUND", nil, sublevel or -8)
+                tex:SetTexture(MEDIA .. "shadow_corner")
+                tex:SetPoint("TOPLEFT", frame, y[1] .. x[1], x[2], y[2])
+                tex:SetPoint("BOTTOMRIGHT", frame, y[3] .. x[3], x[4], y[4])
+                tex:SetTexCoord(U(x[5]), U(x[6]), U(y[5]), U(y[6]))
+                tex:SetVertexColor(r, g, b, a)
+                pieces[#pieces + 1] = tex
+            end
+        end
     end
-    local top = Tex()
-    top:SetPoint("TOPLEFT", made[1], "TOPRIGHT")
-    top:SetPoint("BOTTOMRIGHT", made[2], "BOTTOMLEFT")
-    top:SetTexture(MEDIA .. "shadow_edge_v")
-    local bottom = Tex()
-    bottom:SetPoint("TOPLEFT", made[3], "TOPRIGHT")
-    bottom:SetPoint("BOTTOMRIGHT", made[4], "BOTTOMLEFT")
-    bottom:SetTexture(MEDIA .. "shadow_edge_v")
-    bottom:SetTexCoord(0, 1, 1, 0)
-    local left = Tex()
-    left:SetPoint("TOPLEFT", made[1], "BOTTOMLEFT")
-    left:SetPoint("BOTTOMRIGHT", made[3], "TOPRIGHT")
-    left:SetTexture(MEDIA .. "shadow_edge_h")
-    local right = Tex()
-    right:SetPoint("TOPLEFT", made[2], "BOTTOMLEFT")
-    right:SetPoint("BOTTOMRIGHT", made[4], "TOPRIGHT")
-    right:SetTexture(MEDIA .. "shadow_edge_h")
-    right:SetTexCoord(1, 0, 0, 1)
-    for _, tex in ipairs({ top, bottom, left, right }) do tex:SetVertexColor(r, g, b, a) end
 
     function pieces:SetShown(shown)
         for _, tex in ipairs(self) do tex:SetShown(shown) end
@@ -400,7 +415,8 @@ end
 --------------------------------------------------------------------------------
 
 --- A glass panel. opts: big (the auction house: less see-through), radius,
---- squareTop (a drop-down hanging from the bar), noShadow, name, strata.
+--- squareTop (a drop-down hanging from the bar, with a gold line on top),
+--- noShadow, name, strata.
 --- The frame has .glass (its RoundRect parts), .sheen and .shadow.
 function Glass.Panel(parent, opts)
     opts = opts or {}
@@ -437,6 +453,16 @@ function Glass.Panel(parent, opts)
     darkBottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", frame.glass.radius, px)
     darkBottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -frame.glass.radius, px)
     darkBottom:SetHeight(px)
+
+    -- A drop-down hangs from the bar by a thin gold line, bright on the left.
+    if opts.squareTop then
+        local gold = frame:CreateTexture(nil, "BORDER", nil, 3)
+        gold:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+        gold:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+        gold:SetHeight(math.max(px, Z.pickedLine))
+        Glass.Horizontal(gold, "accentHi", "accent", 1, 0.25)
+        frame.goldTop = gold
+    end
 
     -- The sheen: a little light at the top, fading to nothing.
     local sheen = frame:CreateTexture(nil, "BACKGROUND", nil, 2)

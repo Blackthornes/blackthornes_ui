@@ -37,12 +37,42 @@ small:SetSize(200, 300)
 suite.check("a panel's body is 88%", BodyAlpha(small) == 0.88, BodyAlpha(small))
 local big = Glass.Panel(UIParent, { big = true })
 suite.check("a big panel's body is 95%", BodyAlpha(big) == 0.95, BodyAlpha(big))
-suite.check("a panel has a shadow", big.shadow and #big.shadow == 8)
+suite.check("a panel has a shadow round it", big.shadow and #big.shadow == 23, big.shadow and #big.shadow)
 suite.check("the sheen is no taller than the panel", small.sheen._height <= 300)
+
+-- The shadow's pieces each cover ground outside the panel and none sits
+-- under it (the glass would show it through as a dark patch).
+big:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+big:SetSize(400, 300)
+local bl, bb, bw, bh = env.Rect(big)
+local flat, under, area = 0, 0, 0
+for _, tex in ipairs(big.shadow) do
+    local l, b, w, h = env.Rect(tex)
+    if not (w and h and w > 0 and h > 0) then
+        flat = flat + 1
+    else
+        area = area + w * h
+        local ox = math.min(l + w, bl + bw) - math.max(l, bl)
+        local oy = math.min(b + h, bb + bh) - math.max(b, bb)
+        if ox > 0.01 and oy > 0.01 then under = under + 1 end
+    end
+end
+suite.check("every shadow piece has a size", flat == 0, flat)
+suite.check("no shadow piece sits under the panel", under == 0, under)
+local reach, dropBy = Theme.sizes.shadowReach, Theme.sizes.shadowDrop
+local wantArea = (bw + 2 * reach) * (bh + 2 * reach) - bw * bh
+suite.near("the shadow covers the ring round the panel", area, wantArea, 0.5)
+
+-- The body's upper gradient reaches 55% of the way down once sized.
+local upper = big.glass.upper
+local _, ub, _, uh = env.Rect(upper)
+suite.near("the upper body ends at 55%", (bb + bh) - ub, bh * 0.55, 0.5)
 local corner = small.glass.corners[1]
 suite.check("corners are our own art", corner:GetTexture():find("corner_fill") ~= nil)
 local drop = Glass.Panel(UIParent, { squareTop = true })
 suite.check("a drop-down's top corners are square", drop.glass.corners[1]:GetTexture() == nil)
+suite.check("a drop-down has a gold line on top", drop.goldTop ~= nil and drop.goldTop._gradient ~= nil)
+suite.check("a plain panel has no gold line", small.goldTop == nil)
 
 -- Money.
 local function Plain(copper) return env.Plain(Glass.Coins(copper)) end
@@ -63,7 +93,7 @@ suite.check("a button is wider than its words", button:GetWidth() > button.label
 local main = Glass.Button(UIParent, "Buy Now", { main = true })
 suite.check("the main button is gold", main.glass.topStrip._color[1] == C.accentHi[1])
 suite.check("the main button has dark words", main.label._textColor[1] == C.ink[1])
-suite.check("the main button glows", main.glow and #main.glow == 8)
+suite.check("the main button glows", main.glow and #main.glow > 0)
 main:Disable()
 suite.check("a disabled button greys its words", main.label._textColor[1] == C.disabled[1])
 

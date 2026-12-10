@@ -138,9 +138,26 @@ function Object:GetEffectiveScale()
     return scale * (env.uiScale or 1)
 end
 
-function Object:SetWidth(value) self._width = value end
-function Object:SetHeight(value) self._height = value end
-function Object:SetSize(w, h) self._width, self._height = w, h end
+-- OnSizeChanged runs when a frame's laid-out size moves, as the game runs it
+-- on its next layout pass: after a size is set here, and for every frame in
+-- env.Layout() (anchors can change a size too).
+local function SizeChanged(self)
+    local fn = self._scripts and self._scripts.OnSizeChanged
+    if not fn then return end
+    local ok, left, _, w, h = pcall(env.Rect, self)
+    if not ok or not left or not w or not h then return end
+    if self._firedW == w and self._firedH == h then return end
+    self._firedW, self._firedH = w, h
+    fn(self, w, h)
+end
+
+function Object:SetWidth(value) self._width = value; SizeChanged(self) end
+function Object:SetHeight(value) self._height = value; SizeChanged(self) end
+function Object:SetSize(w, h) self._width, self._height = w, h; SizeChanged(self) end
+
+function env.Layout()
+    for _, object in ipairs(all) do SizeChanged(object) end
+end
 function Object:GetWidth()
     local l, r = self:GetLeft(), self:GetRight()
     if l and r then return r - l end
@@ -199,7 +216,7 @@ local function Split(point)
     if point == "CENTER" then return 0.5, 0.5 end
     local v = point:match("^(TOP)") or point:match("^(BOTTOM)")
     local h = point:match("(LEFT)$") or point:match("(RIGHT)$")
-    return h and H[h] or 0.5, v and V[v] or 0.5, h ~= nil, v ~= nil
+    return h and H[h] or 0.5, v and V[v] or 0.5
 end
 
 local resolving = {}
@@ -217,14 +234,15 @@ function env.Rect(frame)
     local scale = (frame._scale or 1)
     local xs, ys = {}, {}
     for _, a in pairs(frame._anchors) do
-        local fh, fv, hasH, hasV = Split(a[1])
+        local fh, fv = Split(a[1])
         local rh, rv = Split(a[3])
         local rl, rb, rw, rhgt = env.Rect(a[2])
         if rl then
             local px = rl + rw * rh + a[4]
             local py = rb + rhgt * rv + a[5]
-            if a[1] == "CENTER" or hasH or not hasV then xs[#xs + 1] = { fh, px } end
-            if a[1] == "CENTER" or hasV or not hasH then ys[#ys + 1] = { fv, py } end
+            -- Every point fixes both: "LEFT" is the left edge's middle.
+            xs[#xs + 1] = { fh, px }
+            ys[#ys + 1] = { fv, py }
         end
     end
     resolving[frame] = nil
@@ -236,6 +254,13 @@ function env.Rect(frame)
             if p[1] == 0 then lo = p[2] elseif p[1] == 1 then hi = p[2] end
         end
         if lo and hi then return lo, hi - lo end
+        for i = 2, #list do
+            local a, b = list[1], list[i]
+            if a[1] ~= b[1] then
+                local span = (b[2] - a[2]) / (b[1] - a[1])
+                return a[2] - a[1] * span, span
+            end
+        end
         size = size or 0
         local p = list[1]
         return p[2] - size * p[1], size
@@ -378,6 +403,8 @@ function Object:SetNumeric(value) self._numeric = value end
 function Object:SetMaxLetters(value) self._maxLetters = value end
 function Object:SetAutoFocus(value) self._autoFocus = value end
 function Object:SetCursorPosition() end
+function Object:SetTextInsets(l, r, t, b) self._insets = { l or 0, r or 0, t or 0, b or 0 } end
+function Object:GetTextInsets() return unpack(self._insets or { 0, 0, 0, 0 }) end
 function Object:HighlightText() end
 
 -- Scrolling
@@ -666,6 +693,7 @@ function env.RunTimers(seconds)
         if not due then break end
         if not due.cancelled then due.fn() end
     end
+    env.Layout()
 end
 
 --- Sends an event to every frame that registered it, as the client does.
