@@ -25,6 +25,10 @@
 --   TS:WatchSearches(fn), TS:Want(id, n), TS:WantMany(counts),
 --   TS:BuyAmount(itemID), TS:BuyWarning(itemID, n, copper)  Tradeskills'
 --                      searches and buy box, in our Buy tab
+--   TS:LineTrend(line), TS:ShowLineCard(owner, line), TS:HoldsBack(line),
+--   TS:AnywayQuantity(line), TS:OpenKeepBox(line, anchor),
+--   TS:OpenPriceHistory(itemID, link), TS:KeepPrice(...), TS:KeepQuantity(...)
+--                      the Sell rows' tools
 --
 -- Every call into Tradeskills is here and goes through ns.Read.
 --------------------------------------------------------------------------------
@@ -552,6 +556,9 @@ function TS:LineDetail(line)
     end
     local total = Read.Number(line.postTotal)
     if total and count > 1 then text = text .. "  =  " .. Money(total) end
+    -- The price trend ends the price line, as on the drawer ("▲ 12%").
+    local trend = self:LineTrend(line)
+    if trend then text = text .. "   " .. trend end
     if line.atALoss then return text, "bad", short end
     return text, line.priceBasis == "chosen" and "accent" or "muted", short
 end
@@ -569,6 +576,90 @@ function TS:LineHover(line)
     local text = self:Format("List %d of %d at %s each.", Read.Number(line.postQuantity) or 1, most, Money(line.unitPrice))
     if Plain("PostPanel.HoldsBack", line) then text = text .. "\n" .. Words("Shift-click to list it anyway.") end
     return text
+end
+
+--- The trend for the end of the price line, an arrow and its percent, in
+--- Tradeskills' colors; nil when steady or not known.
+function TS:LineTrend(line)
+    if type(line) ~= "table" then return nil end
+    local trend = Plain("PostPanel.TrendShort", line.itemID)
+    return type(trend) == "string" and trend ~= "" and trend or nil
+end
+
+--- Draws Tradeskills' own hover for a Ready to Sell row (the drawer's: In
+--- bags, Listing, Cost each, Vendor pays, Deposit, Disenchant value,
+--- Overcutting, why it's held, Butler's numbers, the trend) on `owner`.
+--- False when it can't.
+function TS:ShowLineCard(owner, line)
+    if type(line) ~= "table" then return false end
+    local fn = Read.Field(G, "PostPanel._ShowRowTooltip")
+    if type(fn) ~= "function" then return false end
+    return (pcall(fn, owner, line))
+end
+
+--- Does Tradeskills hold this row back, so a Shift-click lists it anyway?
+function TS:HoldsBack(line)
+    return type(line) == "table" and Plain("PostPanel.HoldsBack", line) == true
+end
+
+--- How many a Shift-click lists: the whole stack when something is held back.
+function TS:AnywayQuantity(line)
+    if type(line) ~= "table" then return 1 end
+    return Read.Number(Plain("PostPanel.AnywayQuantity", line)) or Read.Number(line.postQuantity) or 1
+end
+
+--- Tradeskills' Keep on This Character box for a row, beside `anchor`.
+function TS:HasKeepBox()
+    return self:Present() and type(Read.Field(G, "KeepBox.Open")) == "function"
+end
+
+function TS:OpenKeepBox(line, anchor)
+    if type(line) ~= "table" or not line.itemID or not self:HasKeepBox() then return false end
+    Read.Call(G, "KeepBox.Open", line, anchor)
+    return true
+end
+
+--- Price History: Tradeskills' Prices tab on an item (`link` keeps a random
+--- suffix as itself).
+function TS:HasPriceHistory()
+    return self:Present() and type(Read.Field(G, "PricesUI.ShowItem")) == "function"
+end
+
+function TS:OpenPriceHistory(itemID, link)
+    if type(itemID) ~= "number" or not self:HasPriceHistory() then return false end
+    Read.Call(G, "PricesUI.ShowItem", itemID, link)
+    return true
+end
+
+--- A price the player typed in our form, kept as Tradeskills' own price for
+--- the item this visit (as its price box keeps one), so its List and List
+--- Next use it. nil goes back to Tradeskills' price.
+function TS:KeepPrice(itemID, copper, commodity)
+    if type(itemID) ~= "number" or not self:HasSell() then return false end
+    local price = Read.Number(copper)
+    if price and price >= 1 then
+        price = Read.Number(Read.Call(G, "Posting.NormalisePrice", price, commodity)) or math.floor(price)
+    else
+        price = nil
+    end
+    Read.Call(G, "Posting.SetChosenPrice", itemID, price)
+    Read.Call(G, "PostPanel.Refresh")
+    return true
+end
+
+--- How many the player typed in our form, kept the same way. All of them
+--- (`most` or more) is not kept, as Tradeskills does not keep it.
+function TS:KeepQuantity(itemID, quantity, most)
+    if type(itemID) ~= "number" or not self:HasSell() then return false end
+    quantity = Read.Number(quantity)
+    if not quantity or quantity < 1 then return false end
+    if Read.Number(most) and quantity >= most then
+        Read.Call(G, "Posting.ClearChosenQuantity", itemID)
+    else
+        Read.Call(G, "Posting.SetChosenQuantity", itemID, math.floor(quantity))
+    end
+    Read.Call(G, "PostPanel.Refresh")
+    return true
 end
 
 --- Lists one row, as the drawer's List button does: List It answers its

@@ -9,7 +9,8 @@
 --
 -- An item dropped on the pane, or handed over by the game's own window
 -- (its SetPostItem), is picked. Logic/AuctionSelling.lua does the asking and
--- the posting.
+-- the posting. With Tradeskills: Price History opens its Prices tab on the
+-- item, and a price or count typed is kept as its own for List Next.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -25,6 +26,7 @@ local function Window() return ns.AuctionWindow end
 local function TS() return ns.Read and ns.Read.Tradeskills end
 
 local LABEL_WIDTH = S(210)
+local NAME_WIDTH = S(860) - S(28) - S(80) - S(20) - S(28)
 local FORM_TOP = S(150)
 local FORM_STEP = S(90)
 
@@ -157,9 +159,22 @@ function Sell:BuildPane(page)
     self.holder, self.icon = holder, icon
     local name = Glass.Text(pane, Z.fontItem, "text")
     name:SetPoint("LEFT", holder, "RIGHT", S(20), 0)
-    name:SetWidth(S(860) - S(28) - S(80) - S(20) - S(28))
+    name:SetWidth(NAME_WIDTH)
     name:SetWordWrap(true)
     self.name = name
+
+    -- Price History: Tradeskills' Prices tab on the item picked.
+    local ts = TS()
+    local history = Glass.Button(pane, ts and ts:Words("Price History") or "", {
+        height = S(46), size = Z.fontSmall,
+        onClick = function()
+            local item = Selling.item
+            if item then TS():OpenPriceHistory(item.itemID, item.link) end
+        end,
+    })
+    history:SetPoint("RIGHT", pane, "TOPRIGHT", -S(28), -(S(26) + S(40)))
+    history:Hide()
+    self.historyButton = history
 
     -- Quantity: with Max.
     local quantity = FormRow(pane, L["Quantity:"])
@@ -167,7 +182,10 @@ function Sell:BuildPane(page)
     box:SetPoint("LEFT", quantity, "LEFT", LABEL_WIDTH, 0)
     box:SetMaxLetters(6)
     box:SetScript("OnTextChanged", function(self, byPlayer)
-        if byPlayer then Selling:SetQuantity(tonumber(self:GetText()) or 0) end
+        if byPlayer then
+            Selling:SetQuantity(tonumber(self:GetText()) or 0)
+            Sell:KeepSoon("quantity")
+        end
     end)
     box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     local max = Glass.Button(quantity, L["Max"], { onClick = function()
@@ -182,7 +200,10 @@ function Sell:BuildPane(page)
     local price = Glass.MoneyInput(priceRow)
     price:SetPoint("LEFT", priceRow, "LEFT", LABEL_WIDTH, 0)
     price:SetWidth(S(420))
-    price.OnChange = function(copper) Selling:SetPrice(copper, true) end
+    price.OnChange = function(copper)
+        Selling:SetPrice(copper, true)
+        Sell:KeepSoon("price")
+    end
     self.priceRow, self.price = priceRow, price
 
     -- Starting Bid: (items only).
@@ -292,6 +313,10 @@ function Sell:DrawItem()
         self.name:SetText(item.name or "")
         self.name:SetTextColor(QualityColor(item.quality))
     end
+    local ts = TS()
+    local history = item ~= nil and ts ~= nil and ts:HasPriceHistory()
+    self.historyButton:SetShown(history)
+    self.name:SetWidth(history and (NAME_WIDTH - self.historyButton:GetWidth() - S(20)) or NAME_WIDTH)
     for _, row in ipairs({ self.quantityRow, self.priceRow, self.durationRow, self.depositRow, self.totalRow }) do
         row:SetShown(item ~= nil)
     end
@@ -299,6 +324,25 @@ function Sell:DrawItem()
     self:LayoutForm()
     self:FillForm()
     if self.bags then self.bags:Refresh() end
+end
+
+--- A price or count the player typed is kept as Tradeskills' own for the
+--- item this visit, so its List and List Next use it (a moment after the
+--- last key, so it is told once).
+function Sell:KeepSoon(what)
+    local item = Selling.item
+    local ts = TS()
+    if not (item and ts and ts:HasSell()) then return end
+    self.keep = self.keep or {}
+    self.keep[what] = item.itemID
+    ns.Coalesce("auctionSell.keep", 0.4, function()
+        local keep = Sell.keep or {}
+        Sell.keep = nil
+        local now = Selling.item
+        if not now then return end
+        if keep.price == now.itemID then ts:KeepPrice(now.itemID, Selling.price, now.commodity) end
+        if keep.quantity == now.itemID then ts:KeepQuantity(now.itemID, Selling.quantity, Selling:Available()) end
+    end)
 end
 
 --------------------------------------------------------------------------------

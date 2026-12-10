@@ -161,6 +161,96 @@ suite.check("at Tradeskills' price", Sell.price:GetCopper() == 380, Sell.price:G
 suite.check("and amount", Sell.quantityBox:GetText() == "20")
 suite.check("the picked row is marked", first.isPicked)
 
+-- A price or count typed in our form is kept as Tradeskills' own for the
+-- item, so its List and List Next use it.
+tsfake.Clear()
+env.Type(Sell.price.boxes[2], "50")
+suite.check("not told on every key", tsfake.Called("SetChosenPrice") == nil)
+env.RunTimers(0.5)
+local chosen = tsfake.Called("SetChosenPrice")
+suite.check("a typed price is kept as Tradeskills' own", chosen and chosen[2] == 2840 and chosen[3] == 5080,
+    chosen and chosen[3])
+suite.check("and its drawer works its rows out again", tsfake.ts.PostPanel.refreshes > 0)
+tsfake.Clear()
+env.Type(Sell.quantityBox, "7")
+env.RunTimers(0.5)
+local count = tsfake.Called("SetChosenQuantity")
+suite.check("a typed count is kept too", count and count[2] == 2840 and count[3] == 7)
+tsfake.Clear()
+env.Type(Sell.quantityBox, "25")
+env.RunTimers(0.5)
+suite.check("all of them is not kept", tsfake.Called("ClearChosenQuantity") ~= nil and tsfake.Called("SetChosenQuantity") == nil)
+tsfake.Clear()
+Sell.price:Clear()
+env.Type(Sell.price.boxes[1], "")
+env.RunTimers(0.5)
+chosen = tsfake.Called("SetChosenPrice")
+suite.check("a price cleared goes back to Tradeskills'", chosen and chosen[2] == 2840 and chosen[3] == nil)
+
+-- Price History: Tradeskills' Prices tab on the item.
+suite.check("Price History shows with an item picked", Sell.historyButton:IsShown()
+    and Text(Sell.historyButton.label) == "Price History")
+Click(Sell.historyButton)
+local shown = tsfake.Called("ShowItem")
+suite.check("it opens Tradeskills' Prices tab on that item", shown and shown[2] == 2840)
+
+-- The hover: Tradeskills' own card.
+tsfake.Clear()
+first:GetScript("OnEnter")(first)
+suite.check("the hover is Tradeskills' own card", tsfake.Called("ShowRowTooltip") ~= nil
+    and tsfake.Called("ShowRowTooltip")[3] == first)
+local tipText = table.concat((function()
+    local out = {}
+    for _, l in ipairs(GameTooltip._lines or {}) do out[#out + 1] = env.Plain(tostring(l)) end
+    return out
+end)(), "|")
+suite.check("with its lines", tipText:find("In bags", 1, true) ~= nil, tipText)
+first:GetScript("OnLeave")(first)
+tsfake.ts.PostPanel._ShowRowTooltip = function() error("renamed inside") end
+first:GetScript("OnEnter")(first)
+suite.check("a card that fails falls back to ours", GameTooltip:IsShown())
+first:GetScript("OnLeave")(first)
+tsfake.ts.PostPanel._ShowRowTooltip = nil
+
+-- The price trend ends the price line.
+tsfake.trends = { [2840] = "|cff4fd18b+12%|r" }
+tsfake.SetLines(lines)
+env.RunTimers(0.2)
+suite.check("the trend ends the price line", Text(first.detail):find("+12%", 1, true) ~= nil, Text(first.detail))
+tsfake.trends = nil
+
+-- The Shift look: Shift held over List on a row Tradeskills holds back.
+first.list:GetScript("OnEnter")(first.list)
+env.shift = true
+env.Fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+suite.check("not held back: List stays List", Text(first.list.label) == "List")
+env.shift = false
+first.list:GetScript("OnLeave")(first.list)
+third.list:GetScript("OnEnter")(third.list)
+env.shift = true
+env.Fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+suite.check("held back, Shift held: List Anyway", Text(third.list.label) == "List Anyway")
+tipText = {}
+for _, l in ipairs(GameTooltip._lines or {}) do tipText[#tipText + 1] = env.Plain(tostring(l)) end
+tipText = table.concat(tipText, "|")
+suite.check("its hover says what a click does", tipText:find("List Anyway", 1, true)
+    and tipText:find("List 37 of 37 at 45c each.", 1, true)
+    and tipText:find("Lists it even though Tradeskills would hold it back. Only this one.", 1, true), tipText)
+env.shift = false
+env.Fire("MODIFIER_STATE_CHANGED", "LSHIFT", 0)
+suite.check("Shift let go: back to its word", Text(third.list.label) == "List" and not GameTooltip:IsShown())
+env.shift = true
+third.list:GetScript("OnLeave")(third.list)
+suite.check("mouse off: back to its word", Text(third.list.label) == "List")
+env.shift = false
+
+-- Right-click: Tradeskills' Keep on This Character box, beside the row.
+tsfake.Clear()
+Click(first, "RightButton")
+local keep = tsfake.Called("KeepBox")
+suite.check("right-click opens Tradeskills' keep box", keep and keep[2] == 2840 and keep[3] == first)
+suite.check("and does not pick the row", Selling.item and Selling.item.itemID == 2840)
+
 -- One length for List, List Next and Post.
 local durations = Sell.durationButtons
 Click(durations[3])
