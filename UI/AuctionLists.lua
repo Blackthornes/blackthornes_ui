@@ -470,6 +470,7 @@ function Lists:Build(page)
     add:SetPoint("LEFT", addBox, "RIGHT", S(12), 0)
     add:SetScript("OnClick", function() Lists:AddTyped() end)
     self.add = add
+    self:BuildSuggest(page)
 
     local searchAll = Glass.Button(page, ts:Words("Search All"), { main = true, height = S(60) })
     searchAll:SetPoint("BOTTOMRIGHT", page, "TOPLEFT", S(2866), -BOTTOM)
@@ -579,16 +580,153 @@ function Lists:Delete()
     self:Draw()
 end
 
-function Lists:AddTyped()
+--- Add, Enter in Add Item: or a click on a suggested name: puts the item on
+--- the open list, with a count typed beside the name. Enter takes the name
+--- picked with Up and Down, else the best one for the words typed.
+function Lists:AddTyped(entry)
     local group = self:Picked()
     if not (group and group.own) then return end
-    local ok, why = TS():AddItem(group.index, self.addBox:GetText() or "")
+    local picked = entry or (self.suggestions and self.suggestions[self.pick or 0])
+    local ok, why = TS():AddItem(group.index, self.addBox:GetText() or "", picked and picked.id)
+    self:ClearSuggestions()
     if not ok then
         Say(why)
         return
     end
     self.addBox:SetText("")
     self:Draw()
+    -- From the keyboard: keep it in the box for the next name.
+    if not entry and self.addBox:IsShown() then self.addBox:SetFocus() end
+end
+
+--------------------------------------------------------------------------------
+-- Names as you type in Add Item:, as Tradeskills' own box suggests them
+-- (the same index and order, at most its six): a moment after the last key
+-- they show above the box, over the list. Up and Down walk them, Tab fills
+-- one in, Enter or a click puts it on the list, Escape puts them away.
+--------------------------------------------------------------------------------
+
+local SUGGEST_DELAY = 0.15  -- after the last key, as Tradeskills waits
+local SUGGEST_PAD = S(6)
+
+function Lists:BuildSuggest(page)
+    local box = self.addBox
+    -- As solid as the window, so the rows under it don't show through.
+    local pop = Glass.Panel(page, { big = true })
+    pop:SetFrameLevel((page:GetFrameLevel() or 1) + 30)
+    pop:SetPoint("BOTTOMLEFT", box, "TOPLEFT", 0, S(8))
+    pop:SetPoint("BOTTOMRIGHT", self.add, "TOPRIGHT", 0, S(8))
+    pop:SetHeight(Z.row + 2 * SUGGEST_PAD)
+    pop:EnableMouse(true)
+    pop:Hide()
+    local list = Glass.List(pop, {
+        noHeading = true,
+        icon = true,
+        columns = { { key = "name", label = "" } },
+        fill = function(row, entry)
+            local _, quality, icon = ItemInfo(entry.id)
+            row.icon:SetTexture(icon)
+            row.cells.name:SetText(entry.name)
+            row.cells.name:SetTextColor(QualityColor(quality))
+        end,
+        onClick = function(_, entry) Lists:AddTyped(entry) end,
+        onEnter = function(row, entry) ItemEnter(row, { itemID = entry.id }) end,
+        onLeave = TipLeave,
+    })
+    list:SetPoint("TOPLEFT", pop, "TOPLEFT", SUGGEST_PAD, -SUGGEST_PAD)
+    list:SetPoint("TOPRIGHT", pop, "TOPRIGHT", -SUGGEST_PAD, -SUGGEST_PAD)
+    list:SetHeight(Z.row)
+    list:SetPicked(function(entry)
+        return Lists.suggestions ~= nil and Lists.suggestions[Lists.pick or 0] == entry
+    end)
+    pop.list = list
+    self.suggest = pop
+
+    box:SetScript("OnTextChanged", function(_, userInput)
+        if userInput then Lists.pick = nil end
+        Lists:SuggestSoon()
+    end)
+    box:HookScript("OnEditFocusGained", function()
+        local ts = TS()
+        if ts and ts:CanSuggest() then ts:BuildNames() end
+    end)
+    box:HookScript("OnEditFocusLost", function(edit)
+        -- A click on a name lands after the box lets go of the keyboard.
+        local timer = rawget(_G, "C_Timer")
+        if type(timer) == "table" and type(timer.After) == "function" then
+            timer.After(0.2, function()
+                if not edit:HasFocus() then Lists:ClearSuggestions() end
+            end)
+        end
+    end)
+    box:SetScript("OnArrowPressed", function(_, key)
+        if key == "UP" then Lists:MovePick(-1) elseif key == "DOWN" then Lists:MovePick(1) end
+    end)
+    box:SetScript("OnTabPressed", function(edit)
+        local best = Lists.suggestions and (Lists.suggestions[Lists.pick or 0] or Lists.suggestions[1])
+        if not best then return end
+        local _, count = TS():SplitCount(edit:GetText() or "")
+        edit:SetText(count > 1 and ("%s %d"):format(best.name, count) or best.name)
+        edit:SetCursorPosition(#(edit:GetText() or ""))
+    end)
+    box:SetScript("OnEscapePressed", function(edit)
+        if Lists.suggestions then return Lists:ClearSuggestions() end
+        edit:SetText("")
+        edit:ClearFocus()
+    end)
+    box:HookScript("OnHide", function() Lists:ClearSuggestions() end)
+end
+
+--- Looks the typed words up a moment after the last key.
+function Lists:SuggestSoon()
+    self.suggestToken = (self.suggestToken or 0) + 1
+    local token = self.suggestToken
+    local function Run()
+        if token == Lists.suggestToken then Lists:UpdateSuggestions() end
+    end
+    local timer = rawget(_G, "C_Timer")
+    if type(timer) == "table" and type(timer.After) == "function" then timer.After(SUGGEST_DELAY, Run) else Run() end
+end
+
+function Lists:ClearSuggestions()
+    self.suggestions, self.pick = nil, nil
+    if self.suggest then self.suggest:Hide() end
+end
+
+function Lists:UpdateSuggestions()
+    local ts, box = TS(), self.addBox
+    if not (ts and box and box:IsShown() and box:HasFocus() and ts:CanSuggest()) then
+        return self:ClearSuggestions()
+    end
+    local name = ts:SplitCount(box:GetText() or "")
+    if name == "" or name:find("|H", 1, true) or name:match("^%d+$") then return self:ClearSuggestions() end
+    -- The index may still be on its way: look again once it is in.
+    ts:BuildNames(function() Lists:UpdateSuggestions() end)
+    local found = ts:Suggest(name)
+    if #found == 0 then return self:ClearSuggestions() end
+    self.suggestions, self.pick = found, nil
+    self:DrawSuggestions()
+end
+
+function Lists:DrawSuggestions()
+    local pop = self.suggest
+    if not pop then return end
+    local found = self.suggestions or {}
+    pop.list:SetHeight(#found * Z.row)
+    pop:SetHeight(#found * Z.row + 2 * SUGGEST_PAD)
+    pop.list:SetData(found)
+    pop:Show()
+end
+
+--- Up and Down walk the names, round the ends; none picked means Enter
+--- takes the best.
+function Lists:MovePick(step)
+    local found = self.suggestions
+    if not found or #found == 0 then return end
+    local pick = (self.pick or 0) + step
+    if pick < 1 then pick = #found elseif pick > #found then pick = 1 end
+    self.pick = pick
+    self.suggest.list:Refresh()
 end
 
 function Lists:SearchAll()
@@ -708,6 +846,7 @@ function Lists:OnLoad()
         if not Window():Showing("lists") then return end
         if Lists.items then Lists.items:Refresh() end
         if Lists.sets and Lists.sets:IsShown() then Lists.sets:Refresh() end
+        if Lists.suggest and Lists.suggest:IsShown() then Lists.suggest.list:Refresh() end
     end)
     ns.RegisterEvent("BAG_UPDATE_DELAYED", function()
         if Window():Showing("lists") then Lists:DrawSoon() end
@@ -729,5 +868,8 @@ Window():RegisterTab("lists", {
     when = function() return TS() ~= nil and TS():HasLists() end,
     build = function(page) Lists:Build(page) end,
     show = function() Lists:Draw() end,
-    hide = function() TipLeave() end,
+    hide = function()
+        TipLeave()
+        Lists:ClearSuggestions()
+    end,
 })

@@ -39,6 +39,9 @@
 --   TS:HasBuySets(), TS:BuySetsRun(index), TS:StartBuySets(index, copper),
 --   TS:PressSet(i), TS:StopBuySets(), TS:WatchBuySets(fn)  Buy Sets on the
 --                      Lists tab
+--   TS:CanSuggest(), TS:BuildNames(done), TS:Suggest(text), TS:SplitCount(text),
+--   TS:AddItem(index, text, itemID)  names as you type in Add Item:, as
+--                      Tradeskills' own box suggests them
 --   TS:PercentOn(), TS:AuctionValue(itemID, link), TS.Percent(price, value)
 --                      "Show Percent of Value:" on our price levels and
 --                      listings
@@ -1261,14 +1264,59 @@ function TS:DeleteList(index) return Read.Call(G, "ShoppingLists.Delete", index)
 --- Saves what the queue needs now as a list of its own.
 function TS:SaveQueue(name) return Read.Call(G, "ShoppingLists.SaveQueue", name) end
 
---- Adds the item named in `text` (a name, a link or an item number) to an
---- own list: true, or nil and why.
-function TS:AddItem(index, text)
-    local id = Plain("ShoppingLists.ResolveItem", text)
+--- The name and how many of what was typed in Add Item:, as Tradeskills'
+--- box reads it ("Peacebloom 40" and "40 Peacebloom" give "Peacebloom",
+--- 40); else all of it is the name, and one.
+function TS:SplitCount(text)
+    local name, count = Plain("ShoppingListsView.SplitCount", text)
+    if type(name) ~= "string" then return type(text) == "string" and text or "", 1 end
+    count = Read.Number(count)
+    return name, count and count >= 1 and math.floor(count) or 1
+end
+
+--- Can Add Item: suggest names as the player types, as Tradeskills' does?
+function TS:CanSuggest()
+    return self:Present() and type(Read.Field(G, "ShoppingLists.Suggest")) == "function"
+end
+
+--- Starts Tradeskills' index of names for the suggestions, unless a fresh
+--- one is kept; done() runs once a new one is in.
+function TS:BuildNames(done)
+    Read.Call(G, "ShoppingLists.BuildNames", done)
+end
+
+--- The items whose name holds `text`, best first, as Tradeskills' Add Item:
+--- box suggests them: { { id, name } }, at most its own six.
+function TS:Suggest(text)
+    local found = Read.Call(G, "ShoppingLists.Suggest", text)
+    local out = {}
+    if type(found) ~= "table" then return out end
+    for _, entry in ipairs(found) do
+        if type(entry) == "table" and type(entry.id) == "number" and type(entry.name) == "string" then
+            out[#out + 1] = { id = entry.id, name = entry.name }
+        end
+    end
+    return out
+end
+
+--- Adds an item to an own list: `itemID` when a suggestion was picked,
+--- else the item `text` names (a name, part of one, a link or an item
+--- number), as Tradeskills' box reads it, with a count typed beside the
+--- name. True, or nil and why.
+function TS:AddItem(index, text, itemID)
+    local id, count
+    if type(itemID) == "number" then
+        id = itemID
+        count = select(2, self:SplitCount(text))
+    else
+        id, count = Plain("ShoppingListsView.ParseAdd", text)
+        if type(id) ~= "number" then id, count = Plain("ShoppingLists.ResolveItem", text), 1 end
+    end
     if type(id) ~= "number" then
         return nil, Words("No item by that name yet. Shift-click it, or hover over it once and try again.")
     end
-    return Read.Call(G, "ShoppingLists.Add", index, id, 1)
+    count = Read.Number(count)
+    return Read.Call(G, "ShoppingLists.Add", index, id, count and count >= 1 and math.floor(count) or 1)
 end
 
 function TS:RemoveItem(index, itemID) return Read.Call(G, "ShoppingLists.Remove", index, itemID) end
