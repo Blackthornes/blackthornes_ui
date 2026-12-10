@@ -29,3 +29,15 @@ L["%d jobs"] = "Дел: %d"
 
 -- The emblem menu
 L["Settings"] = "Настройки"
+
+-- Settings
+L["Show the Bar:"] = "Показывать панель:"
+L["Kills & Loot:"] = "Убийства и добыча:"
+L["Grind to 60:"] = "Гринд до 60:"
+L["Goblin Gold:"] = "Гоблинское золото:"
+L["Craft Queue:"] = "Очередь создания:"
+L["Sales:"] = "Продажи:"
+L["My Gear:"] = "Моя экипировка:"
+L["Pet:"] = "Питомец:"
+L["Butler:"] = "Butler:"
+L["Use the Game's Auction House:"] = "Использовать аукцион игры:"

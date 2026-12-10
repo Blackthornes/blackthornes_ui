@@ -33,3 +33,4 @@ Read\Equipment.lua
 Read\Pets.lua
 Read\Butler.lua
 UI\Menu.lua
+UI\Settings.lua

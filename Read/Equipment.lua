@@ -57,6 +57,7 @@ end
 
 Readouts.Register({
     key = "equipment.upgrades", group = "equipment", order = 1, calm = true,
+    label = L["My Gear:"],
     read = function()
         local v = Equipment:Values()
         local n = v and v.upgrades

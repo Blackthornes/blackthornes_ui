@@ -160,6 +160,15 @@ Theme.sizes = {
     menuIcon = S(26),
     menuArrow = S(16),
     menuGap = S(8),
+
+    -- Settings.
+    settingsWidth = S(820),
+    switchRow = S(54),
+    switchWidth = S(64),
+    switchHeight = S(32),
+    switchKnob = S(24),
+    windowPad = S(28),
+    titleTop = S(20),
     pickedLine = S(2),
     pickedInset = S(10),
 

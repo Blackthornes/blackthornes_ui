@@ -29,3 +29,15 @@ L["%d jobs"] = "%d 项待办"
 
 -- The emblem menu
 L["Settings"] = "设置"
+
+-- Settings
+L["Show the Bar:"] = "显示顶栏："
+L["Kills & Loot:"] = "击杀与战利品："
+L["Grind to 60:"] = "练级到60："
+L["Goblin Gold:"] = "地精金币："
+L["Craft Queue:"] = "制造队列："
+L["Sales:"] = "销售："
+L["My Gear:"] = "我的装备："
+L["Pet:"] = "宠物："
+L["Butler:"] = "Butler："
+L["Use the Game's Auction House:"] = "使用游戏自带的拍卖行："

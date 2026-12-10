@@ -104,6 +104,7 @@ end
 
 Readouts.Register({
     key = "farmer.hour", group = "farmer", order = 1, big = true,
+    label = L["Kills & Loot:"],
     read = function()
         local v = Farmer:Values()
         return v and v.perHour and AnHour(v.perHour) or nil
@@ -115,6 +116,7 @@ Readouts.Register({
 
 Readouts.Register({
     key = "farmer.level", group = "farmer", order = 2,
+    label = L["Grind to 60:"],
     read = function()
         local v = Farmer:Values()
         if not (v and v.nextLevel) then return nil end

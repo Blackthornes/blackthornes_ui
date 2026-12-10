@@ -769,6 +769,64 @@ function Glass.Emblem(parent, size)
 end
 
 --------------------------------------------------------------------------------
+-- Switches (Settings use switches, never check boxes)
+--------------------------------------------------------------------------------
+
+--- A row with its label on the left and a round-ended switch on the right.
+--- control:SetOn(on) sets it quietly; a click flips it and calls
+--- control.OnChange(on). control:IsOn() says where it stands.
+function Glass.Switch(parent, label, opts)
+    opts = opts or {}
+    local control = CreateFrame("Button", nil, parent)
+    control:SetHeight(opts.height or Z.switchRow)
+    local text = Glass.Text(control, opts.size or Z.fontRow, "text")
+    text:SetPoint("LEFT", control, "LEFT", 0, 0)
+    text:SetPoint("RIGHT", control, "RIGHT", -(Z.switchWidth + Z.rowPad), 0)
+    text:SetWordWrap(true)
+    text:SetText(label)
+    control.label = text
+
+    local track = CreateFrame("Frame", nil, control)
+    track:SetSize(Z.switchWidth, Z.switchHeight)
+    track:SetPoint("RIGHT", control, "RIGHT", 0, 0)
+    track.glass = Glass.RoundRect(track, { radius = Z.switchHeight / 2, top = "input", bottom = "input" })
+    control.track = track
+
+    local knob = track:CreateTexture(nil, "ARTWORK")
+    knob:SetSize(Z.switchKnob, Z.switchKnob)
+    knob:SetTexture(MEDIA .. "disc")
+    control.knob = knob
+    local inset = (Z.switchHeight - Z.switchKnob) / 2
+
+    function control:SetOn(on)
+        self.on = on and true or false
+        knob:ClearAllPoints()
+        if self.on then
+            track.glass:SetBody("accentHi", "accent")
+            track.glass:SetEdge("accentHi")
+            knob:SetPoint("RIGHT", track, "RIGHT", -inset, 0)
+            knob:SetVertexColor(Color("ink"))
+        else
+            track.glass:SetBody("input", "input")
+            track.glass:SetEdge("inputEdge")
+            knob:SetPoint("LEFT", track, "LEFT", inset, 0)
+            knob:SetVertexColor(Color("muted"))
+        end
+    end
+
+    function control:IsOn() return self.on == true end
+
+    control:SetScript("OnClick", function(self)
+        self:SetOn(not self.on)
+        if self.OnChange then pcall(self.OnChange, self.on) end
+    end)
+    control:SetScript("OnEnter", function() track.glass:SetEdge("accentHi") end)
+    control:SetScript("OnLeave", function(self) self:SetOn(self.on) end)
+    control:SetOn(false)
+    return control
+end
+
+--------------------------------------------------------------------------------
 -- Money
 --------------------------------------------------------------------------------
 

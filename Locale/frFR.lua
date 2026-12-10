@@ -29,3 +29,15 @@ L["%d jobs"] = "%d tâches"
 
 -- The emblem menu
 L["Settings"] = "Réglages"
+
+-- Settings
+L["Show the Bar:"] = "Afficher la barre :"
+L["Kills & Loot:"] = "Victimes et butin :"
+L["Grind to 60:"] = "Grind jusqu'au 60 :"
+L["Goblin Gold:"] = "Or gobelin :"
+L["Craft Queue:"] = "File de fabrication :"
+L["Sales:"] = "Ventes :"
+L["My Gear:"] = "Mon équipement :"
+L["Pet:"] = "Familier :"
+L["Butler:"] = "Butler :"
+L["Use the Game's Auction House:"] = "Utiliser l'hôtel des ventes du jeu :"

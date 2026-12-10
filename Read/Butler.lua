@@ -47,6 +47,7 @@ end
 
 Readouts.Register({
     key = "butler.jobs", group = "butler", order = 1,
+    label = L["Butler:"],
     read = function()
         local v = Butler:Values()
         local n = v and v.jobs

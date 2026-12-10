@@ -83,6 +83,7 @@ end
 
 Readouts.Register({
     key = "tradeskills.gold", group = "tradeskills", order = 1,
+    label = L["Goblin Gold:"],
     read = function()
         local v = TS:Values()
         if not (v and v.total) then return nil end
@@ -98,6 +99,7 @@ Readouts.Register({
 
 Readouts.Register({
     key = "tradeskills.queue", group = "tradeskills", order = 2,
+    label = L["Craft Queue:"],
     read = function()
         local v = TS:Values()
         if not (v and v.queued and v.queued > 0) then return nil end
@@ -110,6 +112,7 @@ Readouts.Register({
 
 Readouts.Register({
     key = "tradeskills.sold", group = "tradeskills", order = 3,
+    label = L["Sales:"],
     read = function()
         if not TS:Present() then return nil end
         local count = ns.Sold and ns.Sold:Count() or 0

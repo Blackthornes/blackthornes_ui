@@ -57,6 +57,7 @@ end
 
 Readouts.Register({
     key = "pets.pet", group = "pets", order = 1,
+    label = L["Pet:"],
     read = function()
         local v = Pets:Values()
         if not (v and v.happiness) then return nil end

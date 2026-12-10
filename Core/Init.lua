@@ -339,6 +339,37 @@ ns.RegisterEvent("PLAYER_LOGIN", function()
     RunAll("OnLogin")
 end)
 
+--------------------------------------------------------------------------------
+-- Window spots
+--------------------------------------------------------------------------------
+
+--- Lets the player drag `frame` and keeps where it was left, as
+--- db.windowSpots[key] = { point, relativePoint, x, y } (never rename).
+--- Puts it back there now when a spot is kept.
+function ns.KeepSpot(frame, key)
+    frame:SetMovable(true)
+    frame:SetClampedToScreen(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    frame:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local ok, point, _, relativePoint, x, y = pcall(self.GetPoint, self, 1)
+        local db = ns.DB()
+        if ok and point and db and type(db.windowSpots) == "table" then
+            db.windowSpots[key] = { point, relativePoint, x, y }
+        end
+    end)
+    local db = ns.DB()
+    local spot = db and type(db.windowSpots) == "table" and db.windowSpots[key]
+    if type(spot) == "table" and spot[1] then
+        frame:ClearAllPoints()
+        frame:SetPoint(spot[1], rawget(_G, "UIParent"), spot[2] or spot[1], tonumber(spot[3]) or 0, tonumber(spot[4]) or 0)
+        return true
+    end
+    return false
+end
+
 --- Has PLAYER_LOGIN run the modules yet?
 function ns.LoggedIn()
     return loggedIn
