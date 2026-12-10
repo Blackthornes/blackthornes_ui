@@ -526,8 +526,8 @@ end
 function Snipe:Show()
     local ts = TS()
     Hook()
-    -- The drawer's own Snipe list stands down while ours shows.
-    ts:KeepSellView()
+    -- The drawer's own Snipe list stands down while ours shows: the drawer
+    -- stands on a view with no wheel job (Logic/AuctionWheel.lua).
     ts:SnipeSeen(true)
     self:Draw()
 end

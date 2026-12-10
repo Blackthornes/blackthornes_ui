@@ -115,6 +115,9 @@ suite.check("no Tradeskills: no scan", not TS2:CanScan())
 suite.check("no Tradeskills: no scan line", TS2:ScanStatus() == nil)
 suite.check("no Tradeskills: no window to close", TS2:CloseItsAuctionWindow() == false)
 suite.check("no Tradeskills: no scan watch", not TS2:WatchScanStarts(function() end))
+suite.check("no Tradeskills: no wheel", not TS2:WheelOn() and not TS2:SnipeWheelOn())
+suite.check("no Tradeskills: no drawer to move", TS2:SetDrawerView("buy") == false and TS2:DrawerView() == nil)
+suite.check("no Tradeskills: the wheel gap still has a value", TS2:WheelGap() == 0.35)
 local scanned = 0
 local watcher
 _G.BlackthornesTS = {

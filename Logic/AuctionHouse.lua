@@ -86,6 +86,7 @@ end
 --- Puts the game's window and the drawer back as they were.
 function AH:Uncover()
     self.covering = false
+    if ns.AuctionWheel then ns.Try(ns.AuctionWheel.Release, ns.AuctionWheel) end
     local game = self:GameFrame()
     if game then Veil:Uncover(game) end
     UncoverDrawer()
