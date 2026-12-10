@@ -73,16 +73,24 @@ scenes["ah-buy"] = {
     crop = { 0, 60, 2930, 1270 },
     clear = { WINDOW },
     build = function(env)
-        local ns = ShowBuy(env)
+        local ns, fake = ShowBuy(env)
         local Buy = ns.AuctionBuy
         for _, row in ipairs(Buy.results.rows) do
             if row.data and row.data.name == "Copper Bar" then Buy:Pick(row.data) end
         end
+        env.RunTimers(2)
+        fake.commodities[9015] = {
+            { unitPrice = 349, quantity = 20, auctionID = 1 }, { unitPrice = 350, quantity = 200, auctionID = 2 },
+            { unitPrice = 355, quantity = 1205, auctionID = 3 }, { unitPrice = 360, quantity = 2000, auctionID = 4 },
+        }
+        env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 9015)
+        ns.AuctionBuyPane.quantityBox:GetScript("OnEditFocusGained")(ns.AuctionBuyPane.quantityBox)
         for _, row in ipairs(Buy.results.rows) do
             if row.data and row.data.name == "Copper Ore" then row:GetScript("OnEnter")(row) end
         end
         Buy.box:GetScript("OnEditFocusGained")(Buy.box)
         env.RunTimers(0.1)
+        ns.AuctionBuyPane:DrawCommodity()
     end,
 }
 

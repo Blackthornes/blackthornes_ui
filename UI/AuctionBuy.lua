@@ -469,6 +469,7 @@ end
 function Buy:Hide()
     if self.menu then self.menu:Hide() end
     ResultLeave()
+    if self.OnHidden then pcall(self.OnHidden) end
 end
 
 function Buy:OnLoad()

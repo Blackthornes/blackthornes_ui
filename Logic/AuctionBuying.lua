@@ -1,0 +1,434 @@
+--------------------------------------------------------------------------------
+-- Logic/AuctionBuying.lua: the auctions of the one item picked on Buy, and
+-- buying or bidding on them.
+--
+-- The item's search waits behind the gate. Its answer comes as
+-- COMMODITY_SEARCH_RESULTS_UPDATED(itemID) or ITEM_SEARCH_RESULTS_UPDATED
+-- (itemKey); one for another item is not ours and is left alone.
+--
+-- Buying is two clicks, both straight from the player:
+--   commodities  Buy Now -> StartCommoditiesPurchase; the game answers with
+--                COMMODITY_PRICE_UPDATED and the button reads Confirm with
+--                that total -> ConfirmCommoditiesPurchase. A change of
+--                quantity, another item, leaving, an error or a quote that
+--                never answers calls CancelCommoditiesPurchase.
+--   items        Bid or Buy Now arms Confirm on that button -> PlaceBid with
+--                the bid or the buyout.
+--
+--   AuctionBuying:Load(row)           -- row from AuctionSearch: itemKey, commodity
+--   AuctionBuying:Rows()              -- commodity: { price, count, mine, auctionID }
+--                                     -- item: { auctionID, count, bid, minBid, buyout, timeLeft, mine, mineBid, link }
+--   AuctionBuying:SetQuantity(n)      AuctionBuying:Total(n) -> copper, enough
+--   AuctionBuying:BuyNow()            -- first click: the quote; second: buy
+--   AuctionBuying:Bid(auctionID, amount, kind)  -- kind "bid" or "buyout"; first click arms
+--   AuctionBuying:Cancel()            -- drops a quote or an armed Confirm
+--   AuctionBuying.armed               -- nil, "quote", "confirm", "buying", "bid", "buyout"
+--   AuctionBuying.OnChange = function(what) end   -- "rows", "armed"
+--------------------------------------------------------------------------------
+
+local _, ns = ...
+
+local Buying = ns.NewModule("AuctionBuying")
+
+local KEY = "bui.itemSearch"
+local MORE_KEY = "bui.itemSearchMore"
+-- A quote that has not answered by now is dropped.
+local QUOTE_WAIT = 10
+
+Buying.rows = {}
+Buying.quantity = 0
+Buying.token = 0
+
+local function API() return rawget(_G, "C_AuctionHouse") end
+
+local function Call(name, ...)
+    local api = API()
+    local fn = type(api) == "table" and api[name]
+    if type(fn) ~= "function" then return nil end
+    local ok, a, b = pcall(fn, ...)
+    if ok then return a, b end
+    return nil
+end
+
+local function Tell(what)
+    if Buying.OnChange then
+        local ok, err = pcall(Buying.OnChange, what)
+        if not ok then ns.Debug("buying redraw:", tostring(err)) end
+    end
+end
+
+local function Same(a, b)
+    if ns.AuctionBuy and ns.AuctionBuy.SameKey then return ns.AuctionBuy.SameKey(a, b) end
+    return type(a) == "table" and type(b) == "table" and a.itemID == b.itemID
+end
+
+local function Priority(kind)
+    local gate = ns.Gate()
+    local p = type(gate.PRIORITY) == "table" and gate.PRIORITY[kind]
+    return p or ({ urgent = 10, normal = 50 })[kind]
+end
+
+local function Sorts()
+    local enum = rawget(_G, "Enum")
+    local order = type(enum) == "table" and type(enum.AuctionHouseSortOrder) == "table" and enum.AuctionHouseSortOrder
+    return { { sortOrder = order and order.Price or 0, reverseSort = false } }
+end
+
+--------------------------------------------------------------------------------
+-- The item's auctions
+--------------------------------------------------------------------------------
+
+--- Asks for the auctions of the item on `row` (from AuctionSearch).
+function Buying:Load(row)
+    self:Cancel()
+    self.token = self.token + 1
+    local token = self.token
+    self.item = row
+    self.rows = {}
+    self.quantity = 0
+    self.state = "waiting"
+    self.picked = nil
+    Tell("rows")
+    if not row then return end
+    local key = row.itemKey
+    ns.Gate():Request({
+        name = "our item's auctions",
+        key = KEY,
+        priority = Priority("urgent"),
+        send = function()
+            if token ~= Buying.token then return true end
+            local api = API()
+            api.SendSearchQuery(key, Sorts(), true)
+            return true
+        end,
+        onGiveUp = function()
+            if token == Buying.token and Buying.state == "waiting" then
+                Buying.state = "done"
+                Tell("rows")
+            end
+        end,
+    })
+end
+
+--- Asks again for the item picked (after a buy).
+function Buying:Reload()
+    local item = self.item
+    if not item then return end
+    local picked = self.picked
+    local quantity = self.quantity
+    self:Load(item)
+    self.picked = picked
+    self.quantity = quantity
+end
+
+function Buying:IsCommodity()
+    return self.item ~= nil and self.item.commodity == true
+end
+
+local function ReadCommodities(itemID)
+    local rows = {}
+    local n = tonumber(Call("GetNumCommoditySearchResults", itemID)) or 0
+    for i = 1, n do
+        local info = Call("GetCommoditySearchResultInfo", itemID, i)
+        if type(info) == "table" then
+            local mine = tonumber(info.numOwnerItems) or 0
+            local count = tonumber(info.quantity) or 0
+            rows[#rows + 1] = {
+                price = tonumber(info.unitPrice),
+                count = count,
+                mine = info.containsOwnerItem == true or mine > 0,
+                mineCount = mine,
+                auctionID = info.auctionID,
+            }
+        end
+    end
+    return rows
+end
+
+local function PlayerGUID()
+    local guid = ns.CallGlobal("UnitGUID", "player")
+    return type(guid) == "string" and guid or nil
+end
+
+local function ReadItems(key)
+    local rows = {}
+    local n = tonumber(Call("GetNumItemSearchResults", key)) or 0
+    local me = PlayerGUID()
+    for i = 1, n do
+        local info = Call("GetItemSearchResultInfo", key, i)
+        if type(info) == "table" then
+            rows[#rows + 1] = {
+                auctionID = info.auctionID,
+                count = tonumber(info.quantity) or 1,
+                bid = tonumber(info.bidAmount),
+                minBid = tonumber(info.minBid),
+                buyout = tonumber(info.buyoutAmount),
+                timeLeft = info.timeLeft,
+                mine = info.containsOwnerItem == true,
+                mineBid = me ~= nil and info.bidder == me,
+                link = info.itemLink,
+            }
+        end
+    end
+    return rows
+end
+
+function Buying:OnCommodities(itemID)
+    if not (self.item and self.item.commodity and self.item.itemID == itemID) then return end
+    self.rows = ReadCommodities(itemID)
+    self.state = "done"
+    if self.quantity == 0 then
+        -- Start at the first price, as the game's own window does.
+        for _, row in ipairs(self.rows) do
+            if not row.mine and row.count > 0 then
+                self.quantity = row.count
+                break
+            end
+        end
+    end
+    Tell("rows")
+end
+
+function Buying:OnItems(key)
+    if not (self.item and not self.item.commodity and Same(self.item.itemKey, key)) then return end
+    self.rows = ReadItems(self.item.itemKey)
+    self.state = "done"
+    if self.picked then
+        local still = false
+        for _, row in ipairs(self.rows) do
+            if row.auctionID == self.picked then still = true end
+        end
+        if not still then self.picked = nil end
+    end
+    Tell("rows")
+end
+
+--- The rest of the item's auctions, once, while the game says there are more.
+function Buying:More()
+    local item = self.item
+    if not item or self.state ~= "done" or self.askingMore then return false end
+    local full
+    if item.commodity then
+        full = Call("HasFullCommoditySearchResults", item.itemID)
+    else
+        full = Call("HasFullItemSearchResults", item.itemKey)
+    end
+    if full ~= false then return false end
+    self.askingMore = true
+    local token = self.token
+    ns.Gate():Request({
+        name = "more of our item's auctions",
+        key = MORE_KEY,
+        priority = Priority("normal"),
+        send = function()
+            Buying.askingMore = false
+            if token ~= Buying.token then return true end
+            local api = API()
+            if item.commodity then
+                api.RequestMoreCommoditySearchResults(item.itemID)
+            else
+                api.RequestMoreItemSearchResults(item.itemKey)
+            end
+            return true
+        end,
+        onGiveUp = function() Buying.askingMore = false end,
+    })
+    return true
+end
+
+function Buying:Rows() return self.rows end
+
+--------------------------------------------------------------------------------
+-- Commodities
+--------------------------------------------------------------------------------
+
+--- How many there are to buy (not the player's own).
+function Buying:Buyable()
+    local total = 0
+    for _, row in ipairs(self.rows) do
+        if not row.mine then total = total + (row.count or 0) end
+    end
+    return total
+end
+
+--- What `quantity` costs, walking the cheapest first; and whether there
+--- are that many to buy.
+function Buying:Total(quantity)
+    quantity = quantity or self.quantity
+    local left, total = quantity, 0
+    for _, row in ipairs(self.rows) do
+        if left <= 0 then break end
+        if not row.mine and row.price then
+            local take = math.min(left, row.count or 0)
+            total = total + take * row.price
+            left = left - take
+        end
+    end
+    return total, left <= 0
+end
+
+--- The quantity that buys every row up to and including `index`.
+function Buying:QuantityTo(index)
+    local quantity = 0
+    for i = 1, math.min(index, #self.rows) do
+        local row = self.rows[i]
+        if not row.mine then quantity = quantity + (row.count or 0) end
+    end
+    return quantity
+end
+
+function Buying:SetQuantity(n)
+    n = math.max(0, math.floor(tonumber(n) or 0))
+    if n == self.quantity then return end
+    self.quantity = n
+    if self.armed then self:Cancel() end
+end
+
+local function NoteSend() ns.GateCall("NoteSend") end
+
+--- First click: asks the game for the price; second, once it answered: buys.
+function Buying:BuyNow()
+    local item = self.item
+    if not (item and item.commodity) then return false end
+    if self.armed == "confirm" and self.quote then
+        local api = API()
+        api.ConfirmCommoditiesPurchase(item.itemID, self.quote.quantity)
+        NoteSend()
+        self.armed = "buying"
+        Tell("armed")
+        return true
+    end
+    if self.armed then return false end
+    if self.quantity <= 0 then return false end
+    local api = API()
+    api.StartCommoditiesPurchase(item.itemID, self.quantity)
+    NoteSend()
+    self.armed = "quote"
+    self.quote = { quantity = self.quantity }
+    self.quoteToken = (self.quoteToken or 0) + 1
+    local token = self.quoteToken
+    local timer = rawget(_G, "C_Timer")
+    if type(timer) == "table" and type(timer.After) == "function" then
+        timer.After(QUOTE_WAIT, function()
+            if Buying.quoteToken == token and Buying.armed == "quote" then Buying:Cancel() end
+        end)
+    end
+    Tell("armed")
+    return true
+end
+
+function Buying:OnQuote(unit, total)
+    if self.armed ~= "quote" or not self.quote then return end
+    self.quote.unit = tonumber(unit)
+    self.quote.total = tonumber(total)
+    self.armed = "confirm"
+    -- The game keeps a quote a short while; it is dropped when it runs out.
+    local seconds = tonumber(Call("GetQuoteDurationRemaining")) or 30
+    self.quoteToken = (self.quoteToken or 0) + 1
+    local token = self.quoteToken
+    local timer = rawget(_G, "C_Timer")
+    if type(timer) == "table" and type(timer.After) == "function" then
+        timer.After(math.max(1, seconds), function()
+            if Buying.quoteToken == token and Buying.armed == "confirm" then Buying:Cancel() end
+        end)
+    end
+    Tell("armed")
+end
+
+--------------------------------------------------------------------------------
+-- Items
+--------------------------------------------------------------------------------
+
+function Buying:Pick(auctionID)
+    if self.picked == auctionID then return end
+    self.picked = auctionID
+    if self.armed then self:Cancel() end
+    Tell("rows")
+end
+
+function Buying:PickedRow()
+    for _, row in ipairs(self.rows) do
+        if row.auctionID == self.picked then return row end
+    end
+    return nil
+end
+
+--- First click arms Confirm on that button; the second places the bid.
+--- kind is "bid" (amount from the bid boxes) or "buyout".
+function Buying:Bid(kind, amount)
+    local row = self:PickedRow()
+    if not row or row.mine then return false end
+    if kind == "buyout" then amount = row.buyout end
+    amount = tonumber(amount)
+    if not amount or amount <= 0 then return false end
+    if kind == "bid" and row.buyout and amount >= row.buyout then
+        kind, amount = "buyout", row.buyout
+    end
+    if self.armed == kind and self.armedAmount == amount and self.armedAuction == row.auctionID then
+        local api = API()
+        api.PlaceBid(row.auctionID, amount)
+        NoteSend()
+        self.armed = nil
+        self.armedAmount, self.armedAuction = nil, nil
+        Tell("armed")
+        return true
+    end
+    self.armed = kind
+    self.armedAmount, self.armedAuction = amount, row.auctionID
+    Tell("armed")
+    return true
+end
+
+--------------------------------------------------------------------------------
+-- Calling it off
+--------------------------------------------------------------------------------
+
+--- Drops a quote or an armed Confirm; nothing is spent.
+function Buying:Cancel()
+    local was = self.armed
+    self.armed = nil
+    self.armedAmount, self.armedAuction = nil, nil
+    self.quoteToken = (self.quoteToken or 0) + 1
+    if was == "quote" or was == "confirm" then
+        self.quote = nil
+        Call("CancelCommoditiesPurchase")
+    end
+    if was then Tell("armed") end
+end
+
+function Buying:OnBought()
+    self.armed = nil
+    self.quote = nil
+    self.quantity = 0
+    Tell("armed")
+    self:Reload()
+end
+
+function Buying:Reset()
+    self:Cancel()
+    self.token = self.token + 1
+    self.item = nil
+    self.rows = {}
+    self.picked = nil
+    self.quantity = 0
+    self.state = nil
+    ns.Try(function() ns.Gate():Cancel(KEY, true) end)
+    ns.Try(function() ns.Gate():Cancel(MORE_KEY, true) end)
+end
+
+function Buying:OnLoad()
+    ns.RegisterEvent("COMMODITY_SEARCH_RESULTS_UPDATED", function(_, itemID) Buying:OnCommodities(itemID) end)
+    ns.RegisterEvent("COMMODITY_SEARCH_RESULTS_ADDED", function(_, itemID) Buying:OnCommodities(itemID) end)
+    ns.RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED", function(_, key) Buying:OnItems(key) end)
+    ns.RegisterEvent("ITEM_SEARCH_RESULTS_ADDED", function(_, key) Buying:OnItems(key) end)
+    ns.RegisterEvent("COMMODITY_PRICE_UPDATED", function(_, unit, total) Buying:OnQuote(unit, total) end)
+    ns.RegisterEvent("COMMODITY_PURCHASE_SUCCEEDED", function() Buying:OnBought() end)
+    ns.RegisterEvent("COMMODITY_PURCHASE_FAILED", function()
+        Buying.armed, Buying.quote = nil, nil
+        Tell("armed")
+    end)
+    ns.RegisterEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", function() Buying:Reload() end)
+    ns.RegisterEvent("BID_ADDED", function() Buying:Reload() end)
+    ns.RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", function() Buying:Cancel() end)
+    ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function() Buying:Reset() end)
+end
