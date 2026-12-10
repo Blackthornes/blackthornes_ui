@@ -80,8 +80,8 @@ local function Tab(parent, label)
         self.line:SetShown(on)
         self.glow:SetShown(on)
     end
-    tab:SetScript("OnEnter", function(self) if not self.on then self.text:SetTextColor(Theme.Unpack("label")) end end)
-    tab:SetScript("OnLeave", function(self) self:SetOn(self.on) end)
+    tab:SetScript("OnEnter", function() if not tab.on then tab.text:SetTextColor(Theme.Unpack("label")) end end)
+    tab:SetScript("OnLeave", function() tab:SetOn(tab.on) end)
     tab:Fit()
     return tab
 end

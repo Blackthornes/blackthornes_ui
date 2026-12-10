@@ -133,4 +133,42 @@ scenes["ah-sell"] = {
     end,
 }
 
+-- The Auctions and Bids tabs have no mockup of their own: they are drawn
+-- over mockup 11's world, beside its Buy tab, to keep one look.
+local function OwnScene(kind)
+    return {
+        mockup = "11-glass-gold-ah-buy.png",
+        crop = { 0, 60, 2930, 1270 },
+        clear = { WINDOW },
+        build = function(env)
+            local ns, fake = Load(env)
+            _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
+            local function Key(i) return C_AuctionHouse.MakeItemKey(9000 + i) end
+            fake.owned = {
+                { auctionID = 1, itemKey = Key(7), status = 1, quantity = 1, timeLeft = 3, buyoutAmount = 21000 },
+                { auctionID = 2, itemKey = Key(15), status = 0, quantity = 20, timeLeft = 3, buyoutAmount = 6960 },
+                { auctionID = 3, itemKey = Key(13), status = 0, quantity = 40, timeLeft = 2, buyoutAmount = 11200 },
+                { auctionID = 4, itemKey = Key(16), status = 0, quantity = 1, timeLeft = 1, bidAmount = 3100, buyoutAmount = 3700 },
+                { auctionID = 5, itemKey = Key(4), status = 0, quantity = 6, timeLeft = 0, buyoutAmount = 360 },
+            }
+            fake.bids = {
+                { auctionID = 11, itemKey = Key(9), minBid = 2100, bidAmount = 2000, buyoutAmount = 2600, timeLeft = 2, bidder = "Player-1-0002" },
+                { auctionID = 12, itemKey = Key(17), minBid = 3300, bidAmount = 3150, buyoutAmount = 3940, timeLeft = 3, bidder = "Player-1-0001" },
+                { auctionID = 13, itemKey = Key(5), minBid = 105, bidAmount = 100, timeLeft = 1, bidder = "Player-1-0001" },
+            }
+            local Window, OwnUI = ns.AuctionWindow, ns.AuctionOwnTabs
+            Window:SelectTab(kind)
+            env.RunTimers(2)
+            env.Fire(kind == "bids" and "BIDS_UPDATED" or "OWNED_AUCTIONS_UPDATED")
+            env.RunTimers(0.1)
+            local tab = OwnUI.tabs[kind]
+            local row = tab.list.rows[kind == "bids" and 1 or 2]
+            row:GetScript("OnClick")(row, "LeftButton")
+            env.RunTimers(0.1)
+        end,
+    }
+end
+scenes["ah-auctions"] = OwnScene("auctions")
+scenes["ah-bids"] = OwnScene("bids")
+
 return scenes

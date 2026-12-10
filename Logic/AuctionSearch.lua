@@ -36,10 +36,10 @@ Search.token = 0
 Search.ours = false
 Search.waitingNames = {}
 
-local function API() return rawget(_G, "C_AuctionHouse") end
+local function Api() return rawget(_G, "C_AuctionHouse") end
 
 local function Call(name, ...)
-    local api = API()
+    local api = Api()
     local fn = type(api) == "table" and api[name]
     if type(fn) ~= "function" then return nil end
     local ok, a, b = pcall(fn, ...)
@@ -219,7 +219,7 @@ function Search:Browse(q)
     local query = BuildQuery(q)
     self.lastQuery = q
     Ask("browse", function()
-        local api = API()
+        local api = Api()
         api.SendBrowseQuery(query)
     end)
 end
@@ -229,7 +229,7 @@ function Search:Favorites(sort)
     local sorts = Sorts(sort)
     self.lastQuery = { favorites = true, sort = sort }
     Ask("favorites", function()
-        local api = API()
+        local api = Api()
         api.SearchForFavorites(sorts)
     end)
 end
@@ -249,7 +249,7 @@ function Search:More()
                 Search.askingMore = false
                 return true
             end
-            local api = API()
+            local api = Api()
             api.RequestMoreBrowseResults()
             return true
         end,
@@ -347,7 +347,7 @@ end
 function Search:ToggleFavorite(itemKey)
     if type(itemKey) ~= "table" then return false end
     local on = not self:IsFavorite(itemKey)
-    local api = API()
+    local api = Api()
     if type(api) ~= "table" or type(api.SetFavoriteItem) ~= "function" then return false end
     api.SetFavoriteItem(itemKey, on)
     Tell("favorites")
@@ -375,7 +375,7 @@ function Search:Reset()
 end
 
 function Search:OnLoad()
-    local api = API()
+    local api = Api()
     local hook = rawget(_G, "hooksecurefunc")
     if type(api) == "table" and type(hook) == "function" then
         for _, name in ipairs({ "SendBrowseQuery", "SearchForFavorites" }) do

@@ -39,10 +39,10 @@ Buying.rows = {}
 Buying.quantity = 0
 Buying.token = 0
 
-local function API() return rawget(_G, "C_AuctionHouse") end
+local function Api() return rawget(_G, "C_AuctionHouse") end
 
 local function Call(name, ...)
-    local api = API()
+    local api = Api()
     local fn = type(api) == "table" and api[name]
     if type(fn) ~= "function" then return nil end
     local ok, a, b = pcall(fn, ...)
@@ -97,7 +97,7 @@ function Buying:Load(row)
         priority = Priority("urgent"),
         send = function()
             if token ~= Buying.token then return true end
-            local api = API()
+            local api = Api()
             api.SendSearchQuery(key, Sorts(), true)
             return true
         end,
@@ -223,7 +223,7 @@ function Buying:More()
         send = function()
             Buying.askingMore = false
             if token ~= Buying.token then return true end
-            local api = API()
+            local api = Api()
             if item.commodity then
                 api.RequestMoreCommoditySearchResults(item.itemID)
             else
@@ -291,7 +291,7 @@ function Buying:BuyNow()
     local item = self.item
     if not (item and item.commodity) then return false end
     if self.armed == "confirm" and self.quote then
-        local api = API()
+        local api = Api()
         api.ConfirmCommoditiesPurchase(item.itemID, self.quote.quantity)
         NoteSend()
         self.armed = "buying"
@@ -300,7 +300,7 @@ function Buying:BuyNow()
     end
     if self.armed then return false end
     if self.quantity <= 0 then return false end
-    local api = API()
+    local api = Api()
     api.StartCommoditiesPurchase(item.itemID, self.quantity)
     NoteSend()
     self.armed = "quote"
@@ -365,7 +365,7 @@ function Buying:Bid(kind, amount)
         kind, amount = "buyout", row.buyout
     end
     if self.armed == kind and self.armedAmount == amount and self.armedAuction == row.auctionID then
-        local api = API()
+        local api = Api()
         api.PlaceBid(row.auctionID, amount)
         NoteSend()
         self.armed = nil

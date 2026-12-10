@@ -37,10 +37,10 @@ local WORDS = { "AUCTION_DURATION_ONE", "AUCTION_DURATION_TWO", "AUCTION_DURATIO
 Selling.listings = {}
 Selling.token = 0
 
-local function API() return rawget(_G, "C_AuctionHouse") end
+local function Api() return rawget(_G, "C_AuctionHouse") end
 
 local function Call(name, ...)
-    local api = API()
+    local api = Api()
     local fn = type(api) == "table" and api[name]
     if type(fn) ~= "function" then return nil end
     local ok, a, b = pcall(fn, ...)
@@ -134,7 +134,7 @@ function Selling:Pick(row)
         priority = Priority("urgent"),
         send = function()
             if token ~= Selling.token then return true end
-            local api = API()
+            local api = Api()
             local enum = rawget(_G, "Enum")
             local order = type(enum) == "table" and type(enum.AuctionHouseSortOrder) == "table" and enum.AuctionHouseSortOrder
             api.SendSearchQuery(key, { { sortOrder = order and order.Price or 0, reverseSort = false } }, true)
@@ -263,7 +263,7 @@ function Selling:Post()
     local item = self.item
     local loc = Bags():Find(item.key)
     if not loc then return false end
-    local api = API()
+    local api = Api()
     local duration, quantity, price = self:Duration(), self.quantity, self.price
     local ok, needs
     if item.commodity then

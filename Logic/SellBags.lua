@@ -16,7 +16,7 @@ local _, ns = ...
 
 local Bags = ns.NewModule("SellBags")
 
-local function API() return rawget(_G, "C_AuctionHouse") end
+local function Api() return rawget(_G, "C_AuctionHouse") end
 
 local function Call(t, name, ...)
     local fn = type(t) == "table" and t[name]
@@ -54,7 +54,7 @@ end
 -- Calls fn(bag, slot, info, location) for each sellable item in the bags.
 local function Each(fn)
     local container = rawget(_G, "C_Container")
-    local api = API()
+    local api = Api()
     for bag = 0, LastBag() do
         local slots = tonumber(Call(container, "GetContainerNumSlots", bag)) or 0
         for slot = 1, slots do
@@ -71,7 +71,7 @@ end
 
 --- Every item in the bags the auction house takes, one row each.
 function Bags:Read()
-    local api = API()
+    local api = Api()
     local enum = rawget(_G, "Enum")
     local commodityStatus = type(enum) == "table" and type(enum.ItemCommodityStatus) == "table"
         and enum.ItemCommodityStatus.Commodity or 2
@@ -111,7 +111,7 @@ end
 
 --- A place in the bags that holds the item `key` now, or nil.
 function Bags:Find(key)
-    local api = API()
+    local api = Api()
     local found
     Each(function(bag, slot, info, loc)
         local itemKey = Call(api, "GetItemKeyFromItem", loc)
@@ -129,7 +129,7 @@ function Bags:At(bag, slot)
     for _, row in ipairs(self.rows or {}) do
         if row.bag == bag and row.slot == slot then return row end
     end
-    local api = API()
+    local api = Api()
     local loc = Location(bag, slot)
     local itemKey = loc and Call(api, "GetItemKeyFromItem", loc)
     local key = Bags.Key(itemKey)
