@@ -42,11 +42,6 @@ L["My Gear:"] = "我的装备："
 L["Pet:"] = "宠物："
 L["Butler:"] = "Butler："
 L["Use the Game's Auction House:"] = "使用游戏自带的拍卖行："
-L["See-Through:"] = "半透明："
-L["Off"] = "关"
-L["Some"] = "一些"
-L["More"] = "多"
-L["Most"] = "最多"
 
 -- The auction house
 L["Auction House"] = "拍卖行"
