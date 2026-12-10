@@ -122,6 +122,43 @@ suite.check("Search All looks up what is still needed", fake.Count("SearchForIte
 local many = tsfake.Called("WantMany")
 suite.check("and tells Tradeskills each count", many and many[2][2840] == 10)
 
+-- A click on a heading sorts the list as Tradeskills sorts a group: by it,
+-- biggest first (names A to Z), then turned round, then its own order.
+tsfake.queueLines = {
+    { itemID = 2840, want = 10, have = 0, need = 10, unit = 350, cost = 3500 },
+    { itemID = 2589, want = 20, have = 4, need = 16, unit = 120, cost = 1920 },
+    { itemID = 2770, want = 5, have = 5, need = 0, unit = 50, cost = 0 },
+}
+Window:SelectTab("lists")
+Click(Lists.picker.rows[1])
+local function Order()
+    local ids = {}
+    for i, line in ipairs(Lists.items.data) do ids[i] = line.itemID end
+    return table.concat(ids, " ")
+end
+suite.check("in the list's own order at first", Order() == "2840 2589 2770", Order())
+local headings = Lists.items.headings
+Click(headings.name)
+suite.check("Item sorts A to Z", Order() == "2840 2770 2589", Order())
+suite.check("with its arrow", headings.name.arrow:IsShown() and not headings.cost.arrow:IsShown())
+Click(headings.name)
+suite.check("then Z to A", Order() == "2589 2770 2840", Order())
+Click(headings.name)
+suite.check("then back to the list's own order", Order() == "2840 2589 2770" and not headings.name.arrow:IsShown(), Order())
+Click(headings.cost)
+suite.check("Cost sorts biggest first", Order() == "2840 2589 2770", Order())
+Click(headings.cost)
+suite.check("then smallest first", Order() == "2770 2589 2840", Order())
+Click(headings.want)
+suite.check("Want sorts biggest first", Order() == "2589 2840 2770", Order())
+Click(headings.have)
+suite.check("Have sorts biggest first", Order() == "2770 2589 2840", Order())
+suite.check("the rows show the sorted lines", Text(Lists.items.rows[1].cells.cost) == "Got")
+Click(Lists.picker.rows[2])
+suite.check("another list keeps its own order", Text(Lists.title) == "Herbs" and not headings.have.arrow:IsShown())
+Click(Lists.picker.rows[1])
+suite.check("and each list keeps its sort", Order() == "2770 2589 2840" and headings.have.arrow:IsShown(), Order())
+
 -- Without Tradeskills there is no Lists tab.
 _G.BlackthornesTS = nil
 Window.frame:Hide()

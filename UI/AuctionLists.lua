@@ -6,8 +6,9 @@
 -- the crates in your bags, your own lists and your other account's, with New
 -- List and Paste a List above. Right: the list picked, its tools (Rename,
 -- Copy, Rules, Delete; Save as a list for the queue), a row per item (Have,
--- Want, Cost, Search, and an x on your own lists), Add Item: at the foot of
--- your own lists, then Total: and Search All.
+-- Want, Cost, Search, and an x on your own lists; a click on a heading sorts
+-- it, as Tradeskills sorts a group), Add Item: at the foot of your own lists,
+-- then Total: and Search All.
 --
 -- Search looks the item up on our Buy tab and opens it there; Search All
 -- looks up every item still needed. Tradeskills' own code keeps the lists
@@ -167,6 +168,56 @@ local function FillItemRow(row, line)
     row.remove:SetShown(own)
 end
 
+--------------------------------------------------------------------------------
+-- Sorting a list by its headings, as Tradeskills sorts a group: a click on a
+-- heading sorts by it, biggest first (names A to Z), the next click turns
+-- it round, the third goes back to the list's own order. Kept per list for
+-- the session.
+--------------------------------------------------------------------------------
+
+Lists.sorts = {}
+
+local SORTS = {
+    name = function(line) return (ItemInfo(line.itemID) or ""):lower() end,
+    have = function(line) return line.have or 0 end,
+    want = function(line) return line.want or 0 end,
+    cost = function(line) return (line.need or 0) > 0 and line.cost or 0 end,
+}
+
+--- A sorted copy of `lines` for `group`, or `lines` in the list's own order.
+function Lists:Sorted(group, lines)
+    local sort = group and self.sorts[group.key]
+    local value = sort and SORTS[sort.key]
+    if not value then return lines end
+    local copy, keys = {}, {}
+    for index, line in ipairs(lines) do
+        copy[index] = line
+        keys[line] = value(line)
+    end
+    table.sort(copy, function(a, b)
+        local x, y = keys[a], keys[b]
+        if x == y then return (a.itemID or 0) < (b.itemID or 0) end
+        if sort.ascending then return x < y end
+        return x > y
+    end)
+    return copy
+end
+
+--- A click on the heading `key`.
+function Lists:SortBy(key)
+    local group = self:Picked()
+    if not (group and SORTS[key]) then return end
+    local sort = self.sorts[group.key]
+    if not sort or sort.key ~= key then
+        self.sorts[group.key] = { key = key, ascending = key == "name" }
+    elseif sort.ascending == (key == "name") then
+        sort.ascending = not sort.ascending
+    else
+        self.sorts[group.key] = nil
+    end
+    self:Draw()
+end
+
 local function ItemEnter(row, line)
     local tip = rawget(_G, "GameTooltip")
     if type(tip) ~= "table" then return end
@@ -265,10 +316,10 @@ function Lists:Build(page)
     local items = Glass.List(page, {
         icon = true,
         columns = {
-            { key = "name", label = L["Item"] },
-            { key = "have", label = ts:Words("Have"), width = S(160), align = "RIGHT" },
-            { key = "want", label = L["Want"], width = S(180), align = "RIGHT" },
-            { key = "cost", label = L["Cost"], width = S(250), align = "RIGHT" },
+            { key = "name", label = L["Item"], sort = true },
+            { key = "have", label = ts:Words("Have"), width = S(160), align = "RIGHT", sort = true },
+            { key = "want", label = L["Want"], width = S(180), align = "RIGHT", sort = true },
+            { key = "cost", label = L["Cost"], width = S(250), align = "RIGHT", sort = true },
             { key = "act", label = "", width = S(300) },
         },
         make = MakeItemRow,
@@ -282,6 +333,7 @@ function Lists:Build(page)
         onEnter = ItemEnter,
         onLeave = TipLeave,
     })
+    items.OnSort = function(key) Lists:SortBy(key) end
     items:SetPoint("TOPLEFT", page, "TOPLEFT", RIGHT_LEFT, -(TOP + BUTTON + S(18)))
     items:SetSize(S(2866) - RIGHT_LEFT, BOTTOM - TOP - BUTTON - S(18) - S(90))
     self.items = items
@@ -463,7 +515,9 @@ function Lists:Draw()
     self.title:SetPoint("TOPRIGHT", self.page, "TOPLEFT", right - S(18), -(TOP + S(6)))
 
     local lines = group and group.lines or {}
-    self.items:SetData(lines)
+    local sort = group and self.sorts[group.key]
+    self.items:SetSort(sort and sort.key or nil, sort ~= nil and not sort.ascending)
+    self.items:SetData(self:Sorted(group, lines))
     self.items:SetEmpty(#lines == 0 and (group and group.own and ts:Words("Make a list, then add items to it.")
         or ts:Words("That's everything on the list.")) or nil)
 
