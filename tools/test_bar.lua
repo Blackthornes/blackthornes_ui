@@ -103,6 +103,17 @@ local barL, _, barW = env.Rect(frame)
 suite.near("the fade starts where the body ends", fadeL, bodyL + bodyW, 0.01)
 suite.near("the fade runs to the bar's end", fadeL + fadeW, barL + barW, 0.01)
 
+-- Light in the glass, so it reads as glass over a dark world: a lit top
+-- line, the gold edge's light at the bottom, a short shadow under the bar.
+for _, key in ipairs({ "topLine", "glow", "shadow" }) do
+    local tex = Bar[key]
+    suite.check("the bar has its " .. key, tex and tex._texture and tex._texture:find("fade_right") ~= nil, tex and tex._texture)
+    suite.check("the " .. key .. " runs the bar's whole width", tex and math.abs(select(3, env.Rect(tex)) - select(3, env.Rect(frame))) < 0.01)
+end
+local _, shadowBottom, _, shadowH = env.Rect(Bar.shadow)
+local _, barBottom = env.Rect(frame)
+suite.near("the shadow hangs under the bar", shadowBottom + shadowH, barBottom, 0.01)
+
 -- Nothing here ever touches a game frame.
 for key, gameFrame in pairs(game) do
     local touched = #env.Calls(gameFrame, "Hide") + #env.Calls(gameFrame, "Show") + #env.Calls(gameFrame, "SetPoint")

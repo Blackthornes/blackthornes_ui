@@ -19,7 +19,8 @@ local ADDON = "Blackthornes_UI"
 
 -- The fake screen, in game units: UIParent is 768 tall at a UI scale of 1;
 -- this is the owner's 4K screen at the scale his screenshots show.
-env.SCREEN_W, env.SCREEN_H = 1563, 879
+-- The owner's game: a 4K screen at the smallest UI scale, 1.8 pixels a unit.
+env.SCREEN_W, env.SCREEN_H = 3840 / 1.8, 1200
 env.PHYSICAL_W, env.PHYSICAL_H = 3840, 2160
 
 --------------------------------------------------------------------------------
