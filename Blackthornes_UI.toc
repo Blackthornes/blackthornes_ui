@@ -22,6 +22,8 @@ Core\AHQueue.lua
 UI\Theme.lua
 UI\Glass.lua
 UI\Veil.lua
+UI\List.lua
+UI\MoneyInput.lua
 UI\Duration.lua
 Logic\TopEdge.lua
 UI\Bar.lua

@@ -406,6 +406,18 @@ function Object:SetCursorPosition() end
 function Object:SetTextInsets(l, r, t, b) self._insets = { l or 0, r or 0, t or 0, b or 0 } end
 function Object:GetTextInsets() return unpack(self._insets or { 0, 0, 0, 0 }) end
 function Object:HighlightText() end
+function Object:EnableMouseWheel(value) self._wheel = value and true or false end
+function Object:IsMouseWheelEnabled() return self._wheel == true end
+
+--- Types `text` into an edit box as the player would (OnTextChanged hears
+--- it as the player's own typing).
+function env.Type(box, text)
+    box._quiet = true
+    box:SetText(text)
+    box._quiet = false
+    local fn = box._scripts.OnTextChanged
+    if fn then fn(box, true) end
+end
 
 -- Scrolling
 function Object:SetScrollChild(child) self._scrollChild = child end

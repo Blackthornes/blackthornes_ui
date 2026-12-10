@@ -101,6 +101,7 @@ Theme.colors = {
     pane = White(0.03),
     paneEdge = White(0.07),
     scrollThumb = White(0.22),
+    iconEdge = White(0.18),     -- the 1 px edge round an item icon
 
     -- Buttons and boxes.
     buttonTop = White(0.09),
