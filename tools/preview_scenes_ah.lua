@@ -138,6 +138,72 @@ scenes["ah-buy-warn"] = {
     end,
 }
 
+-- Tradeskills' "Show Percent of Value:" on: each price level's percent.
+scenes["ah-buy-percent"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake = Load(env, function(ts, tsfake)
+            tsfake.config.percentOfValue = true
+            ts.ItemTooltip = { AuctionValue = function(_, id) if id == 9015 then return 392 end end }
+        end)
+        local Buy, Search = ns.AuctionBuy, ns.AuctionSearch
+        Buy.box:SetText("copper")
+        Buy:Search()
+        env.RunTimers(0.1)
+        fake.browse = { { itemKey = C_AuctionHouse.MakeItemKey(9015), totalQuantity = 3425, minPrice = 349 } }
+        env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+        env.RunTimers(0.1)
+        for _, row in ipairs(Buy.results.rows) do
+            if row.data and row.data.itemID == 9015 then Buy:Pick(row.data) end
+        end
+        env.RunTimers(2)
+        fake.commodities[9015] = {
+            { unitPrice = 349, quantity = 20, auctionID = 1 }, { unitPrice = 380, quantity = 200, auctionID = 2 },
+            { unitPrice = 399, quantity = 1205, auctionID = 3 }, { unitPrice = 450, quantity = 2000, auctionID = 4 },
+        }
+        env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 9015)
+        env.RunTimers(0.1)
+        ns.AuctionBuyPane:DrawCommodity()
+    end,
+}
+
+-- An item's listings with the percent on.
+scenes["ah-buy-item-percent"] = {
+    mockup = "11-glass-gold-ah-buy.png",
+    crop = { 0, 60, 2930, 1270 },
+    clear = { WINDOW },
+    build = function(env)
+        local ns, fake = Load(env, function(ts, tsfake)
+            tsfake.config.percentOfValue = true
+            ts.ItemTooltip = { AuctionValue = function(_, id) if id == 9007 then return 20000 end end }
+        end)
+        _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
+        local Buy = ns.AuctionBuy
+        Buy.box:SetText("tube")
+        Buy:Search()
+        env.RunTimers(0.1)
+        fake.browse = { { itemKey = C_AuctionHouse.MakeItemKey(9007), totalQuantity = 4, minPrice = 18500 } }
+        env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+        env.RunTimers(0.1)
+        for _, row in ipairs(Buy.results.rows) do
+            if row.data and row.data.itemID == 9007 then Buy:Pick(row.data) end
+        end
+        env.RunTimers(2)
+        local key = C_AuctionHouse.MakeItemKey(9007)
+        fake.items[9007] = {
+            { auctionID = 1, itemKey = key, quantity = 1, minBid = 15000, buyoutAmount = 18500, timeLeft = 3 },
+            { auctionID = 2, itemKey = key, quantity = 1, minBid = 16000, bidAmount = 17000, buyoutAmount = 21000, timeLeft = 2 },
+            { auctionID = 3, itemKey = key, quantity = 1, minBid = 20000, buyoutAmount = 24000, timeLeft = 1 },
+            { auctionID = 4, itemKey = key, quantity = 1, minBid = 18000, timeLeft = 0, bidder = "Player-1-0001" },
+        }
+        env.Fire("ITEM_SEARCH_RESULTS_UPDATED", key)
+        env.RunTimers(0.1)
+        ns.AuctionBuyPane:DrawItem()
+    end,
+}
+
 -- Mockup 12's bags: name, quality, count, value each.
 local BAGS = {
     { 15, 20, 392 }, { 13, 37, 281 }, { 4, 6, 58 }, { 7, 1, 216 }, { 6, 4, 190 }, { 14, 2, 309 }, { 16, 1, 322 },

@@ -11,6 +11,7 @@
 --
 --   local list = Glass.List(parent, {
 --       columns = { { key = "name", label = "Item", sort = true },          -- no width: takes the rest
+--                                       (columns before it stand from the left)
 --                   { key = "count", label = "Count", width = S(110), align = "RIGHT", sort = true } },
 --       icon = true,            -- each row has an item icon at its left
 --       rowHeight = Z.row,
@@ -45,15 +46,28 @@ local function Columns(list)
     local width = list:GetWidth() or 0
     local right = width - Z.rowPad - (list.barRoom or 0)
     local spots = {}
+    -- The column with no width takes what is left. Fixed columns after it
+    -- stand from the right edge, and any before it from the left edge.
+    local flex
+    for i, col in ipairs(list.columns) do
+        if not col.width then flex = i break end
+    end
+    local left = Z.rowPad
     for i = #list.columns, 1, -1 do
         local col = list.columns[i]
-        if col.width then
+        if col.width and not (flex and i < flex) then
             local width = col.hidden and 0 or col.width
             spots[i] = { left = right - width, right = right }
             right = right - width
         end
     end
-    local left = Z.rowPad
+    for i, col in ipairs(list.columns) do
+        if col.width and flex and i < flex then
+            local width = col.hidden and 0 or col.width
+            spots[i] = { left = left, right = left + width }
+            left = left + width
+        end
+    end
     for i, col in ipairs(list.columns) do
         if not col.width then
             spots[i] = { left = left, right = right - Z.rowPad }

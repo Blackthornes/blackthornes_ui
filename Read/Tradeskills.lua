@@ -30,12 +30,15 @@
 --   TS:OpenPriceHistory(itemID, link), TS:KeepPrice(...), TS:KeepQuantity(...)
 --                      the Sell rows' tools
 --   TS:SaleTotal(), TS:CanOpenFullWindow(), TS:OpenFullWindow(),
---   TS:HasBuySets(), TS:BuySetsRun(index), TS:StartBuySets(index, copper),
---   TS:PressSet(i), TS:StopBuySets(), TS:WatchBuySets(fn)  Buy Sets on the
---                      Lists tab
 --   TS:PostCraftedOn(), TS:PostCrafted(mouse), TS:PostCraftedState()
 --                      the top of the window: Potential Sale Total, Full
 --                      Window and Post Crafted
+--   TS:HasBuySets(), TS:BuySetsRun(index), TS:StartBuySets(index, copper),
+--   TS:PressSet(i), TS:StopBuySets(), TS:WatchBuySets(fn)  Buy Sets on the
+--                      Lists tab
+--   TS:PercentOn(), TS:AuctionValue(itemID, link), TS.Percent(price, value)
+--                      "Show Percent of Value:" on our price levels and
+--                      listings
 --
 -- Every call into Tradeskills is here and goes through ns.Read.
 --------------------------------------------------------------------------------
@@ -163,6 +166,29 @@ function TS:Gate()
     local gate = Read.Field(G, "AHQueue")
     if type(gate) == "table" and type(gate.Request) == "function" then return gate end
     return nil
+end
+
+--- Is Tradeskills' "Show Percent of Value:" on?
+function TS:PercentOn()
+    return self:Present() and Read.Call(G, "Config.Get", "percentOfValue") == true
+end
+
+--- The item's Auction Value, the one Tradeskills' tooltip and its percent
+--- show (ItemTooltip:AuctionValue), in copper, or nil. Grey items have none.
+function TS:AuctionValue(itemID, link)
+    if not (self:Present() and type(itemID) == "number") then return nil end
+    local quality = select(3, ns.CallGlobal("GetItemInfo", link or itemID))
+    if quality == 0 then return nil end
+    local value = Read.Number(Read.Call(G, "ItemTooltip.AuctionValue", itemID, link))
+    if not value or value <= 0 then return nil end
+    return value
+end
+
+--- `price` as a whole percent of `value`, or nil.
+function TS.Percent(price, value)
+    price, value = Read.Number(price), Read.Number(value)
+    if not price or not value or value <= 0 then return nil end
+    return math.floor(price * 100 / value + 0.5)
 end
 
 --- Tradeskills' value for one of `itemID`, in copper, or nil.

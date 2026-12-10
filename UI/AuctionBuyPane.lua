@@ -8,7 +8,8 @@
 -- and Buy Now buttons. Each buy or bid is two clicks; the second reads
 -- Confirm. Logic/AuctionBuying.lua does the asking and the buying. Over
 -- Buy Now, Tradeskills' warning when a shopping list item costs well over
--- what the list said.
+-- what the list said. With Tradeskills' "Show Percent of Value:" on, each
+-- price level and listing shows its percent of the Auction Value.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -25,6 +26,46 @@ local function Window() return ns.AuctionWindow end
 local function TS() return ns.Read and ns.Read.Tradeskills end
 
 local LABEL_WIDTH = S(210)
+local PCT_WIDTH = S(110)
+
+--------------------------------------------------------------------------------
+-- Tradeskills' "Show Percent of Value:" on each price level and listing:
+-- the price as a percent of the item's Auction Value, green under 90%,
+-- white to 110%, red over. Hovering the row shows "Auction Value:".
+--------------------------------------------------------------------------------
+
+local function PercentColor(percent)
+    if percent < 90 then return "good" end
+    if percent > 110 then return "bad" end
+    return "text"
+end
+
+--- Fills a row's percent cell for `price` against `value`; the row keeps the
+--- value for its hover.
+local function FillPercent(row, price, value)
+    local percent = Pane.percentOn and TS().Percent(price, value) or nil
+    row.valueEach = percent and value or nil
+    row.cells.pct:SetText(percent and (percent .. "%") or "")
+    if percent then row.cells.pct:SetTextColor(Theme.Unpack(PercentColor(percent))) end
+end
+
+local function PercentEnter(row)
+    local tip = rawget(_G, "GameTooltip")
+    if not (tip and row.valueEach) then return end
+    tip:SetOwner(row, "ANCHOR_RIGHT")
+    local words = TS():Words("Auction Value:")
+    if tip.AddDoubleLine then
+        tip:AddDoubleLine(words, Glass.Coins(row.valueEach) or "", 1, 0.82, 0, 1, 1, 1)
+    else
+        tip:AddLine(words .. " " .. (Glass.Coins(row.valueEach) or ""))
+    end
+    tip:Show()
+end
+
+local function PercentLeave(row)
+    local tip = rawget(_G, "GameTooltip")
+    if tip and row.valueEach then tip:Hide() end
+end
 local FORM_TOP = S(470)
 local FORM_STEP = S(78)
 
@@ -96,12 +137,16 @@ function Pane:BuildCommodity(pane)
 
     local list = Glass.List(view, {
         columns = {
-            { key = "price", label = L["Price Each"] },
-            { key = "mine", label = "", width = S(140), align = "RIGHT" },
+            { key = "price", label = L["Price Each"], width = S(300) },
+            { key = "pct", label = "", width = PCT_WIDTH },
+            { key = "mine", label = "", align = "RIGHT" },
             { key = "count", label = L["Available"], width = S(200), align = "RIGHT" },
         },
+        onEnter = PercentEnter,
+        onLeave = PercentLeave,
         fill = function(row, data)
             row.cells.price:SetText(Glass.Coins(data.price) or "")
+            FillPercent(row, data.price, Pane.valueEach)
             row.cells.mine:SetText(data.mine and L["Yours"] or "")
             row.cells.mine:SetTextColor(Theme.Unpack("accentHi"))
             row.cells.count:SetText(Big(data.count or 0))
@@ -200,13 +245,22 @@ function Pane:BuildItem(pane)
 
     local list = Glass.List(view, {
         columns = {
-            { key = "buyout", label = L["Buyout"] },
-            { key = "bid", label = L["Bid"], width = S(240), align = "RIGHT" },
+            { key = "buyout", label = L["Buyout"], width = S(280) },
+            { key = "pct", label = "", width = PCT_WIDTH },
+            { key = "bid", label = L["Bid"], align = "RIGHT" },
             { key = "time", label = L["Time Left"], width = S(190), align = "RIGHT" },
             { key = "mine", label = "", width = S(150), align = "RIGHT" },
         },
+        onEnter = PercentEnter,
+        onLeave = PercentLeave,
         fill = function(row, data)
             row.cells.buyout:SetText(Glass.Coins(data.buyout) or "")
+            -- One listing: its buyout, per item when it holds a stack; a
+            -- listing with its own link (a random suffix) has its own value.
+            local each = data.buyout and data.buyout > 0 and data.buyout / math.max(1, data.count or 1) or nil
+            local value = Pane.percentOn and Buying.item
+                and (data.link and TS():AuctionValue(Buying.item.itemID, data.link) or Pane.valueEach) or nil
+            FillPercent(row, each, value)
             row.cells.bid:SetText(Glass.Coins(data.bid or data.minBid) or "")
             row.cells.time:SetText(TimeLeft(data.timeLeft))
             local mark = data.mine and L["Yours"] or (data.mineBid and L["Your Bid"] or "")
@@ -270,8 +324,18 @@ function Pane:FillBid()
     self:DrawItem()
 end
 
+--- Works out whether the percent shows, and the item's Auction Value.
+function Pane:UpdatePercent(list)
+    local ts = TS()
+    local item = Buying.item
+    self.percentOn = ts ~= nil and ts:PercentOn() == true and item ~= nil
+    self.valueEach = self.percentOn and ts:AuctionValue(item.itemID) or nil
+    list:ShowColumn("pct", self.percentOn)
+end
+
 function Pane:DrawCommodity()
     if not self.prices then return end
+    self:UpdatePercent(self.prices)
     self.prices:SetData(Buying:Rows())
     local box = self.quantityBox
     if box and not (box.HasFocus and box:HasFocus()) then
@@ -302,6 +366,7 @@ end
 
 function Pane:DrawItem()
     if not self.auctions then return end
+    self:UpdatePercent(self.auctions)
     self.auctions:SetData(Buying:Rows())
     local row = Buying:PickedRow()
     local armed = Buying.armed
@@ -348,4 +413,13 @@ function Pane:OnLoad()
         end
         Pane:Draw()
     end
+    -- Tradeskills' "Show Percent of Value:" turned on or off.
+    ns.RegisterEvent("AUCTION_HOUSE_SHOW", function()
+        local ts = TS()
+        if ts and ts.WatchConfig then ns.Try(ts.WatchConfig, ts, Pane.ConfigChanged) end
+    end)
+end
+
+function Pane.ConfigChanged()
+    if Window():Showing("buy") and Buying.item then Pane:Draw() end
 end

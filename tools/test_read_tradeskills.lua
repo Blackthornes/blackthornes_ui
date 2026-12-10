@@ -130,6 +130,8 @@ suite.check("no Tradeskills: nothing kept", not TS2:KeepPrice(1, 500) and not TS
 suite.check("no Tradeskills: a Shift-click lists the row's own amount", TS2:AnywayQuantity({ postQuantity = 4 }) == 4)
 TS2:OpenFullWindow()
 TS2:PostCrafted("LeftButton")
+suite.check("no Tradeskills: no percent of value", not TS2:PercentOn() and TS2:AuctionValue(2840) == nil
+    and TS2.Percent(100, nil) == nil and TS2.Percent(100, 0) == nil and TS2.Percent(349, 400) == 87)
 TS2:StartBuySets(1, 500)
 TS2:PressSet(1)
 TS2:StopBuySets()
@@ -205,6 +207,14 @@ _G.BlackthornesTS.Print = function() end
 TS2:PostCrafted("LeftButton")
 local state = TS2:PostCraftedState()
 suite.check("Post Crafted calls that raise: its name and a hover, no error", state and state.label == "Post Crafted")
+
+-- The Auction Value: one that raises or reads oddly gives none.
+_G.BlackthornesTS.ItemTooltip = { AuctionValue = function() error("renamed inside") end }
+suite.check("an Auction Value that raises: none", TS2:AuctionValue(2840) == nil)
+_G.BlackthornesTS.ItemTooltip.AuctionValue = function() return -5 end
+suite.check("a value under 1: none", TS2:AuctionValue(2840) == nil)
+_G.BlackthornesTS.ItemTooltip.AuctionValue = function() return 400 end
+suite.check("a good value is read", TS2:AuctionValue(2840) == 400)
 
 -- Buy Sets: a run that raises or reads oddly gives nothing odd back.
 _G.BlackthornesTS.ListSets = { Start = function() end, RunFor = function() error("renamed inside") end }
