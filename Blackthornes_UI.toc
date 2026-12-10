@@ -29,3 +29,6 @@ Logic\Sold.lua
 Read\Read.lua
 Read\Farmer.lua
 Read\Tradeskills.lua
+Read\Equipment.lua
+Read\Pets.lua
+Read\Butler.lua

@@ -2,7 +2,8 @@
 -- Readouts: the numbers on the bar, one per Register(def).
 --
 -- def = { key, group, order, read = fn() -> text|nil, hover = fn() -> text,
---         click = fn(button), events = { "EVENT", ... }, big = bool }
+--         click = fn(button), events = { "EVENT", ... }, big = bool,
+--         calm = bool (its read is heavy: never in a fight, read after) }
 --
 -- Groups run farmer, tradeskills, equipment, pets, butler, each after a thin
 -- line. A readout whose read gives nil or raises is hidden and the rest
@@ -193,17 +194,44 @@ local function Read(def)
     return moved
 end
 
+-- A calm readout (one whose read judges gear) waits out a fight.
+local waiting = {}
+local function InFight()
+    local ok, fighting = pcall(InCombatLockdown)
+    return ok and fighting and true or false
+end
+local function Wait(def)
+    if def.calm and InFight() then
+        waiting[def.key] = true
+        return true
+    end
+    return false
+end
+
 --- Reads one readout again; lays the strip out only when it has to.
 function Readouts:Refresh(key)
     local def = self.defs[key]
-    if not def then return end
+    if not def or Wait(def) then return end
     if Read(def) then self:Relayout() end
 end
 
 --- Reads every readout again, then lays the strip out once.
 function Readouts:RefreshAll()
-    for _, def in ipairs(self.list) do Read(def) end
+    for _, def in ipairs(self.list) do
+        if not Wait(def) then Read(def) end
+    end
     self:Relayout()
+end
+
+--- After a fight, the calm readouts that waited.
+function Readouts:AfterFight()
+    local moved = false
+    for key in pairs(waiting) do
+        waiting[key] = nil
+        local def = self.defs[key]
+        if def and Read(def) then moved = true end
+    end
+    if moved then self:Relayout() end
 end
 
 function Readouts:RefreshSoon(key)
@@ -263,6 +291,9 @@ function Readouts:OnLogin()
         bar:HookScript("OnSizeChanged", function() Readouts:Relayout() end)
     end
     self:RefreshAll()
+    ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
+        ns.Coalesce("readouts:fight", 0.5, function() Readouts:AfterFight() end)
+    end)
     -- A sister loaded late (or on demand) shows its readouts.
     ns.RegisterEvent("ADDON_LOADED", function(_, name)
         if name ~= ADDON then Readouts:RefreshAllSoon() end
