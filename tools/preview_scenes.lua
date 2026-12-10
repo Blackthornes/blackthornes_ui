@@ -118,6 +118,14 @@ scenes.bar = {
     end,
 }
 
+-- The same bar over a night scene from the game (pass --night PATH), where
+-- dark glass on a dark world must still read as glass.
+scenes.barnight = {
+    night = true,
+    crop = { 0, 0, 3100, 110 },
+    build = scenes.bar.build,
+}
+
 -- The emblem menu open, as in mockup 03.
 scenes.menu = {
     mockup = "03-menu.png",
