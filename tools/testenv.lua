@@ -104,8 +104,21 @@ function Object:GetChildren() return unpack(self._children) end
 function Object:GetNumChildren() return #self._children end
 function Object:GetRegions() return unpack(self._regions) end
 
-function Object:Show() Record(self, "Show"); self._shown = true end
-function Object:Hide() Record(self, "Hide"); self._shown = false end
+-- OnShow and OnHide run when the shown state changes, as in the game.
+function Object:Show()
+    Record(self, "Show")
+    local was = self._shown
+    self._shown = true
+    local fn = self._scripts and self._scripts.OnShow
+    if not was and fn then fn(self) end
+end
+function Object:Hide()
+    Record(self, "Hide")
+    local was = self._shown
+    self._shown = false
+    local fn = self._scripts and self._scripts.OnHide
+    if was and fn then fn(self) end
+end
 function Object:SetShown(value) if value then self:Show() else self:Hide() end end
 function Object:IsShown() return self._shown end
 function Object:IsVisible()
@@ -685,6 +698,15 @@ function env.InstallClient()
     _G.C_AuctionHouse = nil
     _G.AuctionHouseFrame = nil
     _G.C_PetInfo = nil
+    -- What the fake auction house (tools/fake_ah.lua) puts in place.
+    for _, name in ipairs({ "BlackthornesTSPostPanel", "BlackthornesUIAuctionHouse", "AuctionCategories",
+        "AUCTION_HOUSE_FILTER_STRINGS", "AUCTION_HOUSE_DEFAULT_FILTERS", "GetAHFilterCategoryName",
+        "AUCTION_DURATION_ONE", "AUCTION_DURATION_TWO", "AUCTION_DURATION_THREE",
+        "AUCTION_TIME_LEFT1", "AUCTION_TIME_LEFT2", "AUCTION_TIME_LEFT3", "AUCTION_TIME_LEFT4",
+        "ITEM_QUALITY_COLORS", "GetItemInfo", "C_Item", "C_Container", "ItemLocation", "C_Cursor",
+        "ClearCursor", "HandleModifiedItemClick", "IsModifiedClick", "NUM_BAG_SLOTS" }) do
+        _G[name] = nil
+    end
     _G.Enum = { AuctionHouseNotification = { AuctionSold = 3 } }
 end
 
