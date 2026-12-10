@@ -50,3 +50,4 @@ UI\AuctionReady.lua
 UI\AuctionSell.lua
 Logic\AuctionOwn.lua
 UI\AuctionOwn.lua
+UI\AuctionLists.lua

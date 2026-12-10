@@ -139,6 +139,34 @@ function Buy:Redraw()
         list.emptyText = nil
     end
     list:SetData(state == "waiting" and {} or rows)
+    -- A shopping list's Search: its item opens in the pane once it is found.
+    if self.autoPick and state == "done" then
+        local want = self.autoPick
+        self.autoPick = nil
+        for _, row in ipairs(rows) do
+            if row.itemID == want then self:Pick(row) break end
+        end
+    end
+end
+
+--- Searches for exactly these items on Buy (a shopping list's Search and
+--- Search All). One item opens in the pane once it is found.
+function Buy:SearchItems(itemIDs)
+    if type(itemIDs) ~= "table" or #itemIDs == 0 then return false end
+    local window = ns.AuctionWindow
+    if window.current ~= "buy" then window:SelectTab("buy") end
+    self.favoritesPicked = false
+    self.category = nil
+    self.autoPick = #itemIDs == 1 and itemIDs[1] or nil
+    if self.box then
+        local name = #itemIDs == 1 and ns.CallGlobal("GetItemInfo", itemIDs[1]) or nil
+        self.box:SetText(name or "")
+        self.box:ClearFocus()
+    end
+    Search:Items(itemIDs)
+    self:DrawCategories()
+    self:DrawStar()
+    return true
 end
 
 local function FillResult(row, data)

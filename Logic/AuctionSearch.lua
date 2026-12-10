@@ -234,6 +234,24 @@ function Search:Favorites(sort)
     end)
 end
 
+--- Searches for exactly these items (a shopping list's Search and Search
+--- All), sorted by price.
+function Search:Items(itemIDs)
+    local keys = {}
+    for _, id in ipairs(itemIDs or {}) do
+        local key = Call("MakeItemKey", id)
+        if key then keys[#keys + 1] = key end
+    end
+    if #keys == 0 then return false end
+    local sorts = Sorts(nil)
+    self.lastQuery = { items = itemIDs }
+    Ask("items", function()
+        local api = Api()
+        api.SearchForItemKeys(keys, sorts)
+    end)
+    return true
+end
+
 --- The rest of our results, once, while the game says there are more.
 function Search:More()
     if not self.ours or self.state ~= "done" or self.askingMore then return false end
@@ -378,7 +396,7 @@ function Search:OnLoad()
     local api = Api()
     local hook = rawget(_G, "hooksecurefunc")
     if type(api) == "table" and type(hook) == "function" then
-        for _, name in ipairs({ "SendBrowseQuery", "SearchForFavorites" }) do
+        for _, name in ipairs({ "SendBrowseQuery", "SearchForFavorites", "SearchForItemKeys" }) do
             if type(api[name]) == "function" then
                 pcall(hook, api, name, function()
                     if not Search.sending then Search.ours = false end

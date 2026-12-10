@@ -87,3 +87,7 @@ L["Sold"] = "Продано"
 L["Cancel"] = "Отмена"
 L["Cost:"] = "Стоимость:"
 L["Outbid"] = "Перебита"
+
+-- Tradeskills' lists in our auction house
+L["Want"] = "Нужно"
+L["Cost"] = "Стоимость"

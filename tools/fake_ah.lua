@@ -160,6 +160,7 @@ function fake.Install(env)
     AH.CloseAuctionHouse = function() Note("CloseAuctionHouse") end
     AH.SendBrowseQuery = function(query) Note("SendBrowseQuery", Copy(query)) end
     AH.SearchForFavorites = function(sorts) Note("SearchForFavorites", Copy(sorts)) end
+    AH.SearchForItemKeys = function(keys, sorts) Note("SearchForItemKeys", Copy(keys), Copy(sorts)) end
     AH.RequestMoreBrowseResults = function() Note("RequestMoreBrowseResults") end
     AH.HasFullBrowseResults = function() return fake.browseFull end
     AH.GetBrowseResults = function() return Copy(fake.browse) end

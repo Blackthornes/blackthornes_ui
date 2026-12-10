@@ -77,6 +77,68 @@ function fake.New()
             return nil
         end,
     }
+    -- Shopping lists: the queue's needs and your own lists.
+    fake.queueLines, fake.lists = {}, {}
+    local lists = { version = 0 }
+    local function Line(id, want, have)
+        local need = math.max(0, want - (have or 0))
+        local unit = fake.unit and fake.unit[id]
+        return { itemID = id, want = want, have = have or 0, need = need, unit = unit, cost = unit and unit * need or nil }
+    end
+    lists.QueueLines = function() return fake.queueLines end
+    lists.Readable = function()
+        local out = {}
+        for i, list in ipairs(fake.lists) do out[#out + 1] = { index = i, list = list } end
+        return out
+    end
+    lists.Lines = function(_, index)
+        local out = {}
+        for _, item in ipairs((fake.lists[index] or {}).items or {}) do out[#out + 1] = Line(item.id, item.want, fake.have and fake.have[item.id]) end
+        return out
+    end
+    lists.Linked = function() return {} end
+    lists.Total = function(lines)
+        local total = 0
+        for _, line in ipairs(lines) do if (line.need or 0) > 0 and line.cost then total = total + line.cost end end
+        return total, 0
+    end
+    lists.CanSearch = function(line) return (line.need or 0) > 0 end
+    lists.Searchable = function(lines)
+        local ids = {}
+        for _, line in ipairs(lines) do if (line.need or 0) > 0 then ids[#ids + 1] = line.itemID end end
+        return ids
+    end
+    lists.Make = function(_, name)
+        if not name or name == "" then return nil, "Give the list a name." end
+        fake.lists[#fake.lists + 1] = { name = name, id = #fake.lists + 1, items = {} }
+        Note("Make", name)
+        return #fake.lists
+    end
+    lists.Rename = function(_, index, name) fake.lists[index].name = name Note("Rename", index, name) return true end
+    lists.Delete = function(_, index) table.remove(fake.lists, index) Note("Delete", index) return true end
+    lists.SaveQueue = function(_, name) Note("SaveQueue", name) return lists.Make(nil, name) end
+    lists.ResolveItem = function(text) return fake.names and fake.names[text] or tonumber(text) end
+    lists.Add = function(_, index, id, want)
+        table.insert(fake.lists[index].items, { id = id, want = want })
+        Note("Add", index, id, want)
+        return true
+    end
+    lists.Remove = function(_, index, id)
+        for i, item in ipairs(fake.lists[index].items) do
+            if item.id == id then table.remove(fake.lists[index].items, i) Note("Remove", index, id) return true end
+        end
+        return false
+    end
+    lists.SetWant = function(_, index, id, want)
+        for _, item in ipairs(fake.lists[index].items) do if item.id == id then item.want = want end end
+        Note("SetWant", index, id, want)
+        return true
+    end
+    lists.Export = function(_, index) return "BTS-LIST:" .. tostring(fake.lists[index].name) end
+    lists.Import = function(_, text) Note("Import", text) return lists.Make(nil, "Pasted") end
+    ts.ShoppingLists = lists
+    ts.ListRulesUI = { Toggle = function(_, index, anchor) Note("ToggleRules", index, anchor) end }
+
     fake.ts = ts
     return ts
 end

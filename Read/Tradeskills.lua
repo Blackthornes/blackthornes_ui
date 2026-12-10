@@ -574,3 +574,116 @@ function TS:WatchAuctions(fn)
     end
     return any
 end
+
+--------------------------------------------------------------------------------
+-- Lists: what the craft queue needs, the crates and your own shopping lists
+--------------------------------------------------------------------------------
+
+function TS:HasLists()
+    return self:Present()
+        and type(Read.Field(G, "ShoppingLists.Lines")) == "function"
+        and type(Read.Field(G, "ShoppingLists.QueueLines")) == "function"
+end
+
+-- A crate's line in a shopping list's shape.
+local function CrateLine(line)
+    return { itemID = line.itemID, want = line.needed or 0, have = line.have or 0,
+        need = line.shortfall or 0, unit = line.unitCost, cost = line.estimatedCost,
+        fromVendor = line.fromVendor, vendorLimited = line.vendorLimited }
+end
+
+local function Lines(value)
+    local out = {}
+    if type(value) ~= "table" then return out end
+    for _, line in ipairs(value) do
+        if type(line) == "table" and type(line.itemID) == "number" then out[#out + 1] = line end
+    end
+    return out
+end
+
+--- Every list, in Tradeskills' order: what the craft queue needs, the crates
+--- in your bags (when Tradeskills shows them), your own lists, and lists
+--- from your other account. Each: key, name, lines, and queue, crates, own
+--- (with its index) or linked.
+function TS:ListGroups()
+    if not self:HasLists() then return {} end
+    local out = {}
+    out[#out + 1] = { key = "queue", name = Words("From your craft queue"), queue = true,
+        lines = Lines(Read.Call(G, "ShoppingLists.QueueLines")) }
+    if Plain("PostPanel.ShowsCrates") then
+        local shopping = Read.Call(G, "PostPanel.ShoppingLines")
+        local crates, count = Read.Call(G, "PostPanel.CrateLines", shopping)
+        count = Read.Number(count) or 0
+        if count > 0 and type(crates) == "table" then
+            local lines = {}
+            for _, line in ipairs(Lines(crates)) do lines[#lines + 1] = CrateLine(line) end
+            out[#out + 1] = { key = "crates", name = self:Format("Waylaid Crates: %d", count), crates = true, lines = lines }
+        end
+    end
+    local readable = Read.Call(G, "ShoppingLists.Readable")
+    for _, held in ipairs(type(readable) == "table" and readable or {}) do
+        local list = held.list
+        if type(list) == "table" and type(list.name) == "string" then
+            out[#out + 1] = { key = "list:" .. tostring(list.id or held.index), index = held.index,
+                name = list.name, own = true, lines = Lines(Read.Call(G, "ShoppingLists.Lines", held.index)) }
+        end
+    end
+    local linked = Read.Call(G, "ShoppingLists.Linked")
+    for _, list in ipairs(type(linked) == "table" and linked or {}) do
+        if type(list.key) == "string" then
+            out[#out + 1] = { key = list.key, name = tostring(list.name or ""), linked = true,
+                lines = Lines(Read.Call(G, "ShoppingLists.LinkedLines", list.key)) }
+        end
+    end
+    return out
+end
+
+--- What is still to buy adds up to, and how many have no price yet.
+function TS:ListTotal(lines)
+    local total, unpriced = Plain("ShoppingLists.Total", lines or {})
+    return Read.Number(total) or 0, Read.Number(unpriced) or 0
+end
+
+--- Is the line worth looking for at the auction house?
+function TS:CanSearchLine(line)
+    return Plain("ShoppingLists.CanSearch", line) == true
+end
+
+--- The items on `lines` worth looking for.
+function TS:SearchableIDs(lines)
+    local ids = Plain("ShoppingLists.Searchable", lines or {})
+    return type(ids) == "table" and ids or {}
+end
+
+--- A version that moves whenever a list changes.
+function TS:ListsVersion()
+    return Read.Number(Read.Field(G, "ShoppingLists.version")) or 0
+end
+
+--- Makes a list: its index, or nil and why.
+function TS:MakeList(name) return Read.Call(G, "ShoppingLists.Make", name) end
+function TS:RenameList(index, name) return Read.Call(G, "ShoppingLists.Rename", index, name) end
+function TS:DeleteList(index) return Read.Call(G, "ShoppingLists.Delete", index) end
+--- Saves what the queue needs now as a list of its own.
+function TS:SaveQueue(name) return Read.Call(G, "ShoppingLists.SaveQueue", name) end
+
+--- Adds the item named in `text` (a name, a link or an item number) to an
+--- own list: true, or nil and why.
+function TS:AddItem(index, text)
+    local id = Plain("ShoppingLists.ResolveItem", text)
+    if type(id) ~= "number" then
+        return nil, Words("No item by that name yet. Shift-click it, or hover over it once and try again.")
+    end
+    return Read.Call(G, "ShoppingLists.Add", index, id, 1)
+end
+
+function TS:RemoveItem(index, itemID) return Read.Call(G, "ShoppingLists.Remove", index, itemID) end
+function TS:SetWant(index, itemID, want) return Read.Call(G, "ShoppingLists.SetWant", index, itemID, want) end
+
+--- Opens Tradeskills' Rules window for an own list, beside `anchor`.
+function TS:ToggleRules(index, anchor) Read.Call(G, "ListRulesUI.Toggle", index, anchor) end
+
+--- The line of text Copy gives for an own list, and the list a pasted line
+--- makes (its index, or nil and why).
+function TS:ExportList(index) return Read.Call(G, "ShoppingLists.Export", index) end
+function TS:ImportList(text) return Read.Call(G, "ShoppingLists.Import", text) end

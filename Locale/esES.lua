@@ -87,3 +87,7 @@ L["Sold"] = "Vendido"
 L["Cancel"] = "Cancelar"
 L["Cost:"] = "Coste:"
 L["Outbid"] = "Superada"
+
+-- Tradeskills' lists in our auction house
+L["Want"] = "Quiero"
+L["Cost"] = "Coste"
