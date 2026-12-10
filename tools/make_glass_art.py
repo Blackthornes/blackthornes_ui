@@ -19,7 +19,9 @@ What each one is for (see UI/Glass.lua):
 - bump_v, bump: a soft bump across a strip and a round one, for the glow
   under a thin gold line and its ends.
 - disc, ring, gem_shade: round gems (close, fold) and the switch knob.
-- cross: the close gem's mark.
+- close_x: the close gem's mark, a bold X.
+- cross: the old, thinner X. Nothing here draws it now, but the five
+  addons' glass look reads it by path, so it stays.
 - emblem_fill, emblem_ring, emblem_glow: the Blackthornes diamond.
 - magnifier, star, star_fill, arrow_up, arrow_right: small marks for the
   search box, Favorites, sorting and the menu.
@@ -33,6 +35,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MEDIA = os.path.join(ROOT, "Media")
 
 SAMPLES = 4  # per side, so 16 samples a pixel
+
+# The close gem's X is drawn this much of the gem's width (UI/Glass.lua and
+# the five addons' UI/GlassLook.lua use the same number).
+CLOSE_MARK = 0.66
 
 
 def tga_bytes(width, height, pixels):
@@ -168,6 +174,15 @@ def make_all():
 
     art["cross"] = (32, 32, render(32, 32, lambda x, y: max(
         stroke_segment(x, y, 9, 9, 23, 23, 1.6), stroke_segment(x, y, 23, 9, 9, 23, 1.6))))
+
+    # The close gem's X, drawn at CLOSE_MARK of the gem's width: its arms
+    # reach 23% of the gem out from the middle (so it spans 46%) and are 12%
+    # of the gem thick, with round ends.
+    arm = 0.23 / CLOSE_MARK * 64
+    half = 0.06 / CLOSE_MARK * 64
+    art["close_x"] = (64, 64, render(64, 64, lambda x, y: max(
+        stroke_segment(x, y, 32 - arm, 32 - arm, 32 + arm, 32 + arm, half),
+        stroke_segment(x, y, 32 + arm, 32 - arm, 32 - arm, 32 + arm, half))))
 
     # The emblem: a diamond in a 64 square that stands for the bar's 56
     # pixel cell. Its half width is 21 pixels, its ring 2 pixels.

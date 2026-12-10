@@ -157,7 +157,14 @@ suite.check("and loses it after", box.glass.edges[1]._vertex[1] == C.inputEdge[1
 local emblem = Glass.Emblem(UIParent)
 suite.check("the emblem says B, in our bold art", emblem.letter:GetTexture():find("emblem_b") ~= nil)
 local gem = Glass.Gem(UIParent, "close")
-suite.check("the close gem has its X", gem.mark:GetTexture():find("cross") ~= nil)
+suite.check("the close gem has its bold X", gem.mark:GetTexture():find("close_x") ~= nil)
+suite.near("the X is drawn two thirds of the gem's width", gem.mark:GetWidth() / gem:GetWidth(), 0.66)
+suite.check("the close gem is a calm red", Near(gem.fill._vertex[1], 168 / 255) and Near(gem.fill._vertex[2], 62 / 255))
+suite.check("it has no edge of its own", gem.ring._vertex[4] == 0)
+gem:GetScript("OnEnter")(gem)
+suite.check("a gold edge under the mouse", gem.ring._vertex[4] == 1 and Near(gem.ring._vertex[2], 0xE2 / 255))
+gem:GetScript("OnLeave")(gem)
+suite.check("and none after", gem.ring._vertex[4] == 0)
 
 -- A glow round a thin line is as faint as the mockups' blurred shadow: a
 -- 3 pixel line blurred by 5 pixels peaks near a quarter of the color.
