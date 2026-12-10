@@ -187,3 +187,322 @@ end
 function TS:WatchScans(fn)
     return Read.Call(G, "Prices.WatchScans", fn) == true
 end
+
+--------------------------------------------------------------------------------
+-- Tradeskills' drawer tools in our auction house (Plan 3)
+--------------------------------------------------------------------------------
+--
+-- Tradeskills' own code does the work and gives the words; our tabs only draw
+-- them in glass. Its drawer stays built and faded while ours is open, so its
+-- Refresh keeps `PostPanel.shownLines` (what Ready to Sell shows) current.
+-- A missing call hides that one tool.
+
+--- Calls a sister function that takes no self, quietly; its values or nil.
+local function Plain(path, ...)
+    local fn = Read.Field(G, path)
+    if type(fn) ~= "function" then return nil end
+    local out = { n = 0 }
+    local function Keep(ok, ...)
+        out.n = select("#", ...)
+        for i = 1, out.n do out[i] = (select(i, ...)) end
+        return ok
+    end
+    if not Keep(pcall(fn, ...)) then return nil end
+    return unpack(out, 1, out.n)
+end
+TS.Plain = Plain
+
+--- Tradeskills' words for `key`, or the key itself.
+function TS:Words(key) return Words(key) end
+
+--- Tradeskills' words for a format `key`, filled in.
+function TS:Format(key, ...)
+    local pattern = Words(key)
+    local ok, text = pcall(string.format, pattern, ...)
+    if ok then return text end
+    local fallback = pcall(string.format, key, ...) and string.format(key, ...)
+    return fallback or key
+end
+
+local function Config(key)
+    return Read.Call(G, "Config.Get", key)
+end
+
+local function SetConfig(key, value)
+    Read.Call(G, "Config.Set", key, value)
+end
+
+local hooked = {}
+
+--- fn() runs after Tradeskills' module `module` runs its `method` (a plain
+--- after-hook; Tradeskills works the same). Hooked once per pair.
+function TS:After(module, method, fn)
+    local key = module .. ":" .. method
+    hooked[key] = hooked[key] or {}
+    local list = hooked[key]
+    local known = false
+    for _, each in ipairs(list) do if each == fn then known = true end end
+    if not known then list[#list + 1] = fn end
+    if list.on then return true end
+    local owner = Read.Field(G, module)
+    local hook = rawget(_G, "hooksecurefunc")
+    if type(owner) ~= "table" or type(owner[method]) ~= "function" or type(hook) ~= "function" then
+        return false
+    end
+    local ok = pcall(hook, owner, method, function()
+        for _, each in ipairs(list) do ns.Try(each) end
+    end)
+    list.on = ok or nil
+    return ok
+end
+
+--------------------------------------------------------------------------------
+-- Sell: Ready to Sell
+--------------------------------------------------------------------------------
+
+--- Can Ready to Sell be drawn and listed from here?
+function TS:HasSell()
+    return self:Present()
+        and type(Read.Field(G, "PostPanel.ListNext")) == "function"
+        and type(Read.Field(G, "PostPanel.ListRow")) == "function"
+        and type(Read.Field(G, "Posting.Request")) == "function"
+end
+
+--- Keeps the drawer's own view on Sell, so it works out Ready to Sell (it
+--- works out only the view it shows). Our window covers it either way.
+function TS:KeepSellView()
+    if not self:HasSell() then return end
+    if Read.Field(G, "PostPanel.view") ~= "sell" then Read.Call(G, "PostPanel.SetView", "sell") end
+end
+
+--- The rows Ready to Sell shows now, top first, or nil.
+function TS:SellLines()
+    if not self:HasSell() then return nil end
+    local lines = Read.Field(G, "PostPanel.shownLines")
+    if type(lines) ~= "table" then return nil end
+    local copy = {}
+    for i, line in ipairs(lines) do
+        if type(line) == "table" and type(line.itemID) == "number" then copy[#copy + 1] = line end
+        if i > 2000 then break end
+    end
+    return copy
+end
+
+--- fn() runs each time the drawer works its lists out again.
+function TS:WatchSell(fn)
+    return self:After("PostPanel", "Refresh", fn)
+end
+
+--- What the row's listing is doing (checking, asking, listing, listed,
+--- checked, missed) or nil.
+function TS:LineState(line)
+    if type(line) ~= "table" then return nil end
+    return Read.Call(G, "Posting.RowState", line.itemID)
+end
+
+--- The row's button words, as the drawer's List button reads.
+function TS:LineButton(line)
+    return Plain("PostPanel._PostLabel", line) or Words("List")
+end
+
+--- The row's note: text, color key, and whether it stands in place of the
+--- price line.
+function TS:LineNote(line)
+    return Plain("PostPanel._RowNote", line, self:LineState(line))
+end
+
+local function Money(copper)
+    return Glass.Coins(Read.Number(copper)) or ""
+end
+
+--- The row's price line and its color key: what is held back, Butler's wait,
+--- "Far under its usual price", or "5 of 20 @ 3s" with what it comes to.
+function TS:LineDetail(line)
+    if type(line) ~= "table" then return "", "muted" end
+    if line.held then return tostring(line.held), "accent", line.heldShort and tostring(line.heldShort) or nil end
+    local wait = line.butlerWait
+    if type(wait) == "table" or wait == true then
+        local tag = Words("Butler Says Wait")
+        local short = type(wait) == "table" and wait.short or nil
+        return short and (tag .. "   " .. tostring(short)) or tag, "warn", tag
+    end
+    local count = Read.Number(line.postQuantity) or 1
+    local most = Read.Number(line.maxQuantity) or Read.Number(line.count) or count
+    local each = Money(line.unitPrice)
+    local text = count < most and self:Format("%d of %d @ %s", count, most, each)
+        or self:Format("%d @ %s", count, each)
+    if line.priceBasis == "highest" then text = self:Format("%s (the most you set)", text) end
+    local short = text
+    local far = Read.Call(G, "Posting.FarUnderUsual", line.itemID, line.unitPrice, line.priceBasis == "chosen")
+    if far then
+        return text .. "   " .. Theme.Paint("warn", Words("Far under its usual price")), "muted", short
+    end
+    local total = Read.Number(line.postTotal)
+    if total and count > 1 then text = text .. "  =  " .. Money(total) end
+    if line.atALoss then return text, "bad", short end
+    return text, line.priceBasis == "chosen" and "accent" or "muted", short
+end
+
+--- The row's hover: Tradeskills' own List button words for it.
+function TS:LineHover(line)
+    if type(line) ~= "table" then return nil end
+    if line.held then return self:Format("%s. A click still lists it.", tostring(line.held)) end
+    local wait = line.butlerWait
+    if type(wait) == "table" then
+        return tostring(wait.reason or wait.short or Words("Butler Says Wait")) .. "\n" .. Words("Sell Anyway lists it at your price.")
+    end
+    if not Read.Number(line.unitPrice) then return nil end
+    local most = Read.Number(line.maxQuantity) or Read.Number(line.count) or 1
+    local text = self:Format("List %d of %d at %s each.", Read.Number(line.postQuantity) or 1, most, Money(line.unitPrice))
+    if Plain("PostPanel.HoldsBack", line) then text = text .. "\n" .. Words("Shift-click to list it anyway.") end
+    return text
+end
+
+--- Lists one row, as the drawer's List button does: List It answers its
+--- question, Sell Anyway tells Butler first, Shift lists it anyway.
+function TS:ListLine(line, shift)
+    if type(line) ~= "table" or not self:HasSell() then return false end
+    local asking = Read.Call(G, "Posting.AskingFor", line.itemID)
+    if asking then
+        Read.Call(G, "Posting.AcceptConfirm", asking)
+        return true
+    end
+    if line.butlerWait then Read.Call(G, "SisterKeeps.SellAnyway", line.itemID) end
+    Read.Call(G, "PostPanel.ListRow", line, shift and true or false)
+    return true
+end
+
+--- Skip, beside List It while "Ask Before Listing" asks on the row.
+function TS:SkipLine(line)
+    local asking = type(line) == "table" and Read.Call(G, "Posting.AskingFor", line.itemID)
+    if asking then Read.Call(G, "Posting.SkipConfirm", asking) end
+end
+
+--- The row's x: hides the item from Ready to Sell, as the drawer's does.
+function TS:HideLine(line)
+    if type(line) ~= "table" then return end
+    Read.Call(G, "Posting.SetIgnored", line.itemID, true)
+    local print = Read.Field(G, "Print")
+    if type(print) == "function" then
+        pcall(print, self:Format("ignored %s: it no longer shows on Ready to sell. Restore it under Ignored items in Settings.",
+            tostring(line.label or Words("that item"))))
+    end
+    Read.Call(G, "PostPanel.Refresh")
+end
+
+--- List Next: its words now, and whether it has anything to list.
+function TS:ListNextButton()
+    local label = Read.Field(G, "PostPanel.listAllLabel")
+    local count = Read.Number(Read.Field(G, "PostPanel.listAllCount")) or 0
+    if type(label) ~= "string" or label == "" then label = Words("List Next") end
+    return label, count > 0
+end
+
+function TS:ListNext()
+    if not self:HasSell() then return end
+    Read.Call(G, "PostPanel.ListNext")
+end
+
+--- Queue All (n), when Queue From Sell List has crafts to queue: n or 0.
+function TS:QueueAllCount()
+    local lines = Read.Field(G, "PostPanel.shownLines")
+    local rows = type(lines) == "table" and Read.Call(G, "PostPanel.QueueableRows", lines)
+    return type(rows) == "table" and #rows or 0
+end
+
+function TS:QueueAll() Read.Call(G, "PostPanel.QueueAll") end
+
+--- The switches on Sell: Tradeskills' saved keys, kept as they are there.
+local SWITCHES = {
+    losses = { key = "postHideLosses", label = "Hide Losses:",
+        hover = "Hides items that would sell for less than they cost, or less than a vendor pays." },
+    overcut = { key = "overcutting", label = "Overcutting:" },
+    crafted = { key = "postCraftedOnly", label = "Crafted Only:",
+        hover = "Shows only things your characters can make. List Next lists only these too." },
+    waiting = { key = "postShowWaiting", label = "Show Waiting:", onUnlessOff = true,
+        hover = "Sell Anyway lists it at your price." },
+}
+TS.SWITCHES = SWITCHES
+
+function TS:SwitchOn(which)
+    local switch = SWITCHES[which]
+    if not switch then return false end
+    local value = Config(switch.key)
+    if switch.onUnlessOff then return value ~= false end
+    return value == true
+end
+
+--- Can the switch be used now? Overcutting can't while List At is Average.
+function TS:SwitchUsable(which)
+    if which == "overcut" then return Config("listAt") ~= "average" end
+    return true
+end
+
+function TS:SwitchWords(which)
+    local switch = SWITCHES[which]
+    if not switch then return "", nil end
+    local hover = switch.hover and Words(switch.hover) or nil
+    if which == "overcut" then
+        local help = Read.Field(G, "Profit.OVERCUT_HELP")
+        hover = type(help) == "string" and help or nil
+    end
+    return Words(switch.label), hover
+end
+
+function TS:SetSwitch(which, on)
+    local switch = SWITCHES[which]
+    if not switch then return end
+    SetConfig(switch.key, on and true or false)
+    Read.Call(G, "PostPanel.Refresh")
+end
+
+--- How many items the player hid from Ready to Sell.
+function TS:HiddenCount()
+    local hidden = Read.Call(G, "Posting.GetIgnored")
+    return type(hidden) == "table" and #hidden or 0
+end
+
+--- Opens Tradeskills' Hidden list beside `anchor`.
+function TS:ToggleHidden(anchor)
+    Read.Call(G, "HiddenItemsWindow.Toggle", anchor)
+end
+
+--- How many rows Butler (or Tradeskills) asks to wait on.
+function TS:WaitingCount()
+    local lines = Read.Field(G, "PostPanel.waitingLines")
+    return type(lines) == "table" and #lines or 0
+end
+
+function TS:SellAllWaiting() Read.Call(G, "PostPanel.SellAllWaiting") end
+
+--- What everything on Ready to Sell would bring, held and noted rows left
+--- out, as the drawer adds it up.
+function TS:ReadyWorth(lines)
+    lines = lines or self:SellLines()
+    if not lines then return nil end
+    local total = 0
+    for _, line in ipairs(lines) do
+        if not line.noted and not line.held then total = total + (Read.Number(line.postTotal) or 0) end
+    end
+    return total
+end
+
+--- Ready to Sell's words when it is empty.
+function TS:SellEmptyText()
+    local text = Read.Call(G, "PostPanel.empty.GetText")
+    return type(text) == "string" and text ~= "" and text or nil
+end
+
+--- The listing length Tradeskills lists at (1, 2 or 3), or nil.
+function TS:Duration()
+    if not self:Present() then return nil end
+    local value = Read.Number(Config("postDuration"))
+    if value == 1 or value == 2 or value == 3 then return value end
+    return nil
+end
+
+function TS:SetDuration(value)
+    if not self:Present() then return end
+    SetConfig("postDuration", value)
+    Read.Call(G, "PostPanel.Refresh")
+end

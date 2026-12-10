@@ -83,6 +83,11 @@ function Selling:Durations()
 end
 
 function Selling:Duration()
+    -- With Tradeskills loaded, its own length, so List, List Next and Post
+    -- all list for as long.
+    local ts = TS()
+    local theirs = ts and ts.Duration and ts:Duration()
+    if theirs then return theirs end
     local db = ns.DB()
     local value = tonumber(db.sellDuration) or 2
     if value < 1 or value > 3 then value = 2 end
@@ -93,6 +98,8 @@ function Selling:SetDuration(value)
     value = tonumber(value)
     if not value or value < 1 or value > 3 then return end
     ns.DB().sellDuration = value
+    local ts = TS()
+    if ts and ts.Duration and ts:Duration() then ts:SetDuration(value) end
     Tell("form")
 end
 

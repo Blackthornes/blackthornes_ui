@@ -46,6 +46,7 @@ Logic\AuctionBuying.lua
 UI\AuctionBuyPane.lua
 Logic\SellBags.lua
 Logic\AuctionSelling.lua
+UI\AuctionReady.lua
 UI\AuctionSell.lua
 Logic\AuctionOwn.lua
 UI\AuctionOwn.lua

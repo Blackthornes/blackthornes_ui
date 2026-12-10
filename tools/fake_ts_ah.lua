@@ -1,0 +1,83 @@
+-- A fake Tradeskills for the auction house tools tests: just the calls
+-- Read/Tradeskills.lua makes for Ready to Sell, Auctions, Lists and Snipe,
+-- each one noting that it ran.
+
+local fake = {}
+
+function fake.New()
+    local calls, config = {}, { postDuration = 2 }
+    fake.calls, fake.config = calls, config
+    fake.labels, fake.states, fake.notes, fake.asking = {}, {}, {}, {}
+    fake.ignored, fake.queueable, fake.printed = {}, {}, nil
+    local function Note(...) calls[#calls + 1] = { ... } end
+
+    local ts = { L = setmetatable({}, { __index = function(_, key) return key end }) }
+    ts.Print = function(text) fake.printed = text end
+    ts.Config = {
+        Get = function(_, key) return config[key] end,
+        Set = function(_, key, value) config[key] = value Note("Set", key, value) end,
+    }
+    ts.Profit = { OVERCUT_HELP = "Lists over the cheapest when its stack is small." }
+
+    local panel = { view = "auctions", shownLines = {}, waitingLines = {},
+        listAllLabel = "List Next (2 left)", listAllCount = 2, refreshes = 0 }
+    panel.empty = { GetText = function() return fake.emptyText end }
+    function panel:SetView(view) self.view = view Note("SetView", view) self:Refresh() end
+    function panel:Refresh() self.refreshes = self.refreshes + 1 end
+    function panel:RedoRow() end
+    function panel:ListNext() Note("ListNext") end
+    function panel:ListRow(line, shift) Note("ListRow", line.itemID, shift) end
+    function panel:QueueableRows() return fake.queueable end
+    function panel:QueueAll() Note("QueueAll") end
+    function panel:SellAllWaiting() Note("SellAllWaiting") end
+    panel._PostLabel = function(line) return fake.labels[line.itemID] or "List" end
+    panel._RowNote = function(line)
+        local note = fake.notes[line.itemID]
+        if note then return note[1], note[2], note[3] end
+    end
+    panel.HoldsBack = function(line) return line.held ~= nil end
+    ts.PostPanel = panel
+
+    ts.Posting = {
+        Request = function(_, ...) Note("Request", ...) end,
+        RowState = function(_, id) return fake.states[id] end,
+        AskingFor = function(_, id) return fake.asking[id] end,
+        AcceptConfirm = function(_, asking) Note("AcceptConfirm", asking) end,
+        SkipConfirm = function(_, asking) Note("SkipConfirm", asking) end,
+        SetIgnored = function(_, id, on) fake.ignored[#fake.ignored + 1] = id Note("SetIgnored", id, on) end,
+        GetIgnored = function() return fake.ignored end,
+        FarUnderUsual = function(_, id) return fake.farUnder == id end,
+    }
+    ts.SisterKeeps = { SellAnyway = function(_, id) Note("SellAnyway", id) end }
+    ts.HiddenItemsWindow = { Toggle = function(_, anchor) Note("ToggleHidden", anchor) end }
+    ts.Prices = { WatchScans = function() return true end }
+    fake.ts = ts
+    return ts
+end
+
+--- Did a call named `name` run? Gives the first one's values.
+function fake.Called(name)
+    for _, call in ipairs(fake.calls) do
+        if call[1] == name then return call end
+    end
+end
+
+function fake.Count(name)
+    local n = 0
+    for _, call in ipairs(fake.calls) do if call[1] == name then n = n + 1 end end
+    return n
+end
+
+function fake.Clear()
+    for i = #fake.calls, 1, -1 do fake.calls[i] = nil end
+end
+
+--- The drawer works its rows out again (as its Refresh does), with `lines`.
+function fake.SetLines(lines, waiting)
+    local panel = fake.ts.PostPanel
+    panel.shownLines = lines
+    panel.waitingLines = waiting or {}
+    panel:Refresh()
+end
+
+return fake

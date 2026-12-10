@@ -21,7 +21,8 @@
 --   list:ShowColumn(key, shown)   -- a hidden column takes no room
 --
 -- More opts: noHeading, fontSize, rowInset (rows stand in from both sides),
--- rowOpts (handed to Glass.Row: noBand, noLine).
+-- rowOpts (handed to Glass.Row: noBand, noLine), make(row, list) (adds parts
+-- to each row as it is made). A column's `y` lifts its cell off the middle.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -66,8 +67,8 @@ local function LayoutCells(list, row)
         cell:ClearAllPoints()
         local left = spot.left
         if i == 1 and row.icon then left = left + Z.icon + S(14) end
-        cell:SetPoint("LEFT", row, "LEFT", left, 0)
-        cell:SetPoint("RIGHT", row, "LEFT", spot.right, 0)
+        cell:SetPoint("LEFT", row, "LEFT", left, col.y or 0)
+        cell:SetPoint("RIGHT", row, "LEFT", spot.right, col.y or 0)
         cell:SetShown(not col.hidden)
     end
 end
@@ -103,6 +104,7 @@ local function MakeRow(list, index)
         row.cells[col.key] = cell
     end
     LayoutCells(list, row)
+    if list.opts.make then list.opts.make(row, list) end
 
     row:SetScript("OnClick", function(self, mouse)
         if self.data and list.opts.onClick then

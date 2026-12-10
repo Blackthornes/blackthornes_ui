@@ -125,6 +125,14 @@ function Bags:Find(key)
 end
 
 --- The row for the item at bag, slot, from the last read.
+--- The first row of `itemID` (any level or suffix), or nil.
+function Bags:ByItem(itemID)
+    for _, row in ipairs(self.rows or {}) do
+        if row.itemID == itemID then return row end
+    end
+    return nil
+end
+
 function Bags:At(bag, slot)
     for _, row in ipairs(self.rows or {}) do
         if row.bag == bag and row.slot == slot then return row end

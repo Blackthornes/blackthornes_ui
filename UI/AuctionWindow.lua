@@ -86,18 +86,30 @@ local function Tab(parent, label)
     return tab
 end
 
+--- Is the tab offered now? A tab with `when` shows only while it says so
+--- (Tradeskills' Snipe and Favors, as its drawer shows them).
+function Window:Offers(def)
+    if type(def.when) ~= "function" then return true end
+    local ok, on = pcall(def.when)
+    return ok and on == true
+end
+
 function Window:BuildTabs()
     local x = S(300)
     for _, def in ipairs(self.order) do
         local tab = self.tabButtons[def.key]
         if not tab then
-            tab = Tab(self.frame, def.label)
+            tab = Tab(self.frame, type(def.label) == "function" and def.label() or def.label)
             tab:SetScript("OnClick", function() AH():Guard(Window.SelectTab, Window, def.key) end)
             self.tabButtons[def.key] = tab
         end
+        local offered = self:Offers(def)
+        tab:SetShown(offered)
         tab:ClearAllPoints()
-        tab:SetPoint("TOPLEFT", self.frame, "TOPLEFT", x, -S(14))
-        x = x + tab:GetWidth() + S(6)
+        if offered then
+            tab:SetPoint("TOPLEFT", self.frame, "TOPLEFT", x, -S(14))
+            x = x + tab:GetWidth() + S(6)
+        end
     end
 end
 
@@ -159,6 +171,19 @@ function Window:Build()
     gold:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", S(30), S(20))
     frame.gold = gold
 
+    -- What Ready to Sell would bring, left of Scan, when Tradeskills is loaded.
+    local worth = CreateFrame("Frame", nil, frame)
+    worth:SetSize(S(260), S(60))
+    local worthLabel = Glass.Text(worth, Z.fontSmall, "muted")
+    worthLabel:SetPoint("TOPRIGHT", worth, "TOPRIGHT", 0, 0)
+    worthLabel:SetJustifyH("RIGHT")
+    local worthCoins = Glass.Text(worth, Z.fontRow, "text")
+    worthCoins:SetPoint("TOPRIGHT", worthLabel, "BOTTOMRIGHT", 0, -S(4))
+    worthCoins:SetJustifyH("RIGHT")
+    worth.label, worth.coins = worthLabel, worthCoins
+    worth:Hide()
+    frame.worth = worth
+
     self:BuildTabs()
     return frame
 end
@@ -170,6 +195,26 @@ function Window:UpdateScan()
     local can = ts and ts:CanScan()
     frame.scan:SetShown(can and not self.folded)
     if can then frame.scan:SetPicked(ts:IsScanning()) end
+    self:UpdateWorth()
+end
+
+--- Ready to Sell's worth at the top right, from Tradeskills' own rows.
+function Window:UpdateWorth()
+    local frame = self.frame
+    if not frame then return end
+    local ts = ns.Read.Tradeskills
+    local copper = ts and ts:HasSell() and ts:ReadyWorth() or nil
+    local shown = copper ~= nil and not self.folded
+    frame.worth:SetShown(shown)
+    if not shown then return end
+    frame.worth.label:SetText(ts:Words("Ready to Sell"))
+    frame.worth.coins:SetText(Glass.Coins(copper) or "")
+    frame.worth:ClearAllPoints()
+    if frame.scan:IsShown() then
+        frame.worth:SetPoint("TOPRIGHT", frame.scan, "TOPLEFT", -S(24), 0)
+    else
+        frame.worth:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(126), -S(12))
+    end
 end
 
 function Window:UpdateGold()
@@ -235,6 +280,7 @@ function Window:Open()
     self.quiet = false
     frame:Show()
     self:UpdateGold()
+    self:BuildTabs()
     self:UpdateScan()
     local first = self.order[1] and self.order[1].key
     self:SelectTab(first)

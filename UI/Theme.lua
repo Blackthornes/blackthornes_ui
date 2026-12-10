@@ -78,6 +78,7 @@ Theme.colors = {
     buttonText = Hex("#E8ECEF"),
     good = Hex("#55E08F"),
     bad = Hex("#FF6B5E"),
+    warn = Hex("#FFB25C"),      -- a hold or a wait (Tradeskills' notes)
 
     -- Money numbers, beside the game's own coin icons.
     gold = Hex("#FFD86B"),

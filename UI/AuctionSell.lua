@@ -356,6 +356,7 @@ function Sell:Build(page)
     end
     bags:SetPicked(function(data) return Selling.item ~= nil and Selling.item.key == data.key end)
     self.bags = bags
+    ns.AuctionReady:Build(page)
 
     self:BuildPane(page)
 
@@ -407,14 +408,31 @@ function Sell:PickFromGame(location)
     end
 end
 
+--- Tradeskills' Ready to Sell stands in for In Your Bags when it is loaded.
+function Sell:ShowsReady()
+    local ready = ns.AuctionReady
+    if not ready:Active() then return false end
+    ready:Build(self.page)
+    return ready.built == true
+end
+
 function Sell:Show()
-    self:DrawBags(true)
+    local ready = self:ShowsReady()
+    self.bags:SetShown(not ready)
+    if ready then
+        Bags:Read()
+        ns.AuctionReady:Show()
+    else
+        ns.AuctionReady:Hide()
+        self:DrawBags(true)
+    end
     self:DrawItem()
     self:DrawListings()
 end
 
 function Sell:Hide()
     TipLeave()
+    ns.AuctionReady:Hide()
 end
 
 function Sell:OnLoad()
@@ -427,14 +445,15 @@ function Sell:OnLoad()
             Sell:DrawListings()
             Sell:FillForm()
         elseif what == "bags" then
-            Sell:DrawBags(false)
+            if ns.AuctionReady.shown then ns.AuctionReady.list:Refresh() else Sell:DrawBags(false) end
         else
             Sell:DrawForm()
         end
     end
     local function BagsChanged()
         ns.Coalesce("auctionSell.bags", 0.2, function()
-            if Window():Showing("sell") then Sell:DrawBags(true) end
+            if not Window():Showing("sell") then return end
+            if ns.AuctionReady.shown then Bags:Read() else Sell:DrawBags(true) end
         end)
     end
     ns.RegisterEvent("BAG_UPDATE_DELAYED", BagsChanged)
