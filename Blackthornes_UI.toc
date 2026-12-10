@@ -17,9 +17,11 @@ Locale\ruRU.lua
 Locale\zhCN.lua
 
 Core\Init.lua
+Core\AHQueue.lua
 
 UI\Theme.lua
 UI\Glass.lua
+UI\Veil.lua
 UI\Duration.lua
 Logic\TopEdge.lua
 UI\Bar.lua

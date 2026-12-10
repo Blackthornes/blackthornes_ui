@@ -9,6 +9,14 @@
 --   tradeskills.sold   "3 sold" since the last look (Logic/Sold.lua); a
 --                      click opens the Sales tab and clears the count
 --
+-- And what our auction house reads (Plan 2):
+--   TS:Gate()          Tradeskills' auction gate (AHQueue), shared with ours
+--   TS:Price(itemID)   Tradeskills' value for one, through its public call
+--                      (BlackthornesTS_API.GetPrice), or nil
+--   TS:Drawer()        its drawer at the auction house, faded while ours is
+--                      open (the one sister panel we may touch)
+--   TS:CanScan(), TS:Scan(), TS:IsScanning(), TS:WatchScans(fn)
+--
 -- Every call into Tradeskills is here and goes through ns.Read.
 --------------------------------------------------------------------------------
 
@@ -125,3 +133,57 @@ Readouts.Register({
         if ns.Sold then ns.Sold:Clear() end
     end,
 })
+
+--------------------------------------------------------------------------------
+-- At the auction house
+--------------------------------------------------------------------------------
+
+--- Tradeskills' gate for auction house requests, or nil.
+function TS:Gate()
+    local gate = Read.Field(G, "AHQueue")
+    if type(gate) == "table" and type(gate.Request) == "function" then return gate end
+    return nil
+end
+
+--- Tradeskills' value for one of `itemID`, in copper, or nil.
+function TS:Price(itemID)
+    if type(itemID) ~= "number" then return nil end
+    local ok, value = pcall(function()
+        local api = rawget(_G, "BlackthornesTS_API")
+        return type(api) == "table" and type(api.GetPrice) == "function" and api.GetPrice(itemID) or nil
+    end)
+    if not ok then return nil end
+    value = Read.Number(value)
+    if not value or value <= 0 then return nil end
+    return value
+end
+
+--- Tradeskills' drawer frame at the auction house, or nil.
+function TS:Drawer()
+    local frame = rawget(_G, "BlackthornesTSPostPanel")
+    if type(frame) == "table" and type(frame.SetAlpha) == "function" then return frame end
+    return nil
+end
+
+--- Can Tradeskills' scan be started from here?
+function TS:CanScan()
+    return self:Present() and type(Read.Field(G, "UI.TriggerScan")) == "function"
+end
+
+--- Starts Tradeskills' scan, or stops the one running (its own button's way).
+function TS:Scan()
+    if not self:CanScan() then return false end
+    Read.Call(G, "UI.TriggerScan")
+    return true
+end
+
+function TS:IsScanning()
+    local scanner = Read.Field(G, "Scanner")
+    if type(scanner) ~= "table" then return false end
+    return scanner.isScanning == true or scanner.scanQueued == true or scanner.browseQueued == true
+end
+
+--- fn() runs each time a Tradeskills scan finishes.
+function TS:WatchScans(fn)
+    return Read.Call(G, "Prices.WatchScans", fn) == true
+end
