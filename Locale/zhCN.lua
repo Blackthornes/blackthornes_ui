@@ -13,3 +13,8 @@ local L = ns.L
 local ok, locale = pcall(function() return GetLocale() end)
 if not (ok and locale == "zhCN") then return end
 
+-- The bar
+L["%s an hour"] = "每小时 %s"
+L["Level %d in %s"] = "%2$s 后升到 %1$d 级"
+L["%dh %02dm"] = "%d小时 %02d分"
+L["%dm"] = "%d分"

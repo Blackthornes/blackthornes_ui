@@ -13,3 +13,8 @@ local L = ns.L
 local ok, locale = pcall(function() return GetLocale() end)
 if not (ok and locale == "ruRU") then return end
 
+-- The bar
+L["%s an hour"] = "%s в час"
+L["Level %d in %s"] = "Уровень %d через %s"
+L["%dh %02dm"] = "%dч %02dм"
+L["%dm"] = "%dм"

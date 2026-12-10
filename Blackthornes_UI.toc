@@ -20,7 +20,10 @@ Core\Init.lua
 
 UI\Theme.lua
 UI\Glass.lua
+UI\Duration.lua
 Logic\TopEdge.lua
 UI\Bar.lua
 UI\XPLine.lua
 UI\Readouts.lua
+Read\Read.lua
+Read\Farmer.lua

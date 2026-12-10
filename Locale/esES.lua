@@ -13,3 +13,8 @@ local L = ns.L
 local ok, locale = pcall(function() return GetLocale() end)
 if not (ok and locale == "esES") then return end
 
+-- The bar
+L["%s an hour"] = "%s por hora"
+L["Level %d in %s"] = "Nivel %d en %s"
+L["%dh %02dm"] = "%dh %02dm"
+L["%dm"] = "%dm"
