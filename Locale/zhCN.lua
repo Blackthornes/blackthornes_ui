@@ -33,6 +33,7 @@ L["Settings"] = "设置"
 -- Settings
 L["Show the Bar:"] = "显示顶栏："
 L["Kills & Loot:"] = "击杀与战利品："
+L["Rankings:"] = "排行："
 L["Grind to 60:"] = "练级到60："
 L["Goblin Gold:"] = "地精金币："
 L["Craft Queue:"] = "制造队列："

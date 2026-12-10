@@ -5,6 +5,7 @@
 --                 until the session has run a few minutes, when it says
 --                 Farmer's own "Kills & Loot"); always first, and a click
 --                 shows or hides Kills & Loot as Farmer's own switch does
+--   farmer.ranks  Farmer's own word "Rankings"; a click opens that tab
 --   farmer.level  "Level 25 in 1h 04m" (XP:Summary(): level, cap, toLevel
 --                 in seconds), hidden at the cap; a click opens Grind to 60
 --
@@ -114,6 +115,16 @@ Readouts.Register({
     hover = function() return Words("Kills & Loot") end,
     click = function() Farmer:ToggleKillsAndLoot() end,
     events = { "LOOT_CLOSED", "CHAT_MSG_MONEY", "CHAT_MSG_LOOT" },
+})
+
+Readouts.Register({
+    key = "farmer.ranks", group = "farmer", order = 2,
+    label = L["Rankings:"],
+    read = function()
+        if not Farmer:Present() then return nil end
+        return Words("Rankings")
+    end,
+    click = function() Farmer:OpenTab("rankings") end,
 })
 
 Readouts.Register({

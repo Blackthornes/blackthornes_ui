@@ -60,6 +60,14 @@ local list = Readouts.list
 local firstFarmer
 for _, def in ipairs(list) do if def.group == "farmer" then firstFarmer = def.key; break end end
 suite.check("Kills & Loot comes before the level readout", firstFarmer == "farmer.hour", firstFarmer)
+local order = {}
+for _, def in ipairs(list) do if def.group == "farmer" then order[#order + 1] = def.key end end
+suite.check("Farmer's order: Kills & Loot, Rankings, then the level", table.concat(order, ",") == "farmer.hour,farmer.ranks,farmer.level", table.concat(order, ","))
+suite.check("Rankings says Farmer's own word", Text("farmer.ranks") == "Rankings", Text("farmer.ranks"))
+local rw = Readouts.widgets["farmer.ranks"]
+calls = {}
+rw:GetScript("OnClick")(rw, "LeftButton")
+suite.check("a click on Rankings opens that tab", table.concat(calls, ",") == "show,tab rankings", table.concat(calls, ","))
 local w = Readouts.widgets["farmer.hour"]
 calls = {}
 w:GetScript("OnClick")(w, "LeftButton")
