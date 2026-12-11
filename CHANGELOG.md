@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.1.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Post with the wheel:** with Tradeskills' Mouse Wheel on and an item picked on the Sell tab, a turn of the wheel posts it, the same as Post. With nothing picked, the wheel lists the next stack, as before.
+- **Fix.** A turn of the mouse wheel on the Sell tab works wherever the mouse is.
+
 ## 1.0.0
 
 The first release. For WoW: Forever (interface 16001). Restart the game after you install it.
