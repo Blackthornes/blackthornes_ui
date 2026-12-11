@@ -8,10 +8,13 @@ the top; a release is refused if its version has no section here.
 
 The first release. For WoW: Forever (interface 16001). Restart the game after you install it.
 
-- **The bar:** a glass bar along the top of your screen shows your numbers from the Blackthornes addons you have: gold an hour, time to your next level, your gold and how much it changed today, crafts in your queue, auctions sold, gear upgrades, your pet's mood and jobs on your other characters. Click a number to open its window.
-- **XP line:** a thin line along the bottom of the bar fills with your XP, with rested XP in soft blue.
-- **One menu:** the B gem at the left end of the bar opens a menu of every Blackthornes addon you have. Hover an addon to see its windows. Right-click it to open its settings.
-- **Auction house:** our own auction house window opens in place of the game's, with Buy, Sell, Auctions and Bids. Turn on Use the Game's Auction House in Settings to get the game's window back.
-- **With Tradeskills:** its auction house tools move into the window: Scan and the Value column, Lists with Search All and Buy Sets, Snipe, Favors, Price History, a price graph on Sell, and Mouse Wheel.
-- **Settings:** type `/bui`. Each number on the bar has its own switch, and you can hide the whole bar.
+Blackthornes UI adds a panel across the top of your screen with information from your other Blackthornes addons. It also has an auction house built to work with Blackthornes Tradeskills. It does everything the game's auction house does, plus the Tradeskills features.
+
+- **One menu:** click the B gem at the left end of the bar for a menu of every Blackthornes addon you have. Hover an addon to see its windows, and click one to open it. Right-click an addon to open its settings.
+- **Auction house:** a new look for the game's auction house, made to work with Blackthornes Tradeskills. It works fine on its own and does more with Tradeskills. You can switch back to the game's auction house any time in Settings.
+- **With Tradeskills:** its auction house tools move into this window. Scan the auction house, and a Value column compares each price with what the item is worth. Lists brings in your shopping lists: make a Craft Queue and its materials show on the Lists tab, then search for each one or use Search All, and it fills in the exact amount your queue needs. Snipe hunts for deals. Sell shows what each item is worth, with Price History one click away.
+- **A matching look:** Blackthornes UI also gives your other Blackthornes addons the same look.
+- **Settings:** click the B gem and pick Settings, or find Blackthornes UI in any Blackthornes addon's Settings window.
 - **Languages:** English, Deutsch, Français, Español, Русский and 简体中文.
+
+This addon is just getting started and will grow over time. The panel and the auction house are only the beginning. Help shape what comes next on the Blackthornes Discord. Your feedback is always welcome.
