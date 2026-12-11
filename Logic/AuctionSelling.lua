@@ -20,6 +20,7 @@
 --   AuctionSelling:SetQuantity(n)   :Max()      :SetDuration(value)
 --   AuctionSelling:Durations()      -- { { value, label } } from the game's words
 --   AuctionSelling:Deposit()        :Total()    :CanPost()   :Post()
+--   AuctionSelling:Waiting()        -- a listing sent, not gone up yet
 --   AuctionSelling.OnChange = function(what) end   -- "item", "listings", "form", "posted"
 --------------------------------------------------------------------------------
 
@@ -36,8 +37,16 @@ local WORDS = { "AUCTION_DURATION_ONE", "AUCTION_DURATION_TWO", "AUCTION_DURATIO
 
 Selling.listings = {}
 Selling.token = 0
+-- How long a listing sent counts as on its way, at most, when the game
+-- never says it went up.
+Selling.WAIT = 3
 
 local function Api() return rawget(_G, "C_AuctionHouse") end
+
+local function Now()
+    local clock = rawget(_G, "GetTime")
+    return type(clock) == "function" and clock() or 0
+end
 
 local function Call(name, ...)
     local api = Api()
@@ -291,12 +300,25 @@ function Selling:Post()
         return false
     end
     self.posted = { key = item.key, quantity = quantity }
+    self.sentAt = Now()
     Tell("posted")
+    return true
+end
+
+--- Is a listing sent and not gone up yet? The wheel waits for it, so a
+--- flick never sends the same stack twice.
+function Selling:Waiting()
+    if not self.sentAt then return false end
+    if Now() - self.sentAt >= self.WAIT then
+        self.sentAt = nil
+        return false
+    end
     return true
 end
 
 --- After a listing went up: the bags and the listings again.
 function Selling:OnCreated()
+    self.sentAt = nil
     local item = self.item
     if not item then return end
     local rows = Bags():Read()
@@ -316,6 +338,7 @@ function Selling:OnCreated()
 end
 
 function Selling:Reset()
+    self.sentAt = nil
     self.token = self.token + 1
     self.item = nil
     self.listings = {}

@@ -8,10 +8,19 @@
 -- find (Snipe's own wheel switch, `snipeWheel`). On every other tab the
 -- wheel stays the player's.
 --
+-- On Sell, with an item picked in our form and Post lit, a turn posts it as
+-- Post does, with the form's amount, price and duration (the owner picked
+-- it, 2026-12-11: a turn with Red Wolf Meat picked only said nothing was
+-- worth listing). With nothing picked a turn lists the next stack. A notch
+-- right after our listing, or while it is on its way, does nothing, so a
+-- flick posts once and never lists a stack of something else.
+--
 -- How: the game takes a real click or key press for each listing, cancel
 -- and buy, and a wheel turn bound to a button is one. On Sell, Tradeskills'
 -- own wheel does it: its drawer (faded behind ours) stands on its Sell view,
--- and Tradeskills binds the wheel to its own buttons, as it always has. On
+-- and Tradeskills binds the wheel to its own buttons, as it always has; our
+-- PostTurn is asked first (TS:WheelFirst) and takes the turn when the form
+-- has an item to post. On
 -- every other tab the drawer stands on its Buy view, which gives the wheel no
 -- job, so Tradeskills lets the wheel go. On Auctions and Snipe our own two
 -- buttons (never shown, never take the mouse) get the wheel through override
@@ -113,6 +122,23 @@ function Wheel:Turn(up)
     return true
 end
 
+--- A turn of Tradeskills' own wheel on our Sell tab, asked before its List
+--- Next. True when the turn is ours: it posts the item in our form, like
+--- Post, or does nothing while our last listing is on its way or the notch
+--- is part of the same flick. False leaves the turn to Tradeskills.
+function Wheel:PostTurn()
+    if self:Job() ~= "list" then return false end
+    local selling = ns.AuctionSelling
+    if not selling then return false end
+    local now = Now()
+    if self.postedAt and now - self.postedAt < TS():WheelGap() then return true end
+    if selling:Waiting() then return true end
+    if not selling:CanPost() then return false end
+    self.postedAt = now
+    selling:Post()
+    return true
+end
+
 --- Would the game send both wheel turns to our buttons?
 function Wheel:Holds()
     local action = rawget(_G, "GetBindingAction")
@@ -155,9 +181,12 @@ local function ConfigChanged()
 end
 
 --- Takes the wheel or gives it back, to match our tab and the switches.
+local function PostTurn() return Wheel:PostTurn() end
+
 function Wheel:Update()
     local ts = TS()
     if ts and ts.WatchConfig then ns.Try(ts.WatchConfig, ts, ConfigChanged) end
+    if ts and ts.WheelFirst then ns.Try(ts.WheelFirst, ts, PostTurn) end
     self:PlaceDrawer()
     local job = self:Job()
     PassLists(job ~= nil)

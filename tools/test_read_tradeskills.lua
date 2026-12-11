@@ -118,6 +118,7 @@ suite.check("no Tradeskills: no scan watch", not TS2:WatchScanStarts(function() 
 suite.check("no Tradeskills: no wheel", not TS2:WheelOn() and not TS2:SnipeWheelOn())
 suite.check("no Tradeskills: no drawer to move", TS2:SetDrawerView("buy") == false and TS2:DrawerView() == nil)
 suite.check("no Tradeskills: the wheel gap still has a value", TS2:WheelGap() == 0.35)
+suite.check("no Tradeskills: nothing to ask before its wheel", TS2:WheelFirst(function() return true end) == false)
 suite.check("no Tradeskills: no searches to watch", not TS2:WatchSearches(function() end))
 suite.check("no Tradeskills: nothing for the buy box", TS2:BuyAmount(2840) == nil and TS2:BuyWarning(2840, 5, 500) == nil)
 suite.check("no Tradeskills: nothing still needed", TS2:StillNeeded(2840) == nil)
@@ -227,6 +228,24 @@ _G.BlackthornesTS.ListSets.Active = function() error("renamed inside") end
 local run = TS2:BuySetsRun(1)
 suite.check("odd rows are left out and bad numbers read as none", run and run.sets == 0 and #run.rows == 1
     and run.rows[1].cost == 0 and run.active == nil)
+-- Its wheel: ours is asked before each turn; Tradeskills' own job runs
+-- when ours says no, or raises.
+local lists = 0
+_G.BlackthornesTS.AuctionWheel = {
+    Turn = function(self, up) lists = lists + 1 return up end,
+}
+local wheel = _G.BlackthornesTS.AuctionWheel
+local mine = false
+suite.check("ours goes in before its wheel", TS:WheelFirst(function() return mine end) == true)
+suite.check("ours says no: its own turn runs", wheel:Turn(true) == true and lists == 1)
+mine = true
+suite.check("ours takes the turn: its own is skipped", wheel:Turn(false) == true and lists == 1)
+TS:WheelFirst(function() error("renamed inside") end)
+suite.check("ours raises: its own turn runs", wheel:Turn(true) == true and lists == 2)
+local asked = 0
+TS:WheelFirst(function() asked = asked + 1 return false end)
+wheel:Turn(true)
+suite.check("asked again it is put in once, not twice", asked == 1 and lists == 3)
 _G.BlackthornesTS, _G.BlackthornesTS_API = nil, nil
 
 suite.done()
