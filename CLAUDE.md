@@ -41,11 +41,11 @@ It never ships: `.pkgmeta` leaves it out of the zip and
 - **Releases work as in the five** (the owner asked to get ready for
   CurseForge, 2026-12-11). `release.yml` and `tag-release.yml` are theirs:
   merging a PR titled exactly "Changelog for X.Y.Z" tags it and uploads, so
-  never open or merge one before the owner says "push to curse". The
-  project number goes in the TOC as `## X-Curse-Project-ID: <number>` once
-  he sends it; until then `tools/check_release.py` refuses every tag. He
-  adds the `CF_API_KEY` repository secret himself (and
-  `DISCORD_WEBHOOK_URL` for #announcements); never ask him for either.
+  never open or merge one before the owner says "push to curse". The TOC
+  names the CurseForge project (`## X-Curse-Project-ID: 1866435`);
+  `tools/check_release.py` refuses a tag without that line. He adds the
+  `CF_API_KEY` repository secret himself (and `DISCORD_WEBHOOK_URL` for
+  #announcements); never ask him for either.
 - **The bar and our auction house start on** when the addon is loaded (the
   owner's pick, 2026-12-10, over "big features start off").
 

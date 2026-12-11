@@ -93,6 +93,6 @@ Why: A checkout must show the real version number.
 ## A release PR
 Lines: X-Curse-Project-ID|Changelog for
 Check: No PR is titled "Changelog for X.Y.Z", and none is merged, before
-  the owner says "push to curse". The TOC line is
-  `## X-Curse-Project-ID: <number>` with the number he sent.
+  the owner says "push to curse". The TOC keeps
+  `## X-Curse-Project-ID: 1866435`.
 Why: Merging a PR with that title tags it and uploads to CurseForge.

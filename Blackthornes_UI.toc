@@ -7,10 +7,8 @@
 ## SavedVariables: BlackthornesUIDB
 ## IconTexture: Interface\AddOns\Blackthornes_UI\Media\emblem
 
-# Filled in once the project exists on CurseForge. The packager reads it to
-# know where to upload. Once the owner sends the project's number, this
-# line becomes "## X-Curse-Project-ID: <number>".
-# X-Curse-Project-ID: 
+# The CurseForge project. The packager reads it to know where to upload.
+## X-Curse-Project-ID: 1866435
 
 Locale\Locale.lua
 Locale\deDE.lua
