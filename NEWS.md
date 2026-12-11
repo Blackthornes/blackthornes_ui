@@ -21,6 +21,13 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.1.0
+
+- With an item picked on Sell, a turn of the mouse wheel posts it, the same as Post.
+
+Fixes and changes:
+- A turn of the mouse wheel on Sell works wherever the mouse is.
+
 ## 1.0.0
 
 - A glass bar along the top of your screen shows your numbers from the Blackthornes addons. Click one to open its window.
