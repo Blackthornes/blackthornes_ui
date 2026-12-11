@@ -65,6 +65,26 @@ local function TSUpdate()
         drawerList:EnableMouseWheel(true)
     end
 end
+-- Its two buttons and its turn, as Tradeskills has them: either button
+-- calls AuctionWheel:Turn, which does the drawer view's job.
+function ts.AuctionWheel:Turn(up)
+    local job = self.JOBS[ts.PostPanel.view or "sell"]
+    if job == "list" then
+        ts.PostPanel:ListNext()
+        return true
+    end
+    return false
+end
+function ts.AuctionWheel:List() return self:Turn(true) end
+function ts.AuctionWheel:Cancel() return self:Turn(false) end
+for name, method in pairs({ BlackthornesTSWheelList = "List", BlackthornesTSWheelCancel = "Cancel" }) do
+    local button = env.New("Button", UIParent, name)
+    _G[name] = button
+    button:SetScript("OnClick", function(_, _, down)
+        if down == false then return end
+        ts.AuctionWheel[method](ts.AuctionWheel)
+    end)
+end
 local setView = ts.PostPanel.SetView
 function ts.PostPanel:SetView(view) setView(self, view) TSUpdate() end
 
@@ -176,6 +196,54 @@ suite.check("over Ready to Sell, nothing out of sight takes the turn", taker == 
 taker = WheelTaker(px, py)
 suite.check("over Post, nothing out of sight takes the turn", taker == nil,
     taker == drawerList and "the drawer's list" or tostring(taker))
+
+-- Sell with an item picked: a turn posts it, as Post does (the owner picked
+-- it, 2026-12-11). Before, a turn did only List Next, so with Red Wolf Meat
+-- picked and nothing left to list, each turn said "nothing in your bags
+-- worth listing right now" and nothing went up.
+local Selling = ns.AuctionSelling
+fake.Bag(0, 1, 2840, 3)
+ns.SellBags:Read()
+tsfake.Clear()
+fake.calls = {}
+env.time = env.time + 1
+Turn("MOUSEWHEELUP")
+suite.check("nothing picked: a turn lists the next stack", tsfake.Count("ListNext") == 1 and fake.Count("PostCommodity") == 0)
+Selling:Pick(ns.SellBags:ByItem(2840))
+Selling:SetQuantity(1)
+Selling:SetPrice(393, true)
+suite.check("the picked item can go up", Selling:CanPost())
+tsfake.Clear()
+env.time = env.time + 1
+Turn("MOUSEWHEELUP")
+local post = fake.Called("PostCommodity")
+suite.check("a turn posts the picked item", post ~= nil and post[3] == 1 and post[4] == 393,
+    post and (tostring(post[3]) .. " at " .. tostring(post[4])) or "no post")
+suite.check("and lists nothing else", tsfake.Count("ListNext") == 0)
+Turn("MOUSEWHEELDOWN")
+suite.check("a flick posts once", fake.Count("PostCommodity") == 1 and tsfake.Count("ListNext") == 0)
+env.time = env.time + 0.5
+Turn("MOUSEWHEELDOWN")
+suite.check("while it is on its way, a turn waits", fake.Count("PostCommodity") == 1 and tsfake.Count("ListNext") == 0)
+fake.bags[0][1].count = 2
+env.Fire("AUCTION_HOUSE_AUCTION_CREATED", 1)
+env.RunTimers(0.5)
+suite.check("gone up with some left: still picked", Selling.item ~= nil and Selling.item.itemID == 2840)
+env.time = env.time + 0.5
+Turn("MOUSEWHEELDOWN")
+suite.check("either way the wheel turns, the next turn posts again", fake.Count("PostCommodity") == 2
+    and tsfake.Count("ListNext") == 0)
+-- The game never says it went up: after a while the wheel works again.
+env.time = env.time + Selling.WAIT + 0.1
+Turn("MOUSEWHEELUP")
+suite.check("a listing that never says it went up holds the wheel a moment only", fake.Count("PostCommodity") == 3)
+fake.bags[0][1] = nil
+env.Fire("AUCTION_HOUSE_AUCTION_CREATED", 2)
+env.RunTimers(0.5)
+suite.check("all of it gone up: the form waits", Selling.item == nil)
+env.time = env.time + 1
+Turn("MOUSEWHEELUP")
+suite.check("then a turn lists the next stack again", tsfake.Count("ListNext") == 1 and fake.Count("PostCommodity") == 3)
 
 -- From Sell to Auctions: Tradeskills lets the wheel go and turns its lists'
 -- wheel back on. Faded under ours, they must not take the turn that cancels.

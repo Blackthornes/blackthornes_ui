@@ -23,7 +23,9 @@
 --   TS:KeepOffAuctionTab(on, putBack)  its Auction House tab (the drawer's
 --                      home) off its auction house row while ours is open
 --   TS:WheelOn(), TS:SnipeWheelOn(), TS:WheelGap(), TS:DrawerView(),
---   TS:SetDrawerView(view), TS:WatchConfig(fn)  the mouse wheel
+--   TS:SetDrawerView(view), TS:WatchConfig(fn), TS:WheelFirst(fn)  the
+--                      mouse wheel (WheelFirst asks ours before a turn of
+--                      its own wheel, around AuctionWheel:Turn)
 --   TS:WatchSearches(fn), TS:Want(id, n), TS:WantMany(counts),
 --   TS:BuyAmount(itemID), TS:StillNeeded(itemID),
 --   TS:BuyWarning(itemID, n, copper)  Tradeskills' searches and buy box, in
@@ -540,6 +542,35 @@ end
 function TS:WheelGap()
     local gap = Read.Number(Read.Field(G, "AuctionWheel.GAP"))
     return gap and gap > 0 and gap or 0.35
+end
+
+-- Asked before each turn of Tradeskills' own wheel (TS:WheelFirst).
+local wheelFirst
+
+--- fn(up) is asked before each turn of Tradeskills' own wheel does its job.
+--- When fn answers true the turn is ours and Tradeskills' job is skipped;
+--- false, or an error in fn, leaves the turn to Tradeskills as always. Put
+--- in once, around its AuctionWheel:Turn(up), which both its wheel buttons
+--- call. True when it is in.
+function TS:WheelFirst(fn)
+    wheelFirst = fn
+    if self.wheelWrapped then return true end
+    if not self:Present() then return false end
+    local wheel = Read.Field(G, "AuctionWheel")
+    if type(wheel) ~= "table" or type(wheel.Turn) ~= "function" then return false end
+    local own = wheel.Turn
+    local ok = pcall(function()
+        wheel.Turn = function(this, up, ...)
+            local ask = wheelFirst
+            if type(ask) == "function" then
+                local fine, mine = pcall(ask, up)
+                if fine and mine == true then return true end
+            end
+            return own(this, up, ...)
+        end
+    end)
+    self.wheelWrapped = ok or nil
+    return ok
 end
 
 --- The view the drawer stands on ("sell", "buy", ...), or nil.
