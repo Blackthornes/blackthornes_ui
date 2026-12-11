@@ -12,10 +12,12 @@ It never ships: `.pkgmeta` leaves it out of the zip and
 
 ## What this addon may and may not touch
 
-- **Step one (now): no change to the five addons.** Nothing is committed to
-  their repos for this addon. Without Blackthornes UI they look and work
-  exactly as before. Step two (glass Theme and Widgets files in each of the
-  five, used only when this addon is loaded) waits for the owner's own go.
+- **The five addons take the glass look only when this addon is loaded.**
+  Step two (each of the five's `UI/GlassLook.lua`, merged 2026-12-11 on
+  the owner's word) swaps their look when Blackthornes UI is there; without
+  it they look and work exactly as before. A change here that the glass
+  look leans on (the pictures below, `Glass.CLOSE_MARK`) belongs in their
+  `UI/GlassLook.lua` too, the same file in all five.
 - **Every read of a sister goes through `Read/<Addon>.lua`** and
   `ns.Read.Call`, inside a pcall. A missing addon, a module not built yet, a
   renamed call or a secret value hides that readout and nothing else. A
@@ -27,7 +29,7 @@ It never ships: `.pkgmeta` leaves it out of the zip and
   Auction House tab (the drawer's home) is off its auction house row while
   ours is open (2026-12-10).
 - **Keep the folder name and seven pictures as they are.** The five addons'
-  glass look (step two, open PRs) finds this addon by its folder name
+  glass look (step two) finds this addon by its folder name
   `Blackthornes_UI` and reads `Media/corner_fill`, `corner_edge10`,
   `shadow_corner`, `disc`, `ring`, `close_x` and `cross` by path. Never
   rename or remove them. The close gem's bold X is `close_x`, drawn at
