@@ -48,6 +48,26 @@ suite.check("muted when the board says so", ns.Muted() == true)
 _G.BlackthornesSharedChoices.muteReaders.Farmer = function() return false, 9 end
 suite.check("the newest save wins", ns.Muted() == false)
 
+-- The version: from a checkout the TOC's @project-version@ is not filled
+-- in, so it is the changelog's newest; a packaged copy shows the tag's.
+suite.check("a checkout shows the released version", ns.VERSION == ns.RELEASED_VERSION)
+suite.check("the released version is a version", tostring(ns.RELEASED_VERSION):match("^%d+%.%d+%.%d+$") ~= nil)
+local packaged = env.Load(nil, { before = function()
+    _G.C_AddOns = { GetAddOnMetadata = function(_, field)
+        return field == "Version" and "v1.2.3" or nil
+    end }
+end })
+suite.check("a packaged copy shows the tag's version", packaged.VERSION == "1.2.3")
+local unfilled = env.Load(nil, { before = function()
+    _G.C_AddOns = { GetAddOnMetadata = function() return "@project-version@" end }
+end })
+suite.check("an unfilled version falls back", unfilled.VERSION == unfilled.RELEASED_VERSION)
+local raising = env.Load(nil, { before = function()
+    _G.C_AddOns = { GetAddOnMetadata = function() error("no") end }
+end })
+suite.check("a raising read falls back", raising.VERSION == raising.RELEASED_VERSION)
+_G.C_AddOns = nil
+
 -- Every language loads.
 for _, locale in ipairs({ "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
     local ok, err = pcall(env.Load, locale)

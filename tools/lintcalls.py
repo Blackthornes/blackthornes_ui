@@ -36,6 +36,8 @@ LONG_STRING = re.compile(r"\[\[.*?\]\]", re.DOTALL)
 
 CONST_ASSIGN = re.compile(r"([A-Z][A-Z0-9_]{2,})[ \t]*(?:,[ \t]*[A-Za-z0-9_]+)*[ \t]*=")
 LOCAL_ASSIGN = re.compile(r"local[ \t]+([A-Z][A-Z0-9_, \t]*?)[ \t]*=")
+# `local function RGB(...)` names a file-local helper, as an assignment does.
+LOCAL_FUNCTION = re.compile(r"local[ \t]+function[ \t]+([A-Z][A-Z0-9_]{2,})[ \t]*\(")
 
 # Methods attached dynamically rather than with `function X:Y()`.
 DYNAMIC = {
@@ -43,6 +45,8 @@ DYNAMIC = {
     "SetOptions", "SetChecked", "GetChecked", "SetData", "GetData", "Refresh",
     "SetProgress", "Select", "IsRunning", "GetProgress", "Start", "Cancel",
     "UpdatePosition", "GetCharacterRecord", "UpdateRange", "FitContent",
+    # UI/Glass.lua gives each list row its own SetHover.
+    "SetHover",
 }
 
 # Widget methods: inside an OnDragStart or similar, `self` is the frame, not
@@ -137,6 +141,7 @@ def main() -> int:
         for match in LOCAL_ASSIGN.finditer(code):
             for name in match.group(1).split(","):
                 assigned.add(name.strip())
+        assigned.update(LOCAL_FUNCTION.findall(code))
 
         for name in set(CONST_USE.findall(code)):
             if name in assigned or name in KNOWN_GLOBALS:

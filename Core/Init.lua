@@ -18,6 +18,45 @@ ns.ADDON = ADDON
 
 local L = ns.L
 
+--------------------------------------------------------------------------------
+-- Version
+--------------------------------------------------------------------------------
+
+-- The newest version in CHANGELOG.md. The release PR that writes that
+-- section changes this line too, and tools/check_release.py refuses a tag it
+-- does not match. Played straight from the repository there is no packager
+-- to fill in the TOC's version, so this is the one shown.
+ns.RELEASED_VERSION = "1.0.0"
+
+--- A TOC field of this addon, or nil. Never raises.
+local function GetMeta(field)
+    local addons = rawget(_G, "C_AddOns")
+    if type(addons) == "table" and type(addons.GetAddOnMetadata) == "function" then
+        local ok, value = pcall(addons.GetAddOnMetadata, ADDON, field)
+        if ok then return value end
+    end
+    local old = rawget(_G, "GetAddOnMetadata")
+    if type(old) == "function" then
+        local ok, value = pcall(old, ADDON, field)
+        if ok then return value end
+    end
+    return nil
+end
+
+-- The TOC carries @project-version@, which the release packager rewrites to
+-- the tag it is building, "v1.0.0" say. Running straight from the repository
+-- the keyword arrives unsubstituted, so the version is the changelog's newest.
+local function ReadVersion()
+    local value = GetMeta("Version")
+    if type(value) ~= "string" or value == "" or value:find("@", 1, true) then
+        return ns.RELEASED_VERSION
+    end
+    -- Tags start with a "v"; the version itself does not.
+    return (value:gsub("^[vV]", ""))
+end
+
+ns.VERSION = ReadVersion()
+
 --- The chat prefix, in the Theme's gold once UI/Theme.lua has loaded.
 local function Prefix()
     local Theme = ns.Theme

@@ -12,10 +12,12 @@ It never ships: `.pkgmeta` leaves it out of the zip and
 
 ## What this addon may and may not touch
 
-- **Step one (now): no change to the five addons.** Nothing is committed to
-  their repos for this addon. Without Blackthornes UI they look and work
-  exactly as before. Step two (glass Theme and Widgets files in each of the
-  five, used only when this addon is loaded) waits for the owner's own go.
+- **The five addons take the glass look only when this addon is loaded.**
+  Step two (each of the five's `UI/GlassLook.lua`, merged 2026-12-11 on
+  the owner's word) swaps their look when Blackthornes UI is there; without
+  it they look and work exactly as before. A change here that the glass
+  look leans on (the pictures below, `Glass.CLOSE_MARK`) belongs in their
+  `UI/GlassLook.lua` too, the same file in all five.
 - **Every read of a sister goes through `Read/<Addon>.lua`** and
   `ns.Read.Call`, inside a pcall. A missing addon, a module not built yet, a
   renamed call or a secret value hides that readout and nothing else. A
@@ -27,7 +29,7 @@ It never ships: `.pkgmeta` leaves it out of the zip and
   Auction House tab (the drawer's home) is off its auction house row while
   ours is open (2026-12-10).
 - **Keep the folder name and seven pictures as they are.** The five addons'
-  glass look (step two, open PRs) finds this addon by its folder name
+  glass look (step two) finds this addon by its folder name
   `Blackthornes_UI` and reads `Media/corner_fill`, `corner_edge10`,
   `shadow_corner`, `disc`, `ring`, `close_x` and `cross` by path. Never
   rename or remove them. The close gem's bold X is `close_x`, drawn at
@@ -38,8 +40,14 @@ It never ships: `.pkgmeta` leaves it out of the zip and
   the top edge. The game's auction house window is faded with its mouse off
   (`UI/Veil.lua`, the sisters' way), never in a fight, and comes back on the
   "Use the Game's Auction House:" switch and on any error.
-- **No CurseForge project and no release or upload workflow** until the
-  owner says it is ready. The TOC has no `X-Curse-Project-ID`.
+- **Releases work as in the five** (the owner asked to get ready for
+  CurseForge, 2026-12-11). `release.yml` and `tag-release.yml` are theirs:
+  merging a PR titled exactly "Changelog for X.Y.Z" tags it and uploads, so
+  never open or merge one before the owner says "push to curse". The TOC
+  names the CurseForge project (`## X-Curse-Project-ID: 1866435`);
+  `tools/check_release.py` refuses a tag without that line. He adds the
+  `CF_API_KEY` repository secret himself (and `DISCORD_WEBHOOK_URL` for
+  #announcements); never ask him for either.
 - **The bar and our auction house start on** when the addon is loaded (the
   owner's pick, 2026-12-10, over "big features start off").
 
@@ -116,6 +124,13 @@ be read, nothing is written. Window spots are kept in `windowSpots`.
 - **Keep his data safe.** Never commit saved variables, tokens or anything
   from his machine (`tools/check_private_files.py` refuses them). Never ask
   him to paste a key.
+- **Changelogs come from git history** (`git log vX.Y.Z..origin/main
+  --merges`), never from asking the owner. Claude drafts the CHANGELOG.md
+  and NEWS.md sections in the release PR. There is no What's New window
+  here, so NEWS.md ships nothing in the game.
+- **A checkout shows the real version.** `ns.RELEASED_VERSION` in
+  `Core/Init.lua` is the newest `## X.Y.Z` in CHANGELOG.md; the release PR
+  changes both, and `tools/check_release.py` refuses a mismatch.
 - **Every reply that ships code says the PR is ready and whether the game
   needs `/reload` or a full restart** (a restart when a file is added,
   removed or renamed, or the TOC changes). Never merge or pull by hand on

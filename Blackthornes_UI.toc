@@ -7,7 +7,8 @@
 ## SavedVariables: BlackthornesUIDB
 ## IconTexture: Interface\AddOns\Blackthornes_UI\Media\emblem
 
-# No CurseForge project yet: the owner says when it is ready.
+# The CurseForge project. The packager reads it to know where to upload.
+## X-Curse-Project-ID: 1866435
 
 Locale\Locale.lua
 Locale\deDE.lua
