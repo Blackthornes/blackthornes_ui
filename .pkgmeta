@@ -1,5 +1,6 @@
 # Packaging instructions for the BigWigs packager, which builds the zip that
-# players get. There is no release workflow yet: the owner says when.
+# CurseForge hands to players. .github/workflows/release.yml runs it for a
+# version tag.
 #
 # The folder inside the zip must be named exactly as the .toc file, or the
 # client will not see the addon.
@@ -18,10 +19,17 @@ ignore:
   - tools
   # Notes for Claude about working on the addon. Not for players.
   - CLAUDE.md
+  # The #general Discord posts; tools/post_general.py checks and posts them.
+  - NEWS.md
+  # The README is for working on the addon. Players read the CurseForge
+  # description instead.
   - README.md
 
 license-output: LICENSE
 
+# Ship CHANGELOG.md as written. Without this the packager writes its own from
+# the full commit history, which is the development log and not something a
+# player needs to read.
 manual-changelog:
   filename: CHANGELOG.md
   markup-type: markdown

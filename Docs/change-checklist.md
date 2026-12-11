@@ -77,3 +77,22 @@ Check: Items are read through ns.ItemInfo and ns.ItemIcon (Core/Init.lua),
   no GetItemInfo global either.
 Why: Our auction house asked the GetItemInfo global, which Forever lacks, so
   the Lists tab showed item numbers in place of names.
+
+## The TOC, or a file added, removed or renamed
+Files: \.toc$
+Check: The reply says the game needs a full restart, not /reload. A new
+  file is listed in the TOC in the right load order.
+Why: A /reload does not pick up new files.
+
+## A release version
+Lines: RELEASED_VERSION|^## \d+\.\d+\.\d+
+Check: ns.RELEASED_VERSION in Core/Init.lua matches the newest version in
+  CHANGELOG.md (`python tools/check_release.py`).
+Why: A checkout must show the real version number.
+
+## A release PR
+Lines: X-Curse-Project-ID|Changelog for
+Check: No PR is titled "Changelog for X.Y.Z", and none is merged, before
+  the owner says "push to curse". The TOC line is
+  `## X-Curse-Project-ID: <number>` with the number he sent.
+Why: Merging a PR with that title tags it and uploads to CurseForge.
