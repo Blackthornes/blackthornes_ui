@@ -46,4 +46,38 @@ suite.check("after the fight it finishes", Veil:Cover(frame) == true and not loc
 Veil:Uncover(frame)
 suite.check("all back after", locked:IsMouseClickEnabled() and frame:GetAlpha() == 1)
 
+-- The wheel is a switch of its own: a list with its clicks off still takes
+-- a turn of the wheel, and under ours it scrolled out of sight.
+local scroll = env.New("Frame", frame)
+scroll:EnableMouse(false)
+scroll:EnableMouseWheel(true)
+local still = env.New("Frame", frame)
+still:EnableMouseWheel(false)
+suite.check("covering with a list that takes the wheel says done", Veil:Cover(frame) == true)
+suite.check("the list takes no turn of the wheel", not scroll:IsMouseWheelEnabled())
+suite.check("its clicks stay as they were", not scroll:IsMouseClickEnabled())
+scroll:EnableMouseWheel(true)
+Veil:Cover(frame)
+suite.check("turned on again by the game, covering again turns it off", not scroll:IsMouseWheelEnabled())
+suite.check("uncovering says done", Veil:Uncover(frame) == true)
+suite.check("the list takes the wheel again", scroll:IsMouseWheelEnabled())
+suite.check("a piece that never took the wheel still doesn't", not still:IsMouseWheelEnabled())
+
+-- In a fight a protected list keeps its wheel until the end.
+scroll._protected = true
+env.inCombat = true
+suite.check("in a fight a protected list has to wait", Veil:Cover(frame) == false)
+suite.check("the protected list kept its wheel", scroll:IsMouseWheelEnabled())
+env.inCombat = false
+suite.check("after the fight it finishes", Veil:Cover(frame) == true and not scroll:IsMouseWheelEnabled())
+env.inCombat = true
+suite.check("uncovering in a fight waits for the protected list", Veil:Uncover(frame) == false)
+suite.check("it keeps its wheel off till then", not scroll:IsMouseWheelEnabled())
+env.inCombat = false
+suite.check("after the fight all is back", Veil:Uncover(frame) == true and scroll:IsMouseWheelEnabled())
+scroll._protected = nil
+for _, method in ipairs({ "Hide", "Show", "SetPoint" }) do
+    suite.check("still no " .. method .. " on the game's frame", #env.Calls(frame, method) == 0)
+end
+
 suite.done()
