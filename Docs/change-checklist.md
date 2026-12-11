@@ -21,6 +21,15 @@ Check: Nothing hides, shows, moves or resizes a game frame. To put one out of
 Why: Hide and Show on a game frame run its code as this addon and taint it
   (the sisters' "never hide Blizzard frames" rule).
 
+## A frame out of sight
+Files: ^UI/Veil\.lua$
+Lines: EnableMouse|SetMouseClickEnabled|SetMouseMotionEnabled|EnableMouseWheel|Veil:Cover
+Check: A frame faded under ours takes no click, no mouse-over and no turn of
+  the wheel, and gets all three back as they were. The wheel is its own
+  switch.
+Why: The faded game window kept its lists' wheel, so a turn over our Sell
+  tab scrolled a list no one could see and the wheel listed nothing.
+
 ## Reading a sister addon
 Files: ^Read/
 Lines: _G\.Blackthornes(Farmer|TS|Equipment|Pets|Butler)\b

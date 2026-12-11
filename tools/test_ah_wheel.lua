@@ -31,6 +31,21 @@ local Window = ns.AuctionWindow
 local ts = _G.BlackthornesTS
 local config = tsfake.config
 
+-- The game's own window and the drawer sit under ours, faded. Each holds a
+-- list that takes the wheel, as the game's lists do: one under our Ready to
+-- Sell, one under our Post button.
+local gameList = env.New("Frame", _G.AuctionHouseFrame)
+gameList._rect = { 200, 320, 600, 500 }
+gameList:EnableMouseWheel(true)
+local drawer = env.New("Frame", UIParent, "BlackthornesTSPostPanel")
+drawer._rect = { 810, 300, 400, 540 }
+drawer:EnableMouse(true)
+drawer:SetAlpha(1)
+_G.BlackthornesTSPostPanel = drawer
+local drawerList = env.New("Frame", drawer)
+drawerList._rect = { 810, 300, 400, 540 }
+drawerList:EnableMouseWheel(true)
+
 -- Tradeskills' own wheel, as it holds the wheel: while its drawer shows on a
 -- view with a job (Sell lists, Auctions cancels) and "Mouse Wheel" is on.
 local tsOwner = {}
@@ -41,9 +56,13 @@ local function TSUpdate()
         bindings.MOUSEWHEELUP = { owner = tsOwner, button = "BlackthornesTSWheelList" }
         bindings.MOUSEWHEELDOWN = { owner = tsOwner, button = "BlackthornesTSWheelCancel" }
         ts.AuctionWheel.bound = true
+        -- Its lists let the turn through while it holds the wheel.
+        drawerList:EnableMouseWheel(false)
     else
         for key, b in pairs(bindings) do if b.owner == tsOwner then bindings[key] = nil end end
         ts.AuctionWheel.bound = false
+        -- Letting go, it turns its lists' wheel back on.
+        drawerList:EnableMouseWheel(true)
     end
 end
 local setView = ts.PostPanel.SetView
@@ -60,6 +79,27 @@ local function Turn(key)
     return b.button
 end
 local function Ours(key) return bindings[key] and bindings[key].owner ~= tsOwner end
+
+local function Inside(frame, x, y)
+    local left, bottom, width, height = env.Rect(frame)
+    return left ~= nil and x >= left and x <= left + width and y >= bottom and y <= bottom + height
+end
+
+-- The frame a turn over (x, y) goes to: one shown that takes the wheel.
+-- None means the turn reaches the binding.
+local function WheelTaker(x, y)
+    for _, frame in ipairs(env.Descendants(UIParent)) do
+        if type(frame.IsMouseWheelEnabled) == "function" and frame:IsMouseWheelEnabled()
+                and frame:IsVisible() and Inside(frame, x, y) then
+            return frame
+        end
+    end
+    return nil
+end
+local function Middle(frame)
+    local left, bottom, width, height = env.Rect(frame)
+    return left + width / 2, bottom + height / 2
+end
 
 local function Passes(list)
     if list.body:IsMouseWheelEnabled() then return false end
@@ -121,6 +161,30 @@ env.RunTimers(0.2)
 suite.check("on Sell the drawer is on Sell", ts.PostPanel.view == "sell")
 suite.check("on Sell Tradeskills' own wheel holds it", bindings.MOUSEWHEELUP and bindings.MOUSEWHEELUP.owner == tsOwner)
 suite.check("the Ready to Sell list lets the turn through", Passes(ns.AuctionReady.list))
+
+-- A turn must reach the binding wherever the mouse rests on our Sell tab.
+-- The faded game window and drawer still took the wheel (only their clicks
+-- and mouse-over were off), so a turn over one of their lists scrolled a
+-- list no one could see and nothing went up.
+local rx, ry = env.Rect(ns.AuctionReady.list) + 280, 700
+local px, py = Middle(ns.AuctionSell.postButton)
+suite.check("the game's list lies under Ready to Sell", Inside(gameList, rx, ry) and Inside(ns.AuctionReady.list, rx, ry))
+suite.check("the drawer's list lies under Post", Inside(drawerList, px, py))
+local taker = WheelTaker(rx, ry)
+suite.check("over Ready to Sell, nothing out of sight takes the turn", taker == nil,
+    taker == gameList and "the game's own list" or tostring(taker))
+taker = WheelTaker(px, py)
+suite.check("over Post, nothing out of sight takes the turn", taker == nil,
+    taker == drawerList and "the drawer's list" or tostring(taker))
+
+-- From Sell to Auctions: Tradeskills lets the wheel go and turns its lists'
+-- wheel back on. Faded under ours, they must not take the turn that cancels.
+Window:SelectTab("auctions")
+env.RunTimers(0.2)
+suite.check("on Auctions the turns are ours again", Ours("MOUSEWHEELUP") and Ours("MOUSEWHEELDOWN"))
+taker = WheelTaker(px, py)
+suite.check("over Auctions, the drawer's list takes no turn", taker == nil,
+    taker == drawerList and "the drawer's list" or tostring(taker))
 
 -- Bids and Lists: no job.
 Window:SelectTab("bids")

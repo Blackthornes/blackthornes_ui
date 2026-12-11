@@ -16,7 +16,9 @@
 -- job, so Tradeskills lets the wheel go. On Auctions and Snipe our own two
 -- buttons (never shown, never take the mouse) get the wheel through override
 -- bindings held by our own frame. While the wheel has a job, our lists let
--- every turn through (their bars still drag). Bindings can't change in a
+-- every turn through (their bars still drag), and the game's window and the
+-- drawer faded under ours take no turn at all (UI/Veil.lua turns their
+-- wheel off with their mouse). Bindings can't change in a
 -- fight: the change waits for its end. When the auction house closes, the
 -- wheel is the player's again and the drawer goes back to the view it had.
 --------------------------------------------------------------------------------
@@ -139,6 +141,12 @@ function Wheel:PlaceDrawer()
     if not now or now == want then return end
     if self.viewBefore == nil then self.viewBefore = now end
     ts:SetDrawerView(want)
+    -- Letting the wheel go, Tradeskills turns its lists' wheel back on, and
+    -- a view shown the first time brings new lists. Faded under ours they
+    -- would take the turn: cover them again.
+    local drawer = ns.Try(ts.Drawer, ts)
+    local Veil = ns.Veil
+    if drawer and Veil and Veil:Covers(drawer) then Veil:Cover(drawer) end
 end
 
 -- A switch turned in Tradeskills' Settings while ours is open.
