@@ -47,7 +47,10 @@ It never ships: `.pkgmeta` leaves it out of the zip and
   names the CurseForge project (`## X-Curse-Project-ID: 1866435`);
   `tools/check_release.py` refuses a tag without that line. He adds the
   `CF_API_KEY` repository secret himself (and `DISCORD_WEBHOOK_URL` for
-  #announcements); never ask him for either.
+  #announcements); never ask him for either. A quiet release
+  (`[no-announce]` in the merge message) posts nothing on Discord; merging a
+  PR titled exactly "Announce X.Y.Z" posts that tagged version's notes later
+  (`announce.yml`). Only on the owner's word.
 - **The bar and our auction house start on** when the addon is loaded (the
   owner's pick, 2026-12-10, over "big features start off").
 

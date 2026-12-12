@@ -91,11 +91,11 @@ check("the quiet check does not lean on the pushed commit",
       "github.event.head_commit" not in release)
 
 
-def announce_script(text):
-    """The run block of the Announce on Discord step, as bash text."""
+def step_script(text, step="Announce on Discord"):
+    """The run block of a workflow step, as bash text."""
     lines = text.splitlines()
     start = next(i for i, line in enumerate(lines)
-                 if line.strip() == "- name: Announce on Discord")
+                 if line.strip() == "- name: " + step)
     run = next(i for i in range(start, len(lines))
                if lines[i].strip() == "run: |")
     indent = len(lines[run]) - len(lines[run].lstrip()) + 2
@@ -126,7 +126,7 @@ def run_announce(message):
             subprocess.run(["git", "init", "-q", folder], check=True, env=env, **quiet)
             subprocess.run(["git", "-C", folder, "commit", "-q", "--allow-empty",
                             "-m", message], check=True, env=env, **quiet)
-        script = announce_script(release).replace("python ", sys.executable + " ")
+        script = step_script(release).replace("python ", sys.executable + " ")
         code = subprocess.run(["bash", "-c", script], cwd=folder, env=env, **quiet).returncode
         return os.path.exists(os.path.join(folder, "posted")), code
     finally:
@@ -142,6 +142,71 @@ if os.name != "nt":
     check("a quiet mark at the start counts", not posted and code == 0)
     posted, code = run_announce(None)
     check("an unreadable message posts nothing", not posted and code != 0)
+
+# Announcing a quiet release later: a merged PR titled "Announce X.Y.Z".
+announcing = read(".github", "workflows", "announce.yml")
+
+check("announces only when the PR merged",
+      "github.event.pull_request.merged == true" in announcing)
+check("announces only a PR titled to announce",
+      "startsWith(github.event.pull_request.title, 'Announce ')" in announcing)
+check("announces only from this repository's own branch",
+      "github.event.pull_request.head.repo.full_name == github.repository" in announcing)
+check("announces only merges into main", "branches: [main]" in announcing)
+check("the announce title reaches the script as a value, not as script text",
+      "${{ github.event.pull_request.title }}" not in announcing.split("steps:")[1].replace(
+          "PR_TITLE: ${{ github.event.pull_request.title }}", ""))
+check("announcing builds and uploads nothing",
+      "packager" not in announcing and "CF_API_KEY" not in announcing)
+check("announcing can't write to the repository", "contents: write" not in announcing)
+check("a missing webhook stops the run instead of passing quietly",
+      '[ -z "$DISCORD_WEBHOOK_URL" ]' in step_script(announcing))
+check("the notes come from the tagged version",
+      'git checkout -q "$TAG"' in step_script(announcing))
+
+
+def name_version(title, tags=("v1.0.0",)):
+    """Runs the Name the version step in a scratch repo with these tags.
+    Returns the tag it named, or None when it refused."""
+    import shutil
+    import subprocess
+    import tempfile
+    folder = tempfile.mkdtemp()
+    try:
+        quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+        out = os.path.join(folder, "output")
+        env = dict(os.environ, PR_TITLE=title, GITHUB_OUTPUT=out,
+                   GIT_CEILING_DIRECTORIES=folder, GIT_AUTHOR_NAME="t",
+                   GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+        repo = os.path.join(folder, "repo")
+        subprocess.run(["git", "init", "-q", repo], check=True, env=env, **quiet)
+        subprocess.run(["git", "-C", repo, "commit", "-q", "--allow-empty", "-m", "x"],
+                       check=True, env=env, **quiet)
+        for tag in tags:
+            subprocess.run(["git", "-C", repo, "tag", tag], check=True, env=env, **quiet)
+        code = subprocess.run(["bash", "-c", step_script(announcing, "Name the version")],
+                              cwd=repo, env=env, **quiet).returncode
+        named = open(out).read().strip() if os.path.exists(out) else ""
+        if code != 0:
+            return None
+        return named.replace("tag=", "") or None
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+if os.name != "nt":
+    check("Announce 1.0.0 names v1.0.0", name_version("Announce 1.0.0") == "v1.0.0")
+    check("a version never tagged is refused", name_version("Announce 1.2.0") is None)
+    for title, why in [
+        ("Changelog for 1.0.0", "a release title"),
+        ("Announce 1.0", "a short version"),
+        ("Announce 1.0.0 now", "words after the version"),
+        ("Please Announce 1.0.0", "words before"),
+        ("announce 1.0.0", "another case"),
+        ("Announce 1.0.0; echo hi", "a command in the title"),
+        ("Announce $(echo 1.0.0)", "a command in the version"),
+    ]:
+        check("the announce step refuses " + why, name_version(title) is None)
 
 print("%d failed" % len(failures) if failures else "release_tag: all passed")
 sys.exit(1 if failures else 0)
