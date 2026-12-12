@@ -217,7 +217,9 @@ function fake.Install(env)
     end
     AH.GetItemKeyFromItem = function(location)
         local item = ItemAt(location)
-        return item and AH.MakeItemKey(item.itemID) or nil
+        -- A random suffix ("of the Monkey") is part of the key, as in the
+        -- game: fake.Bag(bag, slot, id, count, { suffix = n, link = ... }).
+        return item and AH.MakeItemKey(item.itemID, item.level, item.suffix) or nil
     end
     AH.GetAvailablePostCount = function(location)
         local item = ItemAt(location)
