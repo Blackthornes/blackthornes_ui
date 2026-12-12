@@ -21,6 +21,17 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.1.1
+
+Fixes and changes:
+- On Buy, a price that changes at Confirm shows its new total, and Buy Now still works.
+- On Sell, Price Each no longer starts at a bid.
+- On Buy, a click on Item or Price after a list's search sorts the same items again.
+- On Auctions, your other characters' auctions come last.
+- On Buy, the right side starts empty when you open the auction house again.
+- On Sell, a Ready to Sell row picks the right copy when you carry the same item with two different endings, like "of the Bear".
+- With chat open, a Shift-click on an item no longer fills Add Item: on Lists.
+
 ## 1.1.0
 
 - With an item picked on Sell, a turn of the mouse wheel posts it, the same as Post.

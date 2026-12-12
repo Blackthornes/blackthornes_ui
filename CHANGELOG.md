@@ -4,6 +4,18 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.1.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** On Buy, a price that changes at Confirm shows its new total, and Buy Now still works.
+- **Fix.** On Sell, Price Each no longer starts at a bid.
+- **Fix.** On Buy, a click on Item or Price after a list's search sorts the same items again.
+- **Fix.** On Auctions, your other characters' auctions come last.
+- **Fix.** On Buy, the right side starts empty when you open the auction house again.
+- **Fix.** On Sell, a Ready to Sell row picks the right copy when you carry the same item with two different endings, like "of the Bear".
+- **Fix.** With chat open, a Shift-click on an item no longer fills Add Item: on Lists.
+
 ## 1.1.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
