@@ -238,21 +238,32 @@ function Search:Favorites(sort)
 end
 
 --- Searches for exactly these items (a shopping list's Search and Search
---- All), sorted by price.
-function Search:Items(itemIDs)
+--- All), sorted by price, or by `sort` ({ key, reverse }) after a click on
+--- a heading.
+function Search:Items(itemIDs, sort)
     local keys = {}
     for _, id in ipairs(itemIDs or {}) do
         local key = Call("MakeItemKey", id)
         if key then keys[#keys + 1] = key end
     end
     if #keys == 0 then return false end
-    local sorts = Sorts(nil)
+    local sorts = Sorts(sort)
     self.lastQuery = { items = itemIDs }
     Ask("items", function()
         local api = Api()
         api.SearchForItemKeys(keys, sorts)
     end)
     return true
+end
+
+--- The items of the search showing, when it was for exact items (ours or
+--- one of Tradeskills' that we took); else nil.
+function Search:ItemsShown()
+    local q = self.lastQuery
+    if self.lastKind == "items" and type(q) == "table" and type(q.items) == "table" and #q.items > 0 then
+        return q.items
+    end
+    return nil
 end
 
 --- The rest of our results, once, while the game says there are more.
