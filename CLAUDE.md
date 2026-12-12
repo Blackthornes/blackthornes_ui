@@ -35,6 +35,12 @@ It never ships: `.pkgmeta` leaves it out of the zip and
   rename or remove them. The close gem's bold X is `close_x`, drawn at
   `Glass.CLOSE_MARK` of the gem in both addons (the owner's pick,
   2026-12-10).
+- **Keep the bar's frame name and show it the plain way.** The five's
+  glass look keeps their panels below the bar. It finds the bar by its
+  frame name `BlackthornesUIBar` and hooks its OnShow, OnHide and
+  OnSizeChanged (their `UI/GlassLook.lua`, FILE_VERSION 6, 2026-12-12).
+  Never rename the frame, and turn the bar on and off with Show, Hide or
+  SetShown, never by alpha alone.
 - **Never call Hide, Show, SetPoint or the game's update functions on a
   game frame, and never move one.** The bar fits around the game's frames at
   the top edge. The game's auction house window is faded with its mouse off
