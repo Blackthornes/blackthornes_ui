@@ -57,8 +57,9 @@ end
 local function SortRows(rows, sort, kind)
     for i, row in ipairs(rows) do row.order = i end
     table.sort(rows, function(a, b)
-        -- Sold ones first, as the game's own window lists them.
-        if kind == "auctions" and a.sold ~= b.sold then return a.sold == true end
+        -- Sold ones first, as the game's own window lists them. Another
+        -- character's row has no sold mark, which counts as not sold.
+        if kind == "auctions" and (a.sold or false) ~= (b.sold or false) then return a.sold == true end
         if (a.alt or false) ~= (b.alt or false) then return not a.alt end
         if not sort then
             -- Tradeskills' order: undercut first, then the cheapest.

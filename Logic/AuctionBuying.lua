@@ -9,7 +9,9 @@
 -- Buying is two clicks, both straight from the player:
 --   commodities  Buy Now -> StartCommoditiesPurchase; the game answers with
 --                COMMODITY_PRICE_UPDATED and the button reads Confirm with
---                that total -> ConfirmCommoditiesPurchase. A change of
+--                that total -> ConfirmCommoditiesPurchase. A price that
+--                comes again (before or after the Confirm click) is the new
+--                total, and Confirm waits for a click on it. A change of
 --                quantity, another item, leaving, an error or a quote that
 --                never answers calls CancelCommoditiesPurchase.
 --   items        Bid or Buy Now arms Confirm on that button -> PlaceBid with
@@ -331,8 +333,13 @@ function Buying:BuyNow()
     return true
 end
 
+--- The game's price for the buy under way. It can come again: while the
+--- button reads Confirm (cheaper ones sold meanwhile), or as the answer to
+--- the Confirm click in place of a sale. Each one is the total to show, and
+--- Confirm waits for a click on that total.
 function Buying:OnQuote(unit, total)
-    if self.armed ~= "quote" or not self.quote then return end
+    local armed = self.armed
+    if not self.quote or not (armed == "quote" or armed == "confirm" or armed == "buying") then return end
     self.quote.unit = tonumber(unit)
     self.quote.total = tonumber(total)
     self.armed = "confirm"
@@ -441,6 +448,10 @@ function Buying:OnLoad()
     ns.RegisterEvent("COMMODITY_PURCHASE_FAILED", function()
         Buying.armed, Buying.quote = nil, nil
         Tell("armed")
+    end)
+    -- The game has no price to give (they sold meanwhile).
+    ns.RegisterEvent("COMMODITY_PRICE_UNAVAILABLE", function()
+        if Buying.quote then Buying:Cancel() end
     end)
     ns.RegisterEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", function() Buying:Reload() end)
     ns.RegisterEvent("BID_ADDED", function() Buying:Reload() end)

@@ -185,8 +185,12 @@ local function ReadItems(key)
     for i = 1, tonumber(Call("GetNumItemSearchResults", key)) or 0 do
         local info = Call("GetItemSearchResultInfo", key, i)
         if type(info) == "table" then
+            local buyout = tonumber(info.buyoutAmount)
+            if buyout and buyout <= 0 then buyout = nil end
             rows[#rows + 1] = {
-                price = tonumber(info.buyoutAmount) or tonumber(info.bidAmount) or tonumber(info.minBid),
+                price = buyout or tonumber(info.bidAmount) or tonumber(info.minBid),
+                -- No buyout: its bid shows, but is never the price to post at.
+                bidOnly = buyout == nil or nil,
                 count = tonumber(info.quantity) or 1,
                 mine = info.containsOwnerItem == true,
             }
@@ -195,9 +199,10 @@ local function ReadItems(key)
     return rows
 end
 
+--- The lowest price to buy one at that is not the player's own.
 local function Lowest(rows)
     for _, row in ipairs(rows) do
-        if not row.mine and row.price and row.price > 0 then return row.price end
+        if not row.mine and not row.bidOnly and row.price and row.price > 0 then return row.price end
     end
     return nil
 end

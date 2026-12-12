@@ -416,10 +416,25 @@ end
 
 --- Puts a Ready to Sell item in our post form, at Tradeskills' price and
 --- amount.
+--- The bag row a line is for. Tradeskills prices one copy of an item with a
+--- random suffix ("of the Monkey") and says where it sits and its link:
+--- that copy, found by its place, else by its link; else the first of the
+--- item.
+local function RowFor(bags, line)
+    local row = line.bag and line.slot and bags:At(line.bag, line.slot) or nil
+    if row and row.itemID == line.itemID then return row end
+    if type(line.link) == "string" then
+        for _, other in ipairs(bags.rows or {}) do
+            if other.itemID == line.itemID and other.link == line.link then return other end
+        end
+    end
+    return bags:ByItem(line.itemID)
+end
+
 function Ready:Pick(line)
     local bags = ns.SellBags
     bags:Read()
-    local row = bags:ByItem(line.itemID)
+    local row = RowFor(bags, line)
     if not row then return end
     local selling = Selling()
     selling:Pick(row)

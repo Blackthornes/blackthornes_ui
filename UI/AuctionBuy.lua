@@ -92,7 +92,16 @@ function Buy:OnSort(key, reverse)
     if key == "price" or key == "name" then
         self.sort = { key = key, reverse = reverse }
         self.localSort = nil
-        if self.favoritesPicked then self:SearchFavorites() else self:Search() end
+        -- A list's Search or Search All showing: the same items again, in
+        -- the new order. The box is empty then, or holds one item's name.
+        local items = not self.favoritesPicked and Search:ItemsShown() or nil
+        if self.favoritesPicked then
+            self:SearchFavorites()
+        elseif items then
+            Search:Items(items, self.sort)
+        else
+            self:Search()
+        end
     else
         self.localSort = { key = key, reverse = reverse }
         self:Redraw()
@@ -546,6 +555,9 @@ end
 function Buy:Show()
     self:DrawCategories()
     self:Redraw()
+    -- The right side from what is picked now: nothing after the auction
+    -- house was closed and opened again.
+    if self.OnShown then self.OnShown() end
     if not self.askedThisVisit then
         self.askedThisVisit = true
         if Search:State() == "idle" and Search:HasFavorites() then self:SearchFavorites() end
