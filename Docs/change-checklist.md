@@ -77,6 +77,21 @@ Check: Buying, bidding, posting and cancelling go straight from the
 Why: A send from a timer is refused by the game, and a stuck window leaves
   the player unable to use the auction house.
 
+## An answer the game can send again
+Lines: RegisterEvent\("(COMMODITY_|ITEM_SEARCH_|AUCTION_HOUSE_|OWNED_AUCTIONS|BIDS_|BID_)
+Check: An answer that can come twice, or after the click it answers, is
+  handled each time it comes. A test fires it a second time.
+Why: A commodity's second price was dropped: the old total stayed on
+  Confirm, and after the click Buy Now stayed grey.
+
+## A list's order
+Lines: table\.sort
+Check: A mark only some rows carry (sold, another character's, a price) is
+  compared as false or a set value, never as nil against false. A test
+  sorts a few rows of each kind together.
+Why: Another character's auctions have no sold mark, and with a few of
+  them they landed among the player's own.
+
 ## Looking at an item
 Lines: GetItemInfo|GetItemIcon|GetItemCount|GetItemQualityColor|GetItemInfoInstant
 Check: Items are read through ns.ItemInfo and ns.ItemIcon (Core/Init.lua),
