@@ -406,7 +406,10 @@ function Lists:Build(page)
         onClick = function(_, line)
             if ns.CallGlobal("IsModifiedClick") then
                 local _, link = ns.ItemInfo(line.itemID)
+                -- Linked in chat, not added to the list it is already on.
+                Lists.ownClick = true
                 if link then ns.CallGlobal("HandleModifiedItemClick", link) end
+                Lists.ownClick = nil
             end
         end,
         onEnter = ItemEnter,
@@ -501,16 +504,54 @@ function Lists:Build(page)
     fitLabel:SetText(ts:Words("Sets That Fit:"))
     self.fitLabel = fitLabel
 
-    -- Shift-click an item anywhere while one of your lists shows: it goes in
-    -- the Add Item: box, as Tradeskills' own list does.
+    self:HookShiftClick()
+end
+
+--------------------------------------------------------------------------------
+-- Shift-click an item anywhere while one of your lists shows: it goes in the
+-- Add Item: box, as Tradeskills' own list takes it.
+--------------------------------------------------------------------------------
+
+--- Is a chat box being typed in?
+local function ChatOpen()
+    local util = rawget(_G, "ChatFrameUtil")
+    local get = type(util) == "table" and type(util.GetActiveWindow) == "function" and util.GetActiveWindow
+        or rawget(_G, "ChatEdit_GetActiveWindow")
+    if type(get) ~= "function" then return false end
+    local ok, box = pcall(get)
+    return ok and box ~= nil and box ~= false
+end
+
+--- The link of a Shift-click. Not while chat is being typed in (the link is
+--- for chat) unless Add Item: has the keyboard, not while a list's name is
+--- typed, and not from the list's own rows.
+function Lists.TakeLink(link)
+    if Lists.ownClick or type(link) ~= "string" or not link:find("|Hitem:", 1, true) then return end
+    local box = Lists.addBox
+    if not (box and Window():Showing("lists") and box:IsShown()) then return end
+    if ns.CallGlobal("IsShiftKeyDown") ~= true then return end
+    if not box:HasFocus() then
+        if ChatOpen() then return end
+        if Lists.nameBox and Lists.nameBox:IsShown() and Lists.nameBox:HasFocus() then return end
+    end
+    box:SetText(link)
+    box:SetFocus()
+end
+
+--- Listens after the game's own handling, never in its place. The bags and
+--- chat links go through HandleModifiedItemClick, and some of the game's
+--- lists put a link straight into chat, by its old call or its newer one.
+function Lists:HookShiftClick()
     local hook = rawget(_G, "hooksecurefunc")
-    if type(hook) == "function" and type(rawget(_G, "ChatEdit_InsertLink")) == "function" then
-        pcall(hook, "ChatEdit_InsertLink", function(link)
-            if Window():Showing("lists") and Lists.addBox:IsShown() and type(link) == "string" then
-                Lists.addBox:SetText(link)
-                Lists.addBox:SetFocus()
-            end
-        end)
+    if self.hooked or type(hook) ~= "function" then return end
+    self.hooked = true
+    local function Heard(link) Lists.TakeLink(link) end
+    for _, name in ipairs({ "HandleModifiedItemClick", "ChatEdit_InsertLink" }) do
+        if type(rawget(_G, name)) == "function" then pcall(hook, name, Heard) end
+    end
+    local util = rawget(_G, "ChatFrameUtil")
+    if type(util) == "table" and type(util.InsertLink) == "function" then
+        pcall(hook, util, "InsertLink", Heard)
     end
 end
 
