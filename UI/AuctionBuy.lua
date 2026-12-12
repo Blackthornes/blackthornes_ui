@@ -555,6 +555,9 @@ end
 function Buy:Show()
     self:DrawCategories()
     self:Redraw()
+    -- The right side from what is picked now: nothing after the auction
+    -- house was closed and opened again.
+    if self.OnShown then self.OnShown() end
     if not self.askedThisVisit then
         self.askedThisVisit = true
         if Search:State() == "idle" and Search:HasFavorites() then self:SearchFavorites() end

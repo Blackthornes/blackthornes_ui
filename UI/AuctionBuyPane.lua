@@ -406,6 +406,7 @@ function Pane:OnLoad()
     buy.OnBuilt = function() Pane:Build(buy.pane) end
     buy.OnPick = function(data) Pane:Pick(data) end
     buy.OnHidden = function() Buying:Cancel() end
+    buy.OnShown = function() Pane:Draw() end
     Buying.OnChange = function(what)
         if not Window():Showing("buy") then return end
         if what == "rows" and Buying.item and not Buying.item.commodity and Buying.picked == nil then
