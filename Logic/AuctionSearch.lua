@@ -181,6 +181,18 @@ local function BuildQuery(q)
 end
 Search.BuildQuery = BuildQuery
 
+-- Seconds a search of ours that went out is given to answer before it is
+-- asked once more.
+Search.ANSWER_WAIT = 6
+
+-- One wait, then fn. Not a ticker: nothing here polls.
+local function After(seconds, fn)
+    local timer = rawget(_G, "C_Timer")
+    if type(timer) == "table" and type(timer.After) == "function" then
+        pcall(timer.After, seconds, function() ns.Try(fn) end)
+    end
+end
+
 -- Sends through the gate under one key, so a newer search replaces one still
 -- waiting. kind is "browse" or "favorites".
 local function Ask(kind, send)
@@ -203,6 +215,11 @@ local function Ask(kind, send)
             if not ok then error(err, 0) end
             Search.ours = true
             Search.sentToken = token
+            -- The game says nothing when a request is lost: with no answer
+            -- by then, it is asked once more.
+            After(Search.ANSWER_WAIT, function()
+                if token == Search.token then Search:AskAgain() end
+            end)
             return true
         end,
         onGiveUp = function()
@@ -300,8 +317,14 @@ end
 -- when exactly that search goes out, it is taken as ours, so no second
 -- search is sent. Anything else that goes out is someone else's, as before.
 
--- Seconds a search Tradeskills named may wait in its queue.
+-- Seconds a search Tradeskills named may wait. One item is named as it is
+-- sent, so that wait is short.
 Search.CLAIM_WAIT = 10
+
+-- A list's search is named when it joins Tradeskills' queue, and may wait
+-- there for its ShoppingLists.SEARCH_WAIT (30): a little over that. Change
+-- both together.
+Search.LIST_CLAIM_WAIT = 35
 
 local function TS() return ns.Read and ns.Read.Tradeskills end
 
@@ -332,7 +355,7 @@ end
 function Search:OnSent(name, query)
     if self.sending then return end
     local claim = self.claim
-    if claim and ns.Now() - (claim.at or 0) > self.CLAIM_WAIT then
+    if claim and ns.Now() - (claim.at or 0) > (claim.items and self.LIST_CLAIM_WAIT or self.CLAIM_WAIT) then
         claim, self.claim = nil, nil
     end
     if claim and Fits(claim, name, query) then
@@ -418,16 +441,24 @@ local function ReadAll()
     return rows
 end
 
+--- Asks the search that is out once more: its answer was taken by someone
+--- else's search, the game dropped a request, or nothing answered. Never a
+--- second time, and never a search that has not gone out yet.
+function Search:AskAgain()
+    if self.state ~= "waiting" or self.retried or not self.lastSend or self.sentToken ~= self.token then
+        return false
+    end
+    local send, kind = self.lastSend, self.lastKind
+    Ask(kind, send)
+    self.retried = true
+    return true
+end
+
 function Search:OnResults(added)
     if not self.ours then
         -- Ours was taken by someone else's search before its answer came:
         -- ask once more, then keep what we had.
-        if self.state == "waiting" and not self.retried and self.lastSend and self.sentToken == self.token then
-            self.retried = true
-            local send, kind = self.lastSend, self.lastKind
-            Ask(kind, send)
-            self.retried = true
-        end
+        self:AskAgain()
         return
     end
     self.results = ReadAll()
@@ -501,6 +532,8 @@ function Search:OnLoad()
     end
     ns.RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function() Search:OnResults(false) end)
     ns.RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", function() Search:OnResults(true) end)
+    -- The game let a request go while ours was out: it may have been ours.
+    ns.RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function() Search:AskAgain() end)
     ns.RegisterEvent("ITEM_KEY_ITEM_INFO_RECEIVED", function(_, itemID) Search:OnNames(itemID) end)
     ns.RegisterEvent("AUCTION_HOUSE_FAVORITES_UPDATED", function() Tell("favorites") end)
     ns.RegisterEvent("AUCTION_HOUSE_SHOW", function()

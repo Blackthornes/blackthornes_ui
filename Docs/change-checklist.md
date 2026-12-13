@@ -120,3 +120,13 @@ Check: No PR is titled "Changelog for X.Y.Z", and none is merged, before
   the owner says "push to curse". The TOC keeps
   `## X-Curse-Project-ID: 1866435`.
 Why: Merging a PR with that title tags it and uploads to CurseForge.
+
+## A search of ours that never answers
+Lines: SearchForItemKeys|SendBrowseQuery|SearchForFavorites|CLAIM_WAIT|ANSWER_WAIT
+Check: A search of ours that the game drops, or that nothing answers, is
+  asked once more (`AuctionSearch:AskAgain`), never twice. A list search
+  Tradeskills sends for the player is taken as ours for a little over its
+  `ShoppingLists.SEARCH_WAIT` (`AuctionSearch.LIST_CLAIM_WAIT`): change
+  both together.
+Why: A lost search left the Buy tab on "Searching" until the player
+  searched again (2026-12-13).
