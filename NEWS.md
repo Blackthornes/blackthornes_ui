@@ -21,6 +21,11 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.1.2
+
+Fixes and changes:
+- On Buy, a search that gets no answer is asked once more, instead of staying on "Searching".
+
 ## 1.1.1
 
 Fixes and changes:
