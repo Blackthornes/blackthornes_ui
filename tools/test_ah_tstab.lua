@@ -216,6 +216,22 @@ fake.Close()
 UI:Undock()
 suite.check("closed, all as it was", ahTab:IsShown() and prices.left == start.prices and profit.left == start.profit)
 
+-- The same from the buttons: Blizzard AH in ours, Blackthornes UI on the
+-- game's window.
+fake.Open()
+UI:SelectTab("profit")
+Click(frame.fullWindow)
+Click(frame.gameAH)
+suite.check("Blizzard AH brings the tab back", ahTab:IsShown() and prices.left == start.prices)
+suite.check("and opens it, the drawer in it", UI.activeTab == "auctionhouse", UI.activeTab)
+local back = Window.gameButton
+suite.check("the game's window has our button", back ~= nil and back:IsShown())
+Click(back)
+suite.check("Blackthornes UI takes the tab off again", not ahTab:IsShown() and prices.left == start.auctionhouse)
+suite.check("and moves off it", UI.activeTab == "profit", UI.activeTab)
+fake.Close()
+UI:Undock()
+
 -- Many visits hook Tradeskills once.
 for _ = 1, 3 do fake.Open() fake.Close() end
 fake.Open()

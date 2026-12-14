@@ -56,6 +56,13 @@ It never ships: `.pkgmeta` leaves it out of the zip and
   the top edge. The game's auction house window is faded with its mouse off
   (`UI/Veil.lua`, the sisters' way), never in a fight, and comes back on the
   "Use the Game's Auction House:" switch and on any error.
+- **Swap buttons** (the owner, 2026-12-14): "Blizzard AH" in ours and a
+  "Blackthornes UI" button in the game's window's title bar, left of its
+  close button, both set `db.useGameAH` through `AH:UseGame`, so the
+  Settings switch follows. The second is our own button, a child of
+  `AuctionHouseFrame` placed against its close button; nothing is called on
+  the game's frames. It shows only while the game's window is in use by
+  choice, never after an error in ours that visit.
 - **Releases work as in the five** (the owner asked to get ready for
   CurseForge, 2026-12-11). `release.yml` and `tag-release.yml` are theirs:
   merging a PR titled exactly "Changelog for X.Y.Z" tags it and uploads, so

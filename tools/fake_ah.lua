@@ -154,11 +154,23 @@ function fake.Install(env)
     _G.HandleModifiedItemClick = function(link) Note("HandleModifiedItemClick", link); return true end
     _G.IsModifiedClick = function() return fake.modified == true end
 
-    -- The game's own window.
+    -- The game's own window, with its close button at the title bar's
+    -- right end and the title bar's words, raised over the window as the
+    -- game's are.
     local frame = env.GameFrame("AuctionHouseFrame", 10, 300, 800, 540)
     frame:EnableMouse(true)
     frame:SetAlpha(1)
     frame._shown = false
+    frame._level = 3
+    local close = env.New("Button", frame, "AuctionHouseFrameCloseButton")
+    close._rect = { 10 + 800 - 30, 300 + 540 - 28, 26, 26 }
+    close._level = 510
+    frame.CloseButton = close
+    _G.AuctionHouseFrameCloseButton = close
+    local title = env.New("Frame", frame)
+    title._rect = { 10 + 60, 300 + 540 - 24, 680, 20 }
+    title._level = 512
+    frame.TitleContainer = title
     function frame:SetPostItem(location) Note("Game:SetPostItem", location) end
 
     -- The auction house calls.

@@ -93,9 +93,12 @@ local function Rows()
         section = L["Auction House"],
         get = function() return DB().useGameAH == true end,
         set = function(on)
-            DB().useGameAH = on
             local AH = ns.AuctionHouse
-            if AH and AH.Apply then pcall(AH.Apply, AH) end
+            if AH and AH.UseGame then
+                pcall(AH.UseGame, AH, on, true)
+            else
+                DB().useGameAH = on
+            end
         end,
     }
     return rows

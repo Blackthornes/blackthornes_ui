@@ -1,6 +1,7 @@
 -- The top of our auction house with Tradeskills loaded, as its own drawer's
 -- top had it: the Potential Sale Total (with its card), Tradeskills, and
--- Post Crafted while Tradeskills has it on. Without them, as before.
+-- Post Crafted while Tradeskills has it on. Blizzard AH (the game's window
+-- in place of ours) sits left of them all. Without them, as before.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")
@@ -130,12 +131,20 @@ suite.check("Tradeskills sits left of Scan", fullRight and scanLeft and fullRigh
     tostring(fullRight) .. " " .. tostring(scanLeft))
 suite.check("the worth sits left of Tradeskills", worthRight and fullLeft and worthRight < fullLeft,
     tostring(worthRight) .. " " .. tostring(fullLeft))
+local gameAH = frame.gameAH
+suite.check("Blizzard AH shows", gameAH:IsShown() and Text(gameAH.label) == "Blizzard AH", Text(gameAH.label))
+suite.check("Blizzard AH sits left of Tradeskills", gameAH:GetRight() < fullLeft
+    and fullLeft - gameAH:GetRight() < 20, tostring(gameAH:GetRight()) .. " " .. tostring(fullLeft))
+suite.check("the worth sits left of Blizzard AH", worthRight < gameAH:GetLeft(),
+    tostring(worthRight) .. " " .. tostring(gameAH:GetLeft()))
+suite.check("on one line with Scan", math.abs(gameAH:GetTop() - frame.scan:GetTop()) < 0.01)
 
 -- Folded, the buttons go away with the rest.
 Window:SetFolded(true)
 suite.check("folded, Tradeskills goes", not full:IsShown())
+suite.check("and Blizzard AH", not gameAH:IsShown())
 Window:SetFolded(false)
-suite.check("and comes back", full:IsShown())
+suite.check("and comes back", full:IsShown() and gameAH:IsShown())
 
 -- Post Crafted: off in Tradeskills, so not here either.
 local post = frame.postCrafted
@@ -155,7 +164,8 @@ Window:UpdateScan()
 suite.check("Post Crafted shows once Tradeskills has it on", post:IsShown() and Text(post.label) == "Post Crafted")
 env.Layout()
 suite.check("left of Tradeskills", post:GetRight() < full:GetLeft())
-suite.check("the worth moves left of it", worth:GetRight() < post:GetLeft())
+suite.check("Blizzard AH moves left of it", gameAH:GetRight() < post:GetLeft())
+suite.check("the worth moves left of that", worth:GetRight() < gameAH:GetLeft())
 tsfake.Clear()
 Click(post)
 local request = tsfake.Called("Request")
@@ -192,7 +202,9 @@ Window:UpdateScan()
 suite.check("without its Sale Total, Ready to Sell", Text(worth.label) == "Ready to Sell")
 suite.check("without its window call, no Tradeskills button", not full:IsShown())
 env.Layout()
-suite.check("the worth goes back beside Scan", worth:GetRight() < frame.scan:GetLeft()
-    and frame.scan:GetLeft() - worth:GetRight() < 40)
+suite.check("Blizzard AH goes back beside Scan", gameAH:GetRight() < frame.scan:GetLeft()
+    and frame.scan:GetLeft() - gameAH:GetRight() < 20)
+suite.check("and the worth beside it", worth:GetRight() < gameAH:GetLeft()
+    and gameAH:GetLeft() - worth:GetRight() < 40)
 
 suite.done()
