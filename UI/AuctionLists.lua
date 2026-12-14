@@ -25,6 +25,11 @@ local Theme, Glass = ns.Theme, ns.Glass
 local Z = Theme.sizes
 local S = Theme.S
 
+-- Which list and item a Want box holds a number for.
+local function WantKey(group, line)
+    return tostring(group and group.index) .. ":" .. tostring(line and line.itemID)
+end
+
 local function TS() return ns.Read and ns.Read.Tradeskills end
 local function Window() return ns.AuctionWindow end
 
@@ -114,7 +119,7 @@ local function MakeItemRow(row)
     search:SetScript("OnClick", function()
         if row.data then
             TS():Want(row.data.itemID, row.data.need)
-            ns.AuctionBuy:SearchItems({ row.data.itemID }, true)
+            ns.AuctionBuy:SearchItems({ row.data.itemID }, Lists.ForQueue())
         end
     end)
     row.search = search
@@ -126,7 +131,11 @@ local function MakeItemRow(row)
     want:HookScript("OnEditFocusLost", function(self)
         local group = Lists:Picked()
         local n = tonumber(self:GetText())
-        if row.data and group and group.own and n and n > 0 and n ~= row.data.want then
+        -- Only for the item the number was typed for: a scroll or a redraw
+        -- can hand the row another item while the box has the keyboard.
+        local typedFor = row.wantFor
+        if not (row.data and group and typedFor and typedFor.key == WantKey(group, row.data)) then return end
+        if group.own and n and n > 0 and n ~= row.data.want then
             TS():SetWant(group.index, row.data.itemID, n)
             Lists:Draw()
         end
@@ -146,7 +155,25 @@ local function FillItemRow(row, line)
     row.want:ClearAllPoints()
     row.want:SetPoint("RIGHT", row.cells.want, "RIGHT", 0, 0)
     if own then
-        if not row.want:HasFocus() then row.want:SetText(tostring(line.want or 0)) end
+        local key = WantKey(group, line)
+        local focused = row.want:HasFocus()
+        local typedFor = row.wantFor
+        if focused and not (typedFor and typedFor.key == key) then
+            -- Another item now: what was typed is kept for the item it was
+            -- typed for, never saved on this one.
+            row.wantFor = nil
+            local n = tonumber(row.want:GetText())
+            row.want:ClearFocus()
+            if typedFor and n and n > 0 and n ~= typedFor.want then
+                TS():SetWant(typedFor.index, typedFor.itemID, n)
+                ns.Coalesce("lists.draw", 0, function() Lists:Draw() end)
+            end
+            focused = false
+        end
+        if not focused then
+            row.want:SetText(tostring(line.want or 0))
+            row.wantFor = { key = key, index = group.index, itemID = line.itemID, want = line.want }
+        end
         row.cells.want:SetText("")
     else
         row.cells.want:SetText(Big(line.want or 0))
@@ -783,7 +810,16 @@ function Lists:SearchAll()
         if line.itemID and (line.need or 0) > 0 then counts[line.itemID] = line.need end
     end
     TS():WantMany(counts)
-    ns.AuctionBuy:SearchItems(ids, true)
+    ns.AuctionBuy:SearchItems(ids, Lists.ForQueue())
+end
+
+--- Is the list picked one that follows the craft queue? Only then does an
+--- item drop off Buy once the queue has all it needs: Tradeskills counts
+--- what is still short from the queue, and a list of the player's own can
+--- want an item the queue does not.
+function Lists.ForQueue()
+    local group = Lists:Picked()
+    return not (group and group.own == true)
 end
 
 --------------------------------------------------------------------------------

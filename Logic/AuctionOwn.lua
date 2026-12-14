@@ -253,5 +253,5 @@ function Own:OnLoad()
     ns.RegisterEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", function() Own:Stale("bids") end)
     ns.RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", function() Own:Disarm() end)
     ns.RegisterEvent("ITEM_KEY_ITEM_INFO_RECEIVED", function(_, itemID) Own:OnNames(itemID) end)
-    ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function() Own:Reset() end)
+    ns.OnAuctionHouseClosed(function() Own:Reset() end)
 end

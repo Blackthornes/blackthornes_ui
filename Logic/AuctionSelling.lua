@@ -363,5 +363,5 @@ function Selling:OnLoad()
         end
     end)
     ns.RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED", function() Selling:OnCreated() end)
-    ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function() Selling:Reset() end)
+    ns.OnAuctionHouseClosed(function() Selling:Reset() end)
 end

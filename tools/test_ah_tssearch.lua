@@ -238,6 +238,14 @@ suite.check("picking one fills its own count", Buying.quantity == 3, Buying.quan
 
 -- Bought some for the list: the item stays and the box asks for the rest.
 -- Bought all it needs: the item drops off, so no extras are bought.
+-- The gate sends our search in its turn: an answer comes only after the send.
+local function SendNow()
+    for _ = 1, 40 do
+        if Search.sentToken == Search.token then return end
+        env.RunTimers(0.5)
+    end
+end
+
 local function Shown()
     local ids = {}
     for i, row in ipairs(Buy.results.data) do ids[i] = row.itemID end
@@ -263,13 +271,14 @@ suite.check("with Tradeskills' words for a list all bought",
 -- A search of the player's own shows the item, whatever the list says.
 Buy.box:SetText("Copper Ore")
 Buy:Search()
+SendNow()
 fake.browse = { Row(2770, 55, 100) }
 env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 env.RunTimers(0.3)
 suite.check("a search of your own shows it", Shown() == "2770", Shown())
 -- And a search that isn't for a list (Favors) shows it too.
 Buy:SearchItems({ 2770 })
-env.RunTimers(0.3)
+SendNow()
 fake.browse = { Row(2770, 55, 100) }
 env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 env.RunTimers(0.3)

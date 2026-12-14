@@ -217,6 +217,7 @@ function AH:OnClosed()
     if Window() then pcall(Window().HideQuietly, Window()) end
     self:Uncover()
     self.failedThisVisit = false
+    ns.AuctionHouseClosed()
 end
 
 function AH:OnLoad()

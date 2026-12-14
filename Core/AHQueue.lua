@@ -228,7 +228,7 @@ function AHQueue:OnLoad()
     ns.RegisterEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function()
         if #AHQueue.queue > 0 then AHQueue:Drain() end
     end)
-    ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function() AHQueue:Flush() end)
+    ns.OnAuctionHouseClosed(function() AHQueue:Flush() end)
 end
 
 --------------------------------------------------------------------------------

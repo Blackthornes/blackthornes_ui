@@ -147,7 +147,7 @@ function Pane:BuildCommodity(pane)
         fill = function(row, data)
             row.cells.price:SetText(Glass.Coins(data.price) or "")
             FillPercent(row, data.price, Pane.valueEach)
-            row.cells.mine:SetText(data.mine and L["Yours"] or "")
+            row.cells.mine:SetText((data.mine or (data.mineCount or 0) > 0) and L["Yours"] or "")
             row.cells.mine:SetTextColor(Theme.Unpack("accentHi"))
             row.cells.count:SetText(Big(data.count or 0))
         end,
@@ -170,7 +170,7 @@ function Pane:BuildCommodity(pane)
         for _, row in ipairs(Buying:Rows()) do
             if left <= 0 then return false end
             if row == data then return not row.mine end
-            if not row.mine then left = left - (row.count or 0) end
+            if not row.mine then left = left - Buying.BuyableOf(row) end
         end
         return false
     end)
@@ -183,6 +183,7 @@ function Pane:BuildCommodity(pane)
     box:SetScript("OnTextChanged", function(self, byPlayer)
         if byPlayer then
             Buying:SetQuantity(tonumber(self:GetText()) or 0)
+            Pane.typedQuantity = Buying.quantity
             Pane:DrawCommodity()
         end
     end)
@@ -338,8 +339,15 @@ function Pane:DrawCommodity()
     self:UpdatePercent(self.prices)
     self.prices:SetData(Buying:Rows())
     local box = self.quantityBox
-    if box and not (box.HasFocus and box:HasFocus()) then
-        box:SetText(Buying.quantity > 0 and tostring(Buying.quantity) or "")
+    if box then
+        -- A box with the keyboard keeps what is being typed; any other
+        -- change (a price row clicked, a new item, a buy) is written in, so
+        -- the box always shows the number Buy Now uses.
+        local typing = box.HasFocus and box:HasFocus() and self.typedQuantity == Buying.quantity
+        if not typing then
+            if box.HasFocus and box:HasFocus() then box:ClearFocus() end
+            box:SetText(Buying.quantity > 0 and tostring(Buying.quantity) or "")
+        end
     end
     local total, enough = Buying:Total()
     local quote = Buying.quote

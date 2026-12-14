@@ -39,6 +39,18 @@ local KEY = "bui.itemSearch"
 local MORE_KEY = "bui.itemSearchMore"
 -- A quote that has not answered by now is dropped.
 local QUOTE_WAIT = 10
+-- Seconds to wait for an answer before a request is taken as lost and
+-- asked once more (the game says nothing when one is lost), and for the
+-- game to answer a Confirm click.
+Buying.ANSWER_WAIT = 6
+Buying.BUY_WAIT = 10
+
+local function After(seconds, fn)
+    local timer = rawget(_G, "C_Timer")
+    if type(timer) == "table" and type(timer.After) == "function" then
+        pcall(timer.After, seconds, function() ns.Try(fn) end)
+    end
+end
 
 Buying.rows = {}
 Buying.quantity = 0
@@ -84,6 +96,38 @@ end
 -- The item's auctions
 --------------------------------------------------------------------------------
 
+-- Sends the search for the item's auctions through the gate. With no
+-- answer after ANSWER_WAIT, or a request the game dropped, it is asked once
+-- more (AskAgain); a second loss settles on what we have.
+local function Ask(token, key)
+    Buying.sentToken = nil
+    ns.Gate():Request({
+        name = "our item's auctions",
+        key = KEY,
+        priority = Priority("urgent"),
+        send = function()
+            if token ~= Buying.token then return true end
+            local api = Api()
+            api.SendSearchQuery(key, Sorts(), true)
+            Buying.sentToken = token
+            After(Buying.ANSWER_WAIT, function()
+                if token ~= Buying.token or Buying.state ~= "waiting" then return end
+                if not Buying:AskAgain() then
+                    Buying.state = "done"
+                    Tell("rows")
+                end
+            end)
+            return true
+        end,
+        onGiveUp = function()
+            if token == Buying.token and Buying.state == "waiting" then
+                Buying.state = "done"
+                Tell("rows")
+            end
+        end,
+    })
+end
+
 --- Asks for the auctions of the item on `row` (from AuctionSearch).
 function Buying:Load(row)
     self:Cancel()
@@ -95,26 +139,22 @@ function Buying:Load(row)
     self.typed = false
     self.state = "waiting"
     self.picked = nil
+    self.retried = false
     Tell("rows")
     if not row then return end
-    local key = row.itemKey
-    ns.Gate():Request({
-        name = "our item's auctions",
-        key = KEY,
-        priority = Priority("urgent"),
-        send = function()
-            if token ~= Buying.token then return true end
-            local api = Api()
-            api.SendSearchQuery(key, Sorts(), true)
-            return true
-        end,
-        onGiveUp = function()
-            if token == Buying.token and Buying.state == "waiting" then
-                Buying.state = "done"
-                Tell("rows")
-            end
-        end,
-    })
+    Ask(token, row.itemKey)
+end
+
+--- The item's search went out and no answer came, or the game dropped a
+--- request while it was out: asked once more, never twice.
+function Buying:AskAgain()
+    local item = self.item
+    if not item or self.state ~= "waiting" or self.retried or self.sentToken ~= self.token then
+        return false
+    end
+    self.retried = true
+    Ask(self.token, item.itemKey)
+    return true
 end
 
 --- Asks again for the item picked (after a buy).
@@ -138,12 +178,15 @@ local function ReadCommodities(itemID)
     for i = 1, n do
         local info = Call("GetCommoditySearchResultInfo", itemID, i)
         if type(info) == "table" then
-            local mine = tonumber(info.numOwnerItems) or 0
             local count = tonumber(info.quantity) or 0
+            local mine = math.min(count, tonumber(info.numOwnerItems) or 0)
+            -- A price level can hold some of the player's own and others':
+            -- the others' can be bought. Mine only when all of it is.
             rows[#rows + 1] = {
                 price = tonumber(info.unitPrice),
                 count = count,
-                mine = info.containsOwnerItem == true or mine > 0,
+                buyable = count - mine,
+                mine = count - mine <= 0,
                 mineCount = mine,
                 auctionID = info.auctionID,
             }
@@ -169,7 +212,8 @@ local function ReadItems(key)
                 count = tonumber(info.quantity) or 1,
                 bid = tonumber(info.bidAmount),
                 minBid = tonumber(info.minBid),
-                buyout = tonumber(info.buyoutAmount),
+                -- No buyout may come as 0: then there is none.
+                buyout = (tonumber(info.buyoutAmount) or 0) > 0 and tonumber(info.buyoutAmount) or nil,
                 timeLeft = info.timeLeft,
                 mine = info.containsOwnerItem == true,
                 mineBid = me ~= nil and info.bidder == me,
@@ -180,15 +224,23 @@ local function ReadItems(key)
     return rows
 end
 
+local function Buyable(row) return row.buyable or (row.mine and 0) or row.count or 0 end
+Buying.BuyableOf = Buyable
+
 function Buying:OnCommodities(itemID)
-    if not (self.item and self.item.commodity and self.item.itemID == itemID) then return end
+    local item = self.item
+    if not (item and item.itemID == itemID) then return end
+    -- A row picked before the game told us what kind it is: an answer for
+    -- its commodity says so.
+    if item.commodity == nil then item.commodity = true end
+    if not item.commodity then return end
     self.rows = ReadCommodities(itemID)
     self.state = "done"
     if self.quantity == 0 then
         -- Start at the first price, as the game's own window does.
         for _, row in ipairs(self.rows) do
-            if not row.mine and row.count > 0 then
-                self.quantity = row.count
+            if not row.mine and Buyable(row) > 0 then
+                self.quantity = Buyable(row)
                 break
             end
         end
@@ -260,7 +312,7 @@ function Buying:Rows() return self.rows end
 function Buying:Buyable()
     local total = 0
     for _, row in ipairs(self.rows) do
-        if not row.mine then total = total + (row.count or 0) end
+        if not row.mine then total = total + Buyable(row) end
     end
     return total
 end
@@ -273,7 +325,7 @@ function Buying:Total(quantity)
     for _, row in ipairs(self.rows) do
         if left <= 0 then break end
         if not row.mine and row.price then
-            local take = math.min(left, row.count or 0)
+            local take = math.min(left, Buyable(row))
             total = total + take * row.price
             left = left - take
         end
@@ -286,7 +338,7 @@ function Buying:QuantityTo(index)
     local quantity = 0
     for i = 1, math.min(index, #self.rows) do
         local row = self.rows[i]
-        if not row.mine then quantity = quantity + (row.count or 0) end
+        if not row.mine then quantity = quantity + Buyable(row) end
     end
     return quantity
 end
@@ -311,6 +363,17 @@ function Buying:BuyNow()
         api.ConfirmCommoditiesPurchase(item.itemID, self.quote.quantity)
         NoteSend()
         self.armed = "buying"
+        -- The game may say nothing (a buy sent while the channel is busy is
+        -- dropped): Buy Now comes back, and the prices are asked again.
+        self.quoteToken = (self.quoteToken or 0) + 1
+        local token = self.quoteToken
+        After(self.BUY_WAIT, function()
+            if Buying.quoteToken == token and Buying.armed == "buying" then
+                Buying.armed, Buying.quote = nil, nil
+                Tell("armed")
+                Buying:Reload()
+            end
+        end)
         Tell("armed")
         return true
     end
@@ -456,5 +519,7 @@ function Buying:OnLoad()
     ns.RegisterEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", function() Buying:Reload() end)
     ns.RegisterEvent("BID_ADDED", function() Buying:Reload() end)
     ns.RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", function() Buying:Cancel() end)
-    ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function() Buying:Reset() end)
+    ns.OnAuctionHouseClosed(function() Buying:Reset() end)
+    -- The game let a request go: it may have been ours.
+    ns.RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function() Buying:AskAgain() end)
 end

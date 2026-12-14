@@ -348,6 +348,27 @@ function ns.Muted()
 end
 
 --------------------------------------------------------------------------------
+-- The auction house closing
+--------------------------------------------------------------------------------
+
+-- The game says the auction house closed in two ways (AUCTION_HOUSE_CLOSED,
+-- or the auctioneer's interaction ending) and may send only one. Logic/
+-- AuctionHouse.lua hears both and runs these once per visit, so whatever a
+-- visit left behind is cleared either way. Never register
+-- AUCTION_HOUSE_CLOSED anywhere else (tools/test_ah_closeways.lua).
+local closers = {}
+
+--- fn() runs once each time the auction house closes.
+function ns.OnAuctionHouseClosed(fn)
+    if type(fn) == "function" then closers[#closers + 1] = fn end
+end
+
+--- Runs every close (Logic/AuctionHouse.lua calls it once per visit).
+function ns.AuctionHouseClosed()
+    for _, fn in ipairs(closers) do ns.Try(fn) end
+end
+
+--------------------------------------------------------------------------------
 -- The one playing
 --------------------------------------------------------------------------------
 
