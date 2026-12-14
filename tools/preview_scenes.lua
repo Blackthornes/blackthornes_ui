@@ -128,6 +128,20 @@ scenes.barnight = {
     build = scenes.bar.build,
 }
 
+-- The bar unlocked (Unlock Bar on), as in the Unlock Bar mockup's first
+-- picture: the gold line round it, the lock gem and the grip.
+scenes.barunlocked = {
+    mockup = "../bui-unlock-bar/1-settings-and-unlocked-bar.png",
+    crop = { 0, 0, 3100, 110 },
+    stack = true,
+    background = "01-bar-closed.png",
+    backgroundTop = 58,
+    build = function(env)
+        local ns = LoadBar(env)
+        ns.Bar:SetUnlocked(true)
+    end,
+}
+
 -- The emblem menu open, as in mockup 03.
 scenes.menu = {
     mockup = "03-menu.png",

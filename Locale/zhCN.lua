@@ -32,6 +32,10 @@ L["Settings"] = "设置"
 
 -- Settings
 L["Show the Bar:"] = "显示顶栏："
+L["Unlock Bar:"] = "解锁顶栏："
+L["Bar Location:"] = "顶栏位置："
+L["Set Default"] = "默认"
+L["Puts the bar back where it started."] = "把顶栏放回原位。"
 L["Kills & Loot:"] = "击杀与战利品："
 L["Rankings:"] = "排行："
 L["Grind to 60:"] = "练级到60："
@@ -42,6 +46,10 @@ L["My Gear:"] = "我的装备："
 L["Pet:"] = "宠物："
 L["Butler:"] = "Butler："
 L["Use the Game's Auction House:"] = "使用游戏自带的拍卖行："
+
+-- The bar, unlocked
+L["Click to lock it in place."] = "点击将其固定在原位。"
+L["Drag to make it longer or shorter."] = "拖动来调整长短。"
 
 -- The auction house
 L["Auction House"] = "拍卖行"

@@ -36,11 +36,21 @@ It never ships: `.pkgmeta` leaves it out of the zip and
   `Glass.CLOSE_MARK` of the gem in both addons (the owner's pick,
   2026-12-10).
 - **Keep the bar's frame name and show it the plain way.** The five's
-  glass look keeps their panels below the bar. It finds the bar by its
-  frame name `BlackthornesUIBar` and hooks its OnShow, OnHide and
-  OnSizeChanged (their `UI/GlassLook.lua`, FILE_VERSION 6, 2026-12-12).
-  Never rename the frame, and turn the bar on and off with Show, Hide or
-  SetShown, never by alpha alone.
+  glass look keeps their panels below the bar while the bar's top is at
+  the screen's top. It finds the bar by its frame name
+  `BlackthornesUIBar` and hooks its OnShow, OnHide, OnSizeChanged and
+  SetPoint (their `UI/GlassLook.lua`, FILE_VERSION 7, 2026-12-14). Never
+  rename the frame, turn the bar on and off with Show, Hide or SetShown,
+  never by alpha alone, and move it with SetPoint (a drag ends in
+  `Bar:KeepSpot`, which sets it again).
+- **Unlock Bar** (the owner, 2026-12-14, off to start): with
+  `db.bar.unlocked` on, the bar can be dragged anywhere and sized by the
+  grip on its right edge. Where it was left is `db.bar.spot`
+  (`{ point, relativePoint, x, y }` on UIParent) and its length
+  `db.bar.width`; with no spot it fits along the top as before. "Bar
+  Location: Set Default" clears both. Never rename these keys. In the
+  lower half of the screen its menu and hovers open upward
+  (`Bar.Low`, `Bar.TipAnchor`).
 - **Never call Hide, Show, SetPoint or the game's update functions on a
   game frame, and never move one.** The bar fits around the game's frames at
   the top edge. The game's auction house window is faded with its mouse off

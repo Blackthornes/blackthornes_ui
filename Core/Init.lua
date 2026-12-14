@@ -396,6 +396,11 @@ ns.DEFAULTS = {
         shown = true,
         -- [readout key] = true when the player turned that readout off.
         hidden = {},
+        -- "Unlock Bar:" (off to start). Where the player left the bar
+        -- (spot = { point, relativePoint, x, y } on UIParent) and its length
+        -- (width) have no default: with no spot it fits along the top.
+        -- Never rename these keys.
+        unlocked = false,
     },
     -- "Use the Game's Auction House:"; ours is on unless this is ticked.
     useGameAH = false,

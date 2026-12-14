@@ -90,7 +90,6 @@ end
 
 function Menu:Build()
     if self.frame then return self.frame end
-    local bar = ns.Bar and ns.Bar.frame
     local frame = Glass.Panel(rawget(_G, "UIParent"), { squareTop = true, name = "BlackthornesUIMenu", strata = "HIGH" })
     frame:SetWidth(Z.menuWidth)
     frame:EnableMouse(true)
@@ -112,10 +111,22 @@ function Menu:Build()
     sep:SetHeight(Glass.Pixel(frame))
     self.sep = sep
 
-    if bar then
+    self:Place()
+    return frame
+end
+
+--- Hangs the menu under the bar, or stands it on the bar when the player
+--- left the bar in the lower half of the screen.
+function Menu:Place()
+    local bar, frame = ns.Bar and ns.Bar.frame, self.frame
+    if not (bar and frame) then return end
+    self.up = ns.Bar.Low and ns.Bar.Low() or false
+    frame:ClearAllPoints()
+    if self.up then
+        frame:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, 0)
+    else
         frame:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, 0)
     end
-    return frame
 end
 
 function Menu:Closed()
@@ -149,7 +160,12 @@ function Menu:ShowFlyout(row)
     self.flyout:SetHeight(height)
     self.flyout:ClearAllPoints()
     -- Rows run the menu's full width: beside the row is beside the menu.
-    self.flyout:SetPoint("TOPLEFT", row, "TOPRIGHT", Glass.Pixel(self.frame), 0)
+    -- Over a low bar it grows upward from the row.
+    if self.up then
+        self.flyout:SetPoint("BOTTOMLEFT", row, "BOTTOMRIGHT", Glass.Pixel(self.frame), 0)
+    else
+        self.flyout:SetPoint("TOPLEFT", row, "TOPRIGHT", Glass.Pixel(self.frame), 0)
+    end
     self.flyout:Show()
 end
 
@@ -226,6 +242,7 @@ end
 function Menu:Open()
     self:Build()
     self:Fill()
+    self:Place()
     self.frame:Show()
     local emblem = ns.Bar and ns.Bar.emblem
     if emblem and emblem.ring then Glass.Art(emblem.ring, "emblem_ring", "accentHi") end
