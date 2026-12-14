@@ -356,8 +356,10 @@ end
 function ns.PlayerKey()
     local ok, guid = pcall(function() return UnitGUID("player") end)
     if not ok or type(guid) ~= "string" then return nil end
-    local plain = pcall(function() return guid .. "" end)
-    if not plain or guid == "" then return nil end
+    -- A secret value joins without a word but raises when compared, so the
+    -- compare is the test, and it stays inside the pcall.
+    local plain, filled = pcall(function() return guid ~= "" end)
+    if not (plain and filled) then return nil end
     return guid
 end
 

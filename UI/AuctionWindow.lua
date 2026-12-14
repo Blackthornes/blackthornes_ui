@@ -537,10 +537,44 @@ function Window:WheelSoon()
     if ns.AuctionWheel then ns.AuctionWheel:Soon() end
 end
 
+-- Room kept between the window and the screen's edges when it is made
+-- smaller to fit.
+local FIT_MARGIN = S(48)
+
+--- Makes the window smaller when the screen is too small for it (a large
+--- UI scale): its sizes are the mockups', which fit only small UI scales.
+function Window:FitScreen()
+    local frame = self.frame
+    local parent = rawget(_G, "UIParent")
+    if not (frame and parent) then return end
+    local width = tonumber(ns.Try(parent.GetWidth, parent))
+    local height = tonumber(ns.Try(parent.GetHeight, parent))
+    local scale = 1
+    if width and width > 0 then scale = math.min(scale, (width - FIT_MARGIN) / self.WIDTH) end
+    if height and height > 0 then scale = math.min(scale, (height - FIT_MARGIN) / self.HEIGHT) end
+    scale = math.max(0.4, scale)
+    if math.abs((tonumber(ns.Try(frame.GetScale, frame)) or 1) - scale) > 0.001 then
+        frame:SetScale(scale)
+    end
+end
+
+-- When the height changes, the top left corner stays where it is. The game
+-- keeps a dragged window by the point nearest its middle, so a fold would
+-- otherwise shrink it toward its middle and move the strip away.
+local function PinTop(frame)
+    local parent = rawget(_G, "UIParent")
+    local left = tonumber(ns.Try(frame.GetLeft, frame))
+    local top = tonumber(ns.Try(frame.GetTop, frame))
+    if not (parent and left and top) then return end
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", left, top)
+end
+
 --- Folds the window to its top strip, or opens it out again.
 function Window:SetFolded(folded)
     self.folded = folded and true or false
     local frame = self:Build()
+    PinTop(frame)
     frame:SetHeight(self.folded and self.FOLDED or self.HEIGHT)
     frame.gold:SetShown(not self.folded)
     local page = self.current and self.pages[self.current]
@@ -562,6 +596,8 @@ end
 function Window:Open()
     local frame = self:Build()
     self.folded = false
+    self:FitScreen()
+    PinTop(frame)
     frame:SetHeight(self.HEIGHT)
     frame.gold:Show()
     self.quiet = false
@@ -585,6 +621,9 @@ end
 
 function Window:OnLoad()
     self:On("PLAYER_MONEY", function() Window:UpdateGold() end)
+    for _, event in ipairs({ "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
+        self:On(event, function() Window:FitScreen() end)
+    end
 end
 
 -- The tab files register after this one; Buy goes first.
