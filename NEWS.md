@@ -21,6 +21,29 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.1.3
+
+Fixes and changes:
+- The bar fits again when you pick a target.
+- The Craft Queue number changes as soon as you queue or clear a craft.
+- The Goblin Gold readout shows its card again.
+- The emblem menu no longer lists an empty Crafting window under Tradeskills.
+- The auction house window fits small screens at a large UI scale, and keeps its top left corner when you fold or open it.
+- Rows and boxes that show up after the window opens are faded and take no clicks.
+- On Buy, a search or "more rows" ask that gets no answer is asked once more, and a confirm with no answer gives Buy Now back.
+- On Buy, an older answer no longer shows as your newest search.
+- On Buy, a shopping list's Search All shows its results, even when it goes out early.
+- You can buy at a price level that holds some of your own auctions.
+- The Quantity box always shows what Buy Now uses.
+- A search from your own list keeps every item on it.
+- On Sell, Auctions and Bids, a search that gets no answer is asked once more.
+- On Sell, Price Each starts below a price level that is only partly yours.
+- After a listing goes up, the Sell form keeps its price and amount.
+- Your Post counts toward Tradeskills' Potential Sale Total.
+- A box you are typing in keeps what you typed.
+- With the window folded, the mouse wheel lists nothing.
+- A whole commodity stack shows its full buyout, a buyout of 0 shows as none, and item icons fill in once they load.
+
 ## 1.1.2
 
 Fixes and changes:

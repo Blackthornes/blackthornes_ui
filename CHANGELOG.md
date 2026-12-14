@@ -4,6 +4,30 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.1.3
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** The bar fits again when you pick a target.
+- **Fix.** The Craft Queue number changes as soon as you queue or clear a craft.
+- **Fix.** The Goblin Gold readout shows its card again.
+- **Fix.** The emblem menu no longer lists an empty Crafting window under Tradeskills.
+- **Fix.** The auction house window fits small screens at a large UI scale, and keeps its top left corner when you fold or open it.
+- **Fix.** Rows and boxes that show up after the window opens are faded and take no clicks.
+- **Fix.** On Buy, a search or "more rows" ask that gets no answer is asked once more, and a confirm with no answer gives Buy Now back.
+- **Fix.** On Buy, an older answer no longer shows as your newest search.
+- **Fix.** On Buy, a shopping list's Search All shows its results, even when it goes out early.
+- **Fix.** You can buy at a price level that holds some of your own auctions.
+- **Fix.** The Quantity box always shows what Buy Now uses.
+- **Fix.** A search from your own list keeps every item on it.
+- **Fix.** On Sell, Auctions and Bids, a search that gets no answer is asked once more.
+- **Fix.** On Sell, Price Each starts below a price level that is only partly yours.
+- **Fix.** After a listing goes up, the Sell form keeps its price and amount.
+- **Fix.** Your Post counts toward Tradeskills' Potential Sale Total.
+- **Fix.** A box you are typing in keeps what you typed.
+- **Fix.** With the window folded, the mouse wheel lists nothing.
+- **Fix.** A whole commodity stack shows its full buyout, a buyout of 0 shows as none, and item icons fill in once they load.
+
 ## 1.1.2
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
