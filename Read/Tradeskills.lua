@@ -10,7 +10,9 @@
 --                      click opens the Sales tab and clears the count
 --
 -- And what our auction house reads (Plan 2):
---   TS:Gate()          Tradeskills' auction gate (AHQueue), shared with ours
+--   TS:Gate()          Tradeskills' auction gate (AHQueue), shared with ours;
+--                      while ours covers the game's window, its "player is
+--                      selling" check skips the game's unseen Sell view
 --   TS:Price(itemID)   Tradeskills' value for one, through its public call
 --                      (BlackthornesTS_API.GetPrice), or nil
 --   TS:Drawer()        its drawer at the auction house, faded while ours is
@@ -179,10 +181,31 @@ Readouts.Register({
 -- At the auction house
 --------------------------------------------------------------------------------
 
+-- Tradeskills' gate holds every request that isn't urgent while the game's
+-- own Sell view shows (AHQueue:PlayerIsSelling). Under ours the game's window
+-- is faded and unseen, and a bag item the game hands over leaves it on that
+-- view for the rest of the visit. So while ours covers it, the answer is no.
+local sellWrapped
+local function SellViewUnseen(gate)
+    if sellWrapped == gate or type(gate.PlayerIsSelling) ~= "function" then return end
+    local own = gate.PlayerIsSelling
+    local ok = pcall(function()
+        gate.PlayerIsSelling = function(this, ...)
+            local ah = ns.AuctionHouse
+            if ah and ah.covering then return false end
+            return own(this, ...)
+        end
+    end)
+    if ok then sellWrapped = gate end
+end
+
 --- Tradeskills' gate for auction house requests, or nil.
 function TS:Gate()
     local gate = Read.Field(G, "AHQueue")
-    if type(gate) == "table" and type(gate.Request) == "function" then return gate end
+    if type(gate) == "table" and type(gate.Request) == "function" then
+        SellViewUnseen(gate)
+        return gate
+    end
     return nil
 end
 
@@ -1063,6 +1086,13 @@ function TS:ReadyWorth(lines)
         if not line.noted and not line.held then total = total + (Read.Number(line.postTotal) or 0) end
     end
     return total
+end
+
+--- A listing of ours went up: Tradeskills' Potential Sale Total counts it,
+--- as it counts its own (SaleTotal:NoteListed).
+function TS:NoteListed(itemID, quantity, unitPrice)
+    if not self:Present() then return end
+    Read.Call(G, "SaleTotal.NoteListed", itemID, quantity, unitPrice)
 end
 
 --- Tradeskills' Potential Sale Total, worked out as its counter does

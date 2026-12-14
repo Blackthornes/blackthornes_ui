@@ -25,7 +25,7 @@ suite.check("nothing asked before the tab shows", fake.Count("QueryOwnedAuctions
 
 -- Auctions.
 fake.owned = {
-    { auctionID = 21, itemKey = Key(2840), status = 0, quantity = 20, timeLeft = 2, buyoutAmount = 7000 },
+    { auctionID = 21, itemKey = Key(2840), status = 0, quantity = 20, timeLeft = 2, buyoutAmount = 350 },
     { auctionID = 22, itemKey = Key(2852), status = 1, quantity = 1, timeLeft = 3, buyoutAmount = 19000 },
     { auctionID = 23, itemKey = Key(2770), status = 0, quantity = 5, timeLeft = 0, bidAmount = 1200, buyoutAmount = 1500 },
 }
@@ -41,7 +41,8 @@ suite.check("three auctions", #list.data == 3)
 suite.check("sold first", list.data[1].auctionID == 22)
 suite.check("sold marked", Text(list.rows[1].cells.time) == "Sold")
 suite.check("time left in the game's words", Text(list.rows[2].cells.time) == "Long")
-suite.check("buyout in coins", Text(list.rows[2].cells.buyout) == "70s 0c")
+-- A commodity's buyout comes as the price of one: the row shows the stack.
+suite.check("buyout in coins, for the whole stack", Text(list.rows[2].cells.buyout) == "70s 0c")
 suite.check("a bid shows", Text(list.rows[3].cells.bid) == "12s 0c")
 suite.check("nothing picked: Cancel waits", not tab.cancel:IsEnabled() and not tab.cost:IsShown())
 

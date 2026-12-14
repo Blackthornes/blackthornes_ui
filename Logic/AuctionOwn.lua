@@ -59,8 +59,30 @@ local function Sorts()
     }
 end
 
---- Asks for the player's auctions or bids through the gate.
-function Own:Query(kind)
+local function After(seconds, fn)
+    local timer = rawget(_G, "C_Timer")
+    if type(timer) == "table" and type(timer.After) == "function" then
+        pcall(timer.After, seconds, function() ns.Try(fn) end)
+    end
+end
+
+--- Seconds to wait for an answer before the ask goes out once more.
+Own.ANSWER_WAIT = 6
+Own.token = { auctions = 0, bids = 0 }
+Own.sent = {}
+Own.retried = {}
+
+--- Asks for the player's auctions or bids through the gate. With no answer
+--- after ANSWER_WAIT, or a request the game dropped, it is asked once more;
+--- a second loss shows what the game still holds, so the tab never stays
+--- on "Searching".
+function Own:Query(kind, again)
+    if not again then
+        self.token[kind] = (self.token[kind] or 0) + 1
+        self.retried[kind] = false
+    end
+    local token = self.token[kind]
+    self.sent[kind] = nil
     self.state[kind] = "waiting"
     self.stale[kind] = false
     Tell(kind)
@@ -69,16 +91,22 @@ function Own:Query(kind)
         key = "bui.own." .. kind,
         priority = Priority(),
         send = function()
+            if token ~= Own.token[kind] then return true end
             local api = Api()
             if kind == "bids" then
                 api.QueryBids(Sorts(), {})
             else
                 api.QueryOwnedAuctions(Sorts())
             end
+            Own.sent[kind] = token
+            After(Own.ANSWER_WAIT, function()
+                if token ~= Own.token[kind] or Own.state[kind] ~= "waiting" then return end
+                if not Own:AskAgain(kind) then Own:OnRows(kind) end
+            end)
             return true
         end,
         onGiveUp = function()
-            if Own.state[kind] == "waiting" then
+            if token == Own.token[kind] and Own.state[kind] == "waiting" then
                 Own.state[kind] = "done"
                 Tell(kind)
             end
@@ -86,10 +114,27 @@ function Own:Query(kind)
     })
 end
 
+--- The ask for `kind` went out and no answer came, or the game dropped a
+--- request while it was out: asked once more, never twice.
+--- A tab out of sight is asked when it shows again.
+function Own:AskAgain(kind)
+    if self.state[kind] ~= "waiting" or self.retried[kind] or self.sent[kind] ~= self.token[kind] then
+        return false
+    end
+    if self.IsShowing and not self.IsShowing(kind) then
+        self.stale[kind] = true
+        return true
+    end
+    self.retried[kind] = true
+    self:Query(kind, true)
+    return true
+end
+
 local function Named(row, info)
     local keyInfo = type(info.itemKey) == "table" and Call("GetItemKeyInfo", info.itemKey)
     if type(keyInfo) == "table" and keyInfo.itemName then
         row.name, row.quality, row.icon = keyInfo.itemName, keyInfo.quality, keyInfo.iconFileID
+        row.commodity = keyInfo.isCommodity == true
     end
     if not row.name and info.itemLink then
         local name, _, quality, _, _, _, _, _, _, icon = ns.ItemInfo(info.itemLink)
@@ -100,7 +145,28 @@ local function Named(row, info)
         row.waiting = true
         if type(info.itemKey) == "table" and info.itemKey.itemID then Own.waitingNames = Own.waitingNames or {}; Own.waitingNames[info.itemKey.itemID] = true end
     end
+    -- Named from its link before the game loaded the item: the icon and
+    -- color fill in once it has.
+    local itemID = type(info.itemKey) == "table" and tonumber(info.itemKey.itemID) or nil
+    if itemID and not row.icon then row.icon = ns.ItemIcon(itemID) end
+    if itemID and row.name and not (row.icon and row.quality) then ns.WaitForItem("auctionOwn", itemID) end
     return row
+end
+
+-- The game's band for a time left in seconds: under 30 minutes Short, under
+-- 2 hours Medium, under 12 hours Long, else Very Long.
+local function Band(info)
+    if info.timeLeft ~= nil then return info.timeLeft end
+    local seconds = tonumber(info.timeLeftSeconds)
+    if not seconds then return nil end
+    if seconds < 1800 then return 0 elseif seconds < 7200 then return 1 elseif seconds < 43200 then return 2 end
+    return 3
+end
+
+-- 0 copper means none.
+local function Copper(value)
+    value = tonumber(value)
+    return value and value > 0 and value or nil
 end
 
 local function ReadAuctions()
@@ -116,11 +182,16 @@ local function ReadAuctions()
                 itemKey = info.itemKey,
                 link = info.itemLink,
                 count = tonumber(info.quantity) or 1,
-                timeLeft = info.timeLeft,
-                bid = tonumber(info.bidAmount),
-                buyout = tonumber(info.buyoutAmount),
+                timeLeft = Band(info),
+                bid = Copper(info.bidAmount),
+                buyout = Copper(info.buyoutAmount),
                 sold = info.status == sold,
             }, info)
+            -- A commodity's buyout comes as the price of one (it is listed by
+            -- unit price): the row's Buyout is the whole stack, as on the
+            -- other characters' rows.
+            local row = rows[#rows]
+            if row.commodity and row.buyout then row.buyout = row.buyout * row.count end
         end
     end
     return rows
@@ -137,10 +208,10 @@ local function ReadBids()
                 itemKey = info.itemKey,
                 link = info.itemLink,
                 count = tonumber(info.quantity) or 1,
-                timeLeft = info.timeLeft,
-                bid = tonumber(info.bidAmount),
-                minBid = tonumber(info.minBid),
-                buyout = tonumber(info.buyoutAmount),
+                timeLeft = Band(info),
+                bid = Copper(info.bidAmount),
+                minBid = Copper(info.minBid),
+                buyout = Copper(info.buyoutAmount),
                 outbid = type(me) == "string" and info.bidder ~= nil and info.bidder ~= me,
             }, info)
         end
@@ -240,6 +311,9 @@ function Own:Reset()
     self.stale = { auctions = true, bids = true }
     self.armed = nil
     self.waitingNames = nil
+    for kind in pairs(self.token) do self.token[kind] = self.token[kind] + 1 end
+    self.sent = {}
+    self.retried = {}
     ns.Try(function() ns.Gate():Cancel("bui.own.auctions", true) end)
     ns.Try(function() ns.Gate():Cancel("bui.own.bids", true) end)
 end
@@ -252,6 +326,15 @@ function Own:OnLoad()
     ns.RegisterEvent("BID_ADDED", function() Own:Stale("bids") end)
     ns.RegisterEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", function() Own:Stale("bids") end)
     ns.RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", function() Own:Disarm() end)
+    ns.RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function()
+        Own:AskAgain("auctions")
+        Own:AskAgain("bids")
+    end)
     ns.RegisterEvent("ITEM_KEY_ITEM_INFO_RECEIVED", function(_, itemID) Own:OnNames(itemID) end)
     ns.OnAuctionHouseClosed(function() Own:Reset() end)
+    ns.OnItemLoaded("auctionOwn", function()
+        for _, kind in ipairs({ "auctions", "bids" }) do
+            if Own.state[kind] == "done" then Own:OnRows(kind) end
+        end
+    end)
 end

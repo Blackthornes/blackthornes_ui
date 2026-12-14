@@ -5,7 +5,10 @@
 -- Picking an item asks for its listings through the gate. Price Each starts
 -- at the lowest listing that is not the player's own, else Tradeskills'
 -- value, else blank, and stays as the player typed it once they type.
--- Quantity starts at all of a commodity and one of an item.
+-- Quantity starts at all of a commodity and one of an item. A price level
+-- only partly the player's counts as a rival's. A listings search that gets
+-- no answer is asked once more. After a listing goes up the form keeps its
+-- price and amount (no more than what is left), and it follows the bags.
 --
 -- Post goes straight from the player's click. PostCommodity and PostItem
 -- answer whether the game wants a confirm; when it does, the matching
@@ -41,7 +44,18 @@ Selling.token = 0
 -- never says it went up.
 Selling.WAIT = 3
 
+-- Seconds to wait for the listings before the search is taken as lost
+-- and asked once more (the game says nothing when one is lost).
+Selling.ANSWER_WAIT = 6
+
 local function Api() return rawget(_G, "C_AuctionHouse") end
+
+local function After(seconds, fn)
+    local timer = rawget(_G, "C_Timer")
+    if type(timer) == "table" and type(timer.After) == "function" then
+        pcall(timer.After, seconds, function() ns.Try(fn) end)
+    end
+end
 
 local function Now()
     local clock = rawget(_G, "GetTime")
@@ -143,7 +157,23 @@ function Selling:Pick(row)
     self.price = ts and ts:Present() and ts:Price(row.itemID) or nil
     self.state = "waiting"
     Tell("item")
-    local key = row.itemKey
+    self:AskListings()
+end
+
+--- Asks for the item's listings through the gate. With no answer after
+--- ANSWER_WAIT, or a request the game dropped, it is asked once more; a
+--- second loss settles on no listings, so the form is never stuck.
+function Selling:AskListings(again)
+    local item = self.item
+    if not item then return end
+    if not again then
+        self.token = self.token + 1
+        self.retried = false
+    end
+    local token = self.token
+    self.state = "waiting"
+    self.sentToken = nil
+    local key = item.itemKey
     ns.Gate():Request({
         name = "listings of the item to sell",
         key = KEY,
@@ -154,6 +184,14 @@ function Selling:Pick(row)
             local enum = rawget(_G, "Enum")
             local order = type(enum) == "table" and type(enum.AuctionHouseSortOrder) == "table" and enum.AuctionHouseSortOrder
             api.SendSearchQuery(key, { { sortOrder = order and order.Price or 0, reverseSort = false } }, true)
+            Selling.sentToken = token
+            After(Selling.ANSWER_WAIT, function()
+                if token ~= Selling.token or Selling.state ~= "waiting" then return end
+                if not Selling:AskAgain() then
+                    Selling.state = "done"
+                    Tell("listings")
+                end
+            end)
             return true
         end,
         onGiveUp = function()
@@ -165,15 +203,32 @@ function Selling:Pick(row)
     })
 end
 
+--- The listings search went out and no answer came, or the game dropped a
+--- request while it was out: asked once more, never twice.
+function Selling:AskAgain()
+    if not self.item or self.state ~= "waiting" or self.retried or self.sentToken ~= self.token then
+        return false
+    end
+    self.retried = true
+    self:AskListings(true)
+    return true
+end
+
 local function ReadCommodities(itemID)
     local rows = {}
     for i = 1, tonumber(Call("GetNumCommoditySearchResults", itemID)) or 0 do
         local info = Call("GetCommoditySearchResultInfo", itemID, i)
         if type(info) == "table" then
+            -- A price level can hold some of the player's own and a
+            -- rival's: it is the player's own only when all of it is.
+            local count = tonumber(info.quantity) or 0
+            local own = tonumber(info.numOwnerItems)
+            if own == nil then own = info.containsOwnerItem == true and count or 0 end
             rows[#rows + 1] = {
                 price = tonumber(info.unitPrice),
-                count = tonumber(info.quantity) or 0,
-                mine = info.containsOwnerItem == true or (tonumber(info.numOwnerItems) or 0) > 0,
+                count = count,
+                mine = own >= count,
+                mineCount = math.min(own, count),
             }
         end
     end
@@ -304,7 +359,7 @@ function Selling:Post()
         ns.Debug("the game refused the listing:", tostring(needs))
         return false
     end
-    self.posted = { key = item.key, quantity = quantity }
+    self.posted = { key = item.key, itemID = item.itemID, quantity = quantity, price = price }
     self.sentAt = Now()
     Tell("posted")
     return true
@@ -321,24 +376,60 @@ function Selling:Waiting()
     return true
 end
 
---- After a listing went up: the bags and the listings again.
+-- The picked item as the bags hold it now, or nil when none are left.
+local function StillInBags(item)
+    for _, row in ipairs(Bags():Read()) do
+        if row.key == item.key then return row end
+    end
+    return nil
+end
+
+--- The bags changed: the picked item is found again, the amount kept to
+--- what is left, and dropped when none are.
+function Selling:BagsChanged()
+    local item = self.item
+    if not item then return false end
+    local still = StillInBags(item)
+    if not still then
+        self:Pick(nil)
+        return true
+    end
+    self.item = still
+    local most = self:Available()
+    if (self.quantity or 0) > most then
+        self.quantity = most
+        Tell("form")
+        return true
+    end
+    return false
+end
+
+--- After a listing went up (ours, or one Tradeskills' List sent): the bags
+--- and the listings again. The form keeps the player's amount, price and
+--- bid, the amount kept to what is left.
 function Selling:OnCreated()
     self.sentAt = nil
+    local posted = self.posted
+    self.posted = nil
+    -- Ours went up: Tradeskills' Potential Sale Total counts it, as it
+    -- counts its own listings.
+    if posted then
+        local ts = TS()
+        if ts and ts.NoteListed then ts:NoteListed(posted.itemID, posted.quantity, posted.price) end
+    end
     local item = self.item
     if not item then return end
-    local rows = Bags():Read()
-    local still
-    for _, row in ipairs(rows) do
-        if row.key == item.key then still = row end
-    end
-    if still then
-        local price, touched, bid = self.price, self.priceTouched, self.bid
-        self:Pick(still)
-        self.price, self.priceTouched, self.bid = price, touched, bid
-        Tell("form")
-    else
+    local still = StillInBags(item)
+    if not still then
         self:Pick(nil)
+        Tell("bags")
+        return
     end
+    self.item = still
+    local most = self:Available()
+    if (self.quantity or 0) > most then self.quantity = most end
+    self:AskListings()
+    Tell("form")
     Tell("bags")
 end
 
@@ -363,5 +454,11 @@ function Selling:OnLoad()
         end
     end)
     ns.RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED", function() Selling:OnCreated() end)
+    ns.RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function() Selling:AskAgain() end)
+    ns.RegisterEvent("BAG_UPDATE_DELAYED", function()
+        if Selling.item then
+            ns.Coalesce("auctionSelling.bags", 0.2, function() Selling:BagsChanged() end)
+        end
+    end)
     ns.OnAuctionHouseClosed(function() Selling:Reset() end)
 end

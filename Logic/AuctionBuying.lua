@@ -179,7 +179,9 @@ local function ReadCommodities(itemID)
         local info = Call("GetCommoditySearchResultInfo", itemID, i)
         if type(info) == "table" then
             local count = tonumber(info.quantity) or 0
-            local mine = math.min(count, tonumber(info.numOwnerItems) or 0)
+            local own = tonumber(info.numOwnerItems)
+            if own == nil then own = info.containsOwnerItem == true and count or 0 end
+            local mine = math.min(count, own)
             -- A price level can hold some of the player's own and others':
             -- the others' can be bought. Mine only when all of it is.
             rows[#rows + 1] = {
