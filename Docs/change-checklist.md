@@ -26,9 +26,11 @@ Files: ^UI/Veil\.lua$
 Lines: EnableMouse|SetMouseClickEnabled|SetMouseMotionEnabled|EnableMouseWheel|Veil:Cover
 Check: A frame faded under ours takes no click, no mouse-over and no turn of
   the wheel, and gets all three back as they were. The wheel is its own
-  switch.
+  switch. Rows and boxes the game or Tradeskills makes after the fade
+  (answers, a new view, a redraw) are covered too (`AuctionHouse:CoverSoon`).
 Why: The faded game window kept its lists' wheel, so a turn over our Sell
-  tab scrolled a list no one could see and the wheel listed nothing.
+  tab scrolled a list no one could see and the wheel listed nothing. Then
+  rows built after the fade took clicks under ours (2026-12-14).
 
 ## Reading a sister addon
 Files: ^Read/
@@ -122,11 +124,43 @@ Check: No PR is titled "Changelog for X.Y.Z", and none is merged, before
 Why: Merging a PR with that title tags it and uploads to CurseForge.
 
 ## A search of ours that never answers
-Lines: SearchForItemKeys|SendBrowseQuery|SearchForFavorites|CLAIM_WAIT|ANSWER_WAIT
-Check: A search of ours that the game drops, or that nothing answers, is
-  asked once more (`AuctionSearch:AskAgain`), never twice. A list search
-  Tradeskills sends for the player is taken as ours for a little over its
-  `ShoppingLists.SEARCH_WAIT` (`AuctionSearch.LIST_CLAIM_WAIT`): change
-  both together.
+Lines: SearchForItemKeys|SendBrowseQuery|SearchForFavorites|SendSearchQuery|RequestMore|QueryOwnedAuctions|QueryBids|StartCommoditiesPurchase|CLAIM_WAIT|ANSWER_WAIT|BUY_WAIT
+Check: An ask of ours that the game drops, or that nothing answers, is
+  asked once more (`AskAgain` in each file), never twice, and a second loss
+  settles so no screen stays on "Searching" or a dead button.
+  `tools/test_ah_lost_guard.lua` reads the code for it: a new kind of ask
+  goes on its list. A list search Tradeskills sends for the player is taken
+  as ours for a little over its `ShoppingLists.SEARCH_WAIT`
+  (`AuctionSearch.LIST_CLAIM_WAIT`): change both together. In tests, step
+  time in small pieces (`RunTimers(0.5)` in a loop): one big jump lets the
+  gate give up on an ask before its turn comes.
 Why: A lost search left the Buy tab on "Searching" until the player
-  searched again (2026-12-13).
+  searched again (2026-12-13). The same miss was then found in the Sell
+  listings, Auctions, Bids, Buy Now's quote and more results (2026-12-14).
+
+## A box the player types in
+Files: ^UI/Auction
+Lines: SetText|SetCopper|HasFocus|ClearFocus
+Check: A redraw never writes over a box the player is typing in, and a box
+  that keeps the keyboard still shows the value Post or Buy Now will use.
+  A test types, redraws, then clicks.
+Why: A redraw wrote over a typed Quantity, Want or Price Each, or a kept
+  box showed one number while the button used another (2026-12-14).
+
+## A price for one or for all
+Lines: buyoutAmount|bidAmount|minBid|unitPrice|numOwnerItems|containsOwnerItem
+Check: 0 copper means none. A bid-only listing's bid is never a price to
+  post or buy at. A commodity's own buyout comes as the price of one. A
+  commodity price level can hold some of the player's units and some of a
+  rival's: count only the rival's part as buyable, and mark the player's
+  part.
+Why: Bid-only bids became Price Each, shared levels were skipped, and the
+  player's own commodity buyouts showed as the price of one (2026-12-14).
+
+## The auction house closing
+Lines: AUCTION_HOUSE_CLOSED|OnAuctionHouseClosed|AuctionHouseClosed
+Check: Only `Logic/AuctionHouse.lua` hears AUCTION_HOUSE_CLOSED. Everything
+  else lets go through `ns.OnAuctionHouseClosed(fn)`, which runs for every
+  way ours closes. `tools/test_ah_closeways.lua` guards it.
+Why: Closing ours by its own close left searches, picks and Confirm
+  buttons from the last visit (2026-12-14).
