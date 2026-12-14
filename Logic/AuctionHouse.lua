@@ -15,6 +15,10 @@
 -- "Use the Game's Auction House:" (db.useGameAH) turns ours off: the game's
 -- window and the drawer come back as they were. So does any error inside
 -- our window, for the rest of that visit, so the player is never stuck.
+-- The two windows swap from inside too (the owner, 2026-12-14): Blizzard AH
+-- in ours and Blackthornes UI in the game's set the same key, so the
+-- auction house opens the way it was left. After an error in ours, the
+-- game's window shows no button until the next visit, so nothing loops.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -156,6 +160,7 @@ end
 function AH:Apply()
     if not self.open then
         self:Uncover()
+        self:UpdateGameButton()
         return
     end
     if self:IsOurs() then
@@ -168,6 +173,25 @@ function AH:Apply()
         if Window() then Window():HideQuietly() end
         self:Uncover()
     end
+    self:UpdateGameButton()
+end
+
+--- The game's window (on) or ours, kept in db.useGameAH as the Settings
+--- switch keeps it. `fromSwitch` when the switch made the change; from a
+--- button, the switch is told.
+function AH:UseGame(on, fromSwitch)
+    ns.DB().useGameAH = on and true or false
+    self:Apply()
+    if not fromSwitch and ns.Settings and ns.Settings.Refresh then pcall(ns.Settings.Refresh, ns.Settings) end
+end
+
+--- Our Blackthornes UI button on the game's window: there while the game's
+--- window is in use by choice, never after an error in ours this visit.
+function AH:UpdateGameButton()
+    local window = Window()
+    if not (window and window.ShowGameButton) then return end
+    local wanted = self.open and ns.DB().useGameAH == true and not self.failedThisVisit
+    ns.Try(window.ShowGameButton, window, wanted and self:GameFrame() or nil)
 end
 
 --- Runs fn(...) and falls back to the game's window if it raises.
@@ -184,6 +208,7 @@ function AH:Fallback(err)
     self.failedThisVisit = true
     pcall(function() if Window() then Window():HideQuietly() end end)
     self:Uncover()
+    self:UpdateGameButton()
     local handler = ns.CallGlobal("geterrorhandler")
     if type(handler) == "function" then pcall(handler, err) end
 end
@@ -204,10 +229,12 @@ function AH:OnOpened()
     -- The game builds its window on the same event; look again once it has.
     -- Tradeskills may open its window on the same event, after ours.
     ns.Coalesce("auctionHouse.open", 0, function()
-        if AH.open and AH:IsOurs() then
+        if not AH.open then return end
+        if AH:IsOurs() then
             AH:Guard(AH.Cover, AH)
             CloseTradeskillsWindow()
         end
+        AH:UpdateGameButton()
     end)
 end
 
@@ -217,6 +244,7 @@ function AH:OnClosed()
     if Window() then pcall(Window().HideQuietly, Window()) end
     self:Uncover()
     self.failedThisVisit = false
+    self:UpdateGameButton()
     ns.AuctionHouseClosed()
 end
 

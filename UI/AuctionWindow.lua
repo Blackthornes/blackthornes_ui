@@ -3,8 +3,10 @@
 --
 -- One big glass panel: its name top left, the tabs as plain words (Buy,
 -- Sell, Auctions, Bids), Scan, Tradeskills and the worth (Potential Sale
--- Total) when Tradeskills is loaded, the fold and close gems top right, the
--- player's gold bottom left. Each tab is its own file and
+-- Total) when Tradeskills is loaded, Blizzard AH (the game's window in
+-- place of ours), the fold and close gems top right, the player's gold
+-- bottom left. The game's window, while in use, gets a "Blackthornes UI"
+-- button of ours in its title bar to come back. Each tab is its own file and
 -- registers here; a tab's page is built the first time it is picked, and only
 -- the tab in view does any work.
 --
@@ -239,9 +241,10 @@ end
 --------------------------------------------------------------------------------
 -- Tradeskills' buttons beside Scan, in its words: Tradeskills (its window,
 -- here; the drawer's Full Window, named for the addon by the owner,
--- 2026-12-10) and Post Crafted (only while Tradeskills has it on). From the
--- right: Scan, Tradeskills, Post Crafted; the scan line and the worth sit
--- left of the last one shown.
+-- 2026-12-10) and Post Crafted (only while Tradeskills has it on). Then ours,
+-- Blizzard AH, always there while the window is open out (the owner,
+-- 2026-12-14). From the right: Scan, Tradeskills, Post Crafted, Blizzard AH;
+-- the scan line and the worth sit left of the last one shown.
 --------------------------------------------------------------------------------
 
 local function HideTip()
@@ -276,6 +279,13 @@ function Window:BuildHeaderButtons(frame)
     post:HookScript("OnLeave", HideTip)
     post:Hide()
     frame.postCrafted = post
+
+    -- The game's window in place of ours, kept as the Settings switch keeps it.
+    local blizzard = Glass.Button(frame, L["Blizzard AH"], { onClick = function()
+        AH():UseGame(true)
+    end })
+    blizzard:Hide()
+    frame.gameAH = blizzard
 end
 
 --- Post Crafted's label as Tradeskills works it out; its state, or nil.
@@ -288,8 +298,8 @@ function Window:UpdatePostCrafted()
     return type(state) == "table" and state or nil
 end
 
---- Places Tradeskills and Post Crafted left of Scan, and the scan line and
---- the worth left of the last button shown.
+--- Places Tradeskills, Post Crafted and Blizzard AH left of Scan, and the
+--- scan line and the worth left of the last button shown.
 function Window:LayHeader()
     local frame = self.frame
     if not frame then return end
@@ -310,6 +320,7 @@ function Window:LayHeader()
     if frame.scan:IsShown() then last = frame.scan end
     Place(frame.fullWindow, open and ts ~= nil and ts:CanOpenFullWindow() == true)
     Place(frame.postCrafted, open and ts ~= nil and ts:PostCraftedOn() == true)
+    Place(frame.gameAH, open)
     self:UpdatePostCrafted()
     frame.headerLeft = last
     for _, piece in ipairs({ frame.scanLine, frame.worth }) do
@@ -617,6 +628,80 @@ function Window:HideQuietly()
     self.quiet = true
     self.frame:Hide()
     self.quiet = false
+end
+
+--------------------------------------------------------------------------------
+-- The way back: while the game's window is in use, a "Blackthornes UI"
+-- button of ours sits in its title bar, left of its close button (the owner,
+-- 2026-12-14). It is our own button, made a child of the game's window so it
+-- goes where the window goes and draws over its title bar. Only our button
+-- is shown, hidden or placed; nothing is called on the game's window.
+-- Logic/AuctionHouse.lua says when it shows.
+--------------------------------------------------------------------------------
+
+local GAME_BUTTON_HEIGHT = S(36)
+local GAME_BUTTON_FONT = S(21)
+local GAME_BUTTON_PAD = S(22)
+local GAME_BUTTON_GAP = S(14)   -- between it and the close button
+
+-- The game's close button: its key, else its name. Nil when neither is there.
+local function GameClose(game)
+    local close = ns.Try(function() return game.CloseButton end)
+    if type(close) ~= "table" then close = rawget(_G, "AuctionHouseFrameCloseButton") end
+    if type(close) == "table" and type(close.GetFrameLevel) == "function" then return close end
+    return nil
+end
+
+-- Its frame level: over the title bar, its words and the close button.
+local function OverTitleBar(game, close)
+    local level = tonumber(ns.Try(game.GetFrameLevel, game)) or 0
+    local title = ns.Try(function() return game.TitleContainer end)
+    for _, piece in ipairs({ close, title }) do
+        if type(piece) == "table" and type(piece.GetFrameLevel) == "function" then
+            level = math.max(level, tonumber(ns.Try(piece.GetFrameLevel, piece)) or 0)
+        end
+    end
+    return level + 2
+end
+
+function Window:BuildGameButton(game)
+    local button = Glass.Button(game, "Blackthornes UI", {
+        height = GAME_BUTTON_HEIGHT,
+        size = GAME_BUTTON_FONT,
+        onClick = function()
+            local house = AH()
+            if house.failedThisVisit then return end
+            house:UseGame(false)
+        end,
+    })
+    button.fixedWidth = math.max(GAME_BUTTON_HEIGHT, (button.label:GetStringWidth() or 0) + 2 * GAME_BUTTON_PAD)
+    button:SetLabel("Blackthornes UI")
+    button:Hide()
+    button.house = game
+    self.gameButton = button
+    return button
+end
+
+--- Shows our button on the game's window `game`, or hides it (nil).
+function Window:ShowGameButton(game)
+    local button = self.gameButton
+    if not game then
+        if button then button:Hide() end
+        return
+    end
+    if not (button and button.house == game) then
+        if button then button:Hide() end
+        button = self:BuildGameButton(game)
+    end
+    local close = GameClose(game)
+    button:ClearAllPoints()
+    if close then
+        button:SetPoint("RIGHT", close, "LEFT", -GAME_BUTTON_GAP, 0)
+    else
+        button:SetPoint("TOPRIGHT", game, "TOPRIGHT", -S(68), -S(8))
+    end
+    button:SetFrameLevel(OverTitleBar(game, close))
+    button:Show()
 end
 
 function Window:OnLoad()
