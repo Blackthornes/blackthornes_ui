@@ -90,10 +90,11 @@ function TS:ToggleGoldCard()
     if not self:Present() then return end
     local barUp = Read.Call(G, "GoldGoalUI.frame.IsShown")
     if barUp then
-        self.cardShown = not self.cardShown
-        Read.Call(G, self.cardShown and "GoldGoalUI.ShowCard" or "GoldGoalUI.HideCard")
+        -- Tradeskills puts the card away by itself (the mouse leaving its
+        -- gold bar), so ask the card, never a note of our own.
+        local shown = Read.Call(G, "GoldGoalUI.card.IsShown") and true or false
+        Read.Call(G, shown and "GoldGoalUI.HideCard" or "GoldGoalUI.ShowCard")
     else
-        self.cardShown = false
         self:OpenTab("sales")
     end
 end
@@ -102,7 +103,6 @@ function TS:Windows()
     if not self:Present() then return {} end
     local list = {}
     local function Add(label, open) list[#list + 1] = { label = label, open = open } end
-    Add(Words("Crafting"), function() TS:OpenTab("crafting") end)
     Add(Words("Queue"), function() Read.Call(G, "Queue.ShowQueue") end)
     Add(Words("Profit"), function() TS:OpenTab("profit") end)
     Add(Words("Prices"), function() TS:OpenTab("prices") end)
@@ -150,6 +150,14 @@ Readouts.Register({
     click = function() Read.Call(G, "Queue.ShowQueue") end,
     events = { "BAG_UPDATE_DELAYED", "TRADE_SKILL_LIST_UPDATE", "CHAT_MSG_SKILL" },
 })
+
+-- A craft queued or cleared is a click in Tradeskills, with no game event:
+-- its Queue:Notify tells us.
+local function HearQueue()
+    TS:After("Queue", "Notify", function() Readouts:RefreshSoon("tradeskills.queue") end)
+end
+ns.RegisterEvent("PLAYER_LOGIN", HearQueue)
+ns.RegisterEvent("ADDON_LOADED", HearQueue)
 
 Readouts.Register({
     key = "tradeskills.sold", group = "tradeskills", order = 3,

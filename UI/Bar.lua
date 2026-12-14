@@ -22,6 +22,8 @@ local FIT_EVENTS = {
     -- A widget shown or gone at the top center (a zone event's bar).
     "UPDATE_UI_WIDGET",
     "UPDATE_ALL_UI_WIDGETS",
+    -- The target frame comes and goes with a target (TopEdge.FRAMES).
+    "PLAYER_TARGET_CHANGED",
 }
 
 local function Parent()
