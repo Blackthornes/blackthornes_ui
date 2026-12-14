@@ -21,6 +21,12 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.2.0
+
+- Unlock Bar lets you drag the bar anywhere, even onto a second screen, and make it longer or shorter.
+- Bar Location: Set Default puts the bar back along the top.
+- When the bar sits low on the screen, its menu opens upward.
+
 ## 1.1.3
 
 Fixes and changes:

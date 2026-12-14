@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.2.0
+
+For WoW: Forever (interface 16001). Restart the game after updating; `/reload` is not enough this time.
+
+- **Unlock Bar:** a new switch on the Settings page, off to start. While it is on, drag the bar anywhere, even onto a second screen, and drag the grip on its right edge to make it longer or shorter. Click the lock on the bar, or turn the switch off, to lock it in place.
+- **Bar Location:** Set Default puts the bar back along the top of the screen.
+- **Bar menus open upward:** when the bar sits in the lower half of the screen, its menu and hovers open upward.
+
 ## 1.1.3
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
