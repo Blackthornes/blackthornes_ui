@@ -54,6 +54,8 @@ local flushed = 0
 env.RunTimers(2)
 Q:Request({ name = "f", send = function() end })
 Q:Request({ name = "g", send = function() sent[#sent + 1] = "g" end, onGiveUp = function() flushed = flushed + 1 end })
+-- The auction house was open (the window itself is left out here).
+ns.AuctionHouse.open = true
 env.Fire("AUCTION_HOUSE_CLOSED")
 env.RunTimers(3)
 suite.check("closing drops what waits", flushed == 1 and sent[6] == nil)

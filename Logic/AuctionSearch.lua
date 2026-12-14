@@ -203,6 +203,7 @@ local function Ask(kind, send)
     Search.lastSend = send
     Search.retried = false
     Search.askingMore = false
+    Search.moreSent, Search.moreRetried = nil, false
     ns.Gate():Request({
         name = "our auction search",
         key = KEY,
@@ -283,12 +284,14 @@ function Search:ItemsShown()
     return nil
 end
 
---- The rest of our results, once, while the game says there are more.
+--- The rest of our results, once, while the game says there are more. An
+--- ask with no answer, or one the game dropped, is asked once more.
 function Search:More()
     if not self.ours or self.state ~= "done" or self.askingMore then return false end
     if Call("HasFullBrowseResults") ~= false then return false end
     local token = self.token
     self.askingMore = true
+    self.moreSent = nil
     ns.Gate():Request({
         name = "more of our auction search",
         key = MORE_KEY,
@@ -300,11 +303,26 @@ function Search:More()
             end
             local api = Api()
             api.RequestMoreBrowseResults()
+            local sent = {}
+            Search.moreSent = sent
+            After(Search.ANSWER_WAIT, function()
+                if token == Search.token and Search.moreSent == sent then Search:MoreAgain() end
+            end)
             return true
         end,
         onGiveUp = function() Search.askingMore = false end,
     })
     return true
+end
+
+--- The ask for more went out and no answer came, or the game dropped a
+--- request meanwhile: asked once more, never twice.
+function Search:MoreAgain()
+    if not (self.askingMore and self.moreSent) then return false end
+    self.askingMore, self.moreSent = false, nil
+    if self.moreRetried then return false end
+    self.moreRetried = true
+    return self:More()
 end
 
 --------------------------------------------------------------------------------
@@ -328,17 +346,31 @@ Search.LIST_CLAIM_WAIT = 35
 
 local function TS() return ns.Read and ns.Read.Tradeskills end
 
+-- How long a search that went out unnamed may still be named by the claim
+-- that comes just after it (seconds).
+Search.SENT_JUST_NOW = 0.5
+
+local Fits
+
 -- Tradeskills named the search it is about to send: { itemID, name } or
--- { items }.
+-- { items }. A list's search is named after its call returns, and that
+-- call sends at once when the channel is free: a search that just went
+-- out unnamed is then the one named.
 local function TakeClaim(claim)
     if not (ns.AuctionHouse and ns.AuctionHouse.covering) then return end
     claim.at = ns.Now()
+    local sent = Search.unnamed
+    Search.unnamed = nil
+    if sent and claim.at - sent.at <= Search.SENT_JUST_NOW and Fits(claim, sent.name, sent.query) then
+        Search:Adopt(claim, sent.query)
+        return
+    end
     Search.claim = claim
 end
 Search.TakeClaim = TakeClaim
 
 -- Is `query`, sent through the game's `name` call, the search `claim` named?
-local function Fits(claim, name, query)
+function Fits(claim, name, query)
     if claim.name then
         return name == "SendBrowseQuery" and type(query) == "table" and query.searchString == claim.name
     end
@@ -363,6 +395,7 @@ function Search:OnSent(name, query)
         return
     end
     self.ours = false
+    self.unnamed = { name = name, query = query, at = ns.Now() }
 end
 
 --- Takes the search Tradeskills just sent as ours: its answer fills our
@@ -391,6 +424,14 @@ function Search:Adopt(claim, query)
         self.lastSend = function() Api().SearchForItemKeys(keys, sorts) end
     end
     self.adopted = claim
+    -- A list's search Tradeskills sends again itself; a search for one item
+    -- it never does, so that one is asked once more here when no answer comes.
+    if claim.name then
+        local token = self.token
+        After(self.ANSWER_WAIT, function()
+            if token == Search.token then Search:AskAgain() end
+        end)
+    end
     Tell("adopted")
 end
 
@@ -461,9 +502,12 @@ function Search:OnResults(added)
         self:AskAgain()
         return
     end
+    -- An answer to an older search of ours while the newest still waits
+    -- its turn at the gate: not the newest's answer.
+    if self.sentToken ~= self.token then return end
     self.results = ReadAll()
     self.state = "done"
-    if added then self.askingMore = false end
+    if added then self.askingMore, self.moreSent = false, nil end
     Tell("results")
 end
 
@@ -512,9 +556,12 @@ function Search:Reset()
     self.state = "idle"
     self.ours = false
     self.askingMore = false
+    self.moreSent, self.moreRetried = nil, false
     self.lastSend = nil
+    self.lastKind, self.lastQuery = nil, nil
     self.waitingNames = {}
     self.claim = nil
+    self.unnamed = nil
     self.adopted = nil
     ns.Try(function() ns.Gate():Cancel(KEY, true) end)
     ns.Try(function() ns.Gate():Cancel(MORE_KEY, true) end)
@@ -533,12 +580,15 @@ function Search:OnLoad()
     ns.RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function() Search:OnResults(false) end)
     ns.RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", function() Search:OnResults(true) end)
     -- The game let a request go while ours was out: it may have been ours.
-    ns.RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function() Search:AskAgain() end)
+    ns.RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function()
+        Search:AskAgain()
+        Search:MoreAgain()
+    end)
     ns.RegisterEvent("ITEM_KEY_ITEM_INFO_RECEIVED", function(_, itemID) Search:OnNames(itemID) end)
     ns.RegisterEvent("AUCTION_HOUSE_FAVORITES_UPDATED", function() Tell("favorites") end)
     ns.RegisterEvent("AUCTION_HOUSE_SHOW", function()
         local ts = TS()
         if ts and ts:Present() then ts:WatchSearches(TakeClaim) end
     end)
-    ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function() Search:Reset() end)
+    ns.OnAuctionHouseClosed(function() Search:Reset() end)
 end

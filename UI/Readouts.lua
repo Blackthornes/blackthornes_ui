@@ -208,15 +208,30 @@ local function Wait(def)
     return false
 end
 
+-- With the bar out of sight (switched off, or no room) nothing is read: a
+-- read can be costly (Equipment judges every bag item). Each readout is
+-- read again when the bar shows.
+local behind = false
+local function Hidden()
+    local frame = ns.Bar and ns.Bar.frame
+    if frame and not frame:IsShown() then
+        behind = true
+        return true
+    end
+    return false
+end
+
 --- Reads one readout again; lays the strip out only when it has to.
 function Readouts:Refresh(key)
     local def = self.defs[key]
-    if not def or Wait(def) then return end
+    if not def or Hidden() or Wait(def) then return end
     if Read(def) then self:Relayout() end
 end
 
 --- Reads every readout again, then lays the strip out once.
 function Readouts:RefreshAll()
+    if Hidden() then return end
+    behind = false
     for _, def in ipairs(self.list) do
         if not Wait(def) then Read(def) end
     end
@@ -290,6 +305,9 @@ function Readouts:OnLogin()
     local bar = ns.Bar and ns.Bar.frame
     if bar then
         bar:HookScript("OnSizeChanged", function() Readouts:Relayout() end)
+        bar:HookScript("OnShow", function()
+            if behind then Readouts:RefreshAllSoon() end
+        end)
     end
     self:RefreshAll()
     ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()

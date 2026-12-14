@@ -156,13 +156,15 @@ local function PassLists(on)
     if Glass and Glass.PassWheels then Glass.PassWheels(on) end
 end
 
---- The drawer stands on Sell under our Sell tab, else on its Buy view, which
---- gives Tradeskills' wheel no job. The view it had is kept for the close.
+--- The drawer stands on Sell under our open Sell tab, else on its Buy view,
+--- which gives Tradeskills' wheel no job. Folded, ours shows no tab, so the
+--- drawer goes to Buy too and a turn of the wheel lists nothing. The view
+--- it had is kept for the close.
 function Wheel:PlaceDrawer()
     local ts = TS()
     local ah = ns.AuctionHouse
-    if not (ts and ts:Present() and ah and ah.covering and WindowOpen()) then return end
-    local want = Window().current == "sell" and "sell" or "buy"
+    if not (ts and ts:Present() and ah and ah.covering) then return end
+    local want = WindowOpen() and Window().current == "sell" and "sell" or "buy"
     local now = ts:DrawerView()
     if not now or now == want then return end
     if self.viewBefore == nil then self.viewBefore = now end

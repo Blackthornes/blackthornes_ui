@@ -278,21 +278,36 @@ function Sell:LayoutForm()
     ns.SellGraph:SetTop(totalTop + S(36) + S(50))
 end
 
---- Puts the values into the boxes (not while the player types in one).
+-- Does a money input hold the keyboard while showing `copper`? Then the
+-- player is typing it. A focused input showing anything else lets go of
+-- the keyboard, so it can be written.
+local function TypingMoney(input, copper)
+    local focused = false
+    for _, b in ipairs(input.boxes) do focused = focused or b:HasFocus() end
+    if not focused then return false end
+    if (input:GetCopper() or 0) == (copper or 0) then return true end
+    for _, b in ipairs(input.boxes) do
+        if b:HasFocus() then b:ClearFocus() end
+    end
+    return false
+end
+
+--- Puts the values into the boxes. A box the player is typing in keeps it;
+--- any other change (another item, Max, a listing clicked, a listing gone
+--- up) is written in, so the boxes always show what Post sends.
 function Sell:FillForm()
     if not self.pane then return end
     local box = self.quantityBox
-    if not box:HasFocus() then
-        box:SetText((Selling.quantity or 0) > 0 and tostring(Selling.quantity) or "")
-    end
-    local typing = false
-    for _, b in ipairs(self.price.boxes) do typing = typing or b:HasFocus() end
+    local quantity = Selling.quantity or 0
+    local typing = box:HasFocus() and (tonumber(box:GetText()) or 0) == quantity
     if not typing then
+        if box:HasFocus() then box:ClearFocus() end
+        box:SetText(quantity > 0 and tostring(quantity) or "")
+    end
+    if not TypingMoney(self.price, Selling.price) then
         if Selling.price then self.price:SetCopper(Selling.price) else self.price:Clear() end
     end
-    typing = false
-    for _, b in ipairs(self.bid.boxes) do typing = typing or b:HasFocus() end
-    if not typing then
+    if not TypingMoney(self.bid, Selling.bid) then
         if Selling.bid then self.bid:SetCopper(Selling.bid) else self.bid:Clear() end
     end
     self:DrawForm()
@@ -422,12 +437,13 @@ function Sell:Build(page)
         },
         fill = function(row, data)
             row.cells.price:SetText(Glass.Coins(data.price) or "")
-            row.cells.mine:SetText(data.mine and L["Yours"] or "")
+            row.cells.mine:SetText((data.mine or (data.mineCount or 0) > 0) and L["Yours"] or "")
             row.cells.mine:SetTextColor(Theme.Unpack("accentHi"))
             row.cells.count:SetText(Big(data.count or 0))
         end,
         onClick = function(row, data)
-            if not data.price then return end
+            -- A bid-only listing's price is a bid, never one to post at.
+            if not data.price or data.bidOnly then return end
             Selling:SetPrice(data.price, true)
             Sell:FillForm()
         end,
@@ -503,7 +519,7 @@ function Sell:OnLoad()
         elseif what == "bags" then
             if ns.AuctionReady.shown then ns.AuctionReady.list:Refresh() else Sell:DrawBags(false) end
         else
-            Sell:DrawForm()
+            Sell:FillForm()
         end
     end
     local function BagsChanged()

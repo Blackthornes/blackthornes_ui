@@ -361,12 +361,22 @@ function Object:GetFrameLevel() return self._level end
 function Object:SetToplevel(value) self._toplevel = value end
 function Object:Raise() self._level = (self._level or 0) + 1 end
 
-function Object:EnableMouse(value) self._mouse = value and true or false end
-function Object:IsMouseEnabled() return self._mouse end
-function Object:SetMouseClickEnabled(value) self._mouseClick = value end
-function Object:SetMouseMotionEnabled(value) self._mouseMotion = value end
-function Object:IsMouseClickEnabled() return self._mouseClick ~= false and self._mouse end
-function Object:IsMouseMotionEnabled() return self._mouseMotion ~= false and self._mouse end
+-- As the client: EnableMouse turns clicks and mouse-over both on or off,
+-- and each can be set alone after.
+local function MouseFlag(self, key)
+    local value = self[key]
+    if value == nil then return self._mouse and true or false end
+    return value
+end
+function Object:EnableMouse(value)
+    self._mouse = value and true or false
+    self._mouseClick, self._mouseMotion = nil, nil
+end
+function Object:IsMouseEnabled() return MouseFlag(self, "_mouseClick") or MouseFlag(self, "_mouseMotion") end
+function Object:SetMouseClickEnabled(value) self._mouseClick = value and true or false end
+function Object:SetMouseMotionEnabled(value) self._mouseMotion = value and true or false end
+function Object:IsMouseClickEnabled() return MouseFlag(self, "_mouseClick") end
+function Object:IsMouseMotionEnabled() return MouseFlag(self, "_mouseMotion") end
 function Object:IsMouseOver() return self._mouseOver == true end
 function Object:SetMovable(value) self._movable = value end
 function Object:IsMovable() return self._movable end

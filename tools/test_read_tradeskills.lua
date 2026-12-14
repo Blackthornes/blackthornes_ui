@@ -20,8 +20,16 @@ local function FakeTS()
         },
         GoldGoalUI = {
             frame = { IsShown = function() return true end },
-            ShowCard = function() Note("card") end,
-            HideCard = function() Note("hide card") end,
+            -- As Tradeskills: the card is made on its first show.
+            ShowCard = function(self)
+                Note("card")
+                self.card = self.card or { shown = false, IsShown = function(c) return c.shown end }
+                self.card.shown = true
+            end,
+            HideCard = function(self)
+                Note("hide card")
+                if self.card then self.card.shown = false end
+            end,
         },
         UI = {
             Show = function() Note("show") end,

@@ -94,9 +94,13 @@ local function UncoverDrawer()
     end
 end
 
+local function AgainSoon() AH:CoverSoon() end
+
 --- Fades the game's window and the drawer.
 function AH:Cover()
     self.covering = true
+    local ts = TS()
+    if ts then ns.Try(ts.After, ts, "PostPanel", "Refresh", AgainSoon) end
     local game = self:GameFrame()
     if game then
         if not self.hookedPost and type(game.SetPostItem) == "function" then
@@ -112,6 +116,28 @@ function AH:Cover()
     end
     CoverDrawer()
     KeepOffTab(true)
+end
+
+-- The game's window makes new rows as answers come, and Tradeskills'
+-- drawer makes new rows (and turns its boxes' mouse on again) as it is
+-- drawn. Each would take clicks unseen under ours, so both are faded again
+-- after each.
+local AGAIN_EVENTS = {
+    "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED",
+    "AUCTION_HOUSE_BROWSE_RESULTS_ADDED",
+    "COMMODITY_SEARCH_RESULTS_UPDATED",
+    "ITEM_SEARCH_RESULTS_UPDATED",
+    "OWNED_AUCTIONS_UPDATED",
+    "BIDS_UPDATED",
+    "BAG_UPDATE_DELAYED",
+}
+
+--- Fades again soon what came since: new pieces take no mouse.
+function AH:CoverSoon()
+    if not self.covering then return end
+    ns.Coalesce("auctionHouse.coverAgain", 0, function()
+        if AH.open and AH.covering then AH:Guard(AH.Cover, AH) end
+    end)
 end
 
 --- Puts the game's window and the drawer back as they were.
@@ -191,6 +217,7 @@ function AH:OnClosed()
     if Window() then pcall(Window().HideQuietly, Window()) end
     self:Uncover()
     self.failedThisVisit = false
+    ns.AuctionHouseClosed()
 end
 
 function AH:OnLoad()
@@ -201,4 +228,7 @@ function AH:OnLoad()
         local auctioneer = type(types) == "table" and types.Auctioneer or 21
         if kind == auctioneer then AH:OnClosed() end
     end)
+    for _, event in ipairs(AGAIN_EVENTS) do
+        ns.RegisterEvent(event, function() AH:CoverSoon() end)
+    end
 end

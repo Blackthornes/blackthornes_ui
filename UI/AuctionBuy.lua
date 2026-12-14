@@ -590,7 +590,7 @@ function Buy:OnLoad()
         "BAG_UPDATE_DELAYED" }) do
         ns.RegisterEvent(event, Recount)
     end
-    ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function()
+    ns.OnAuctionHouseClosed(function()
         Buy.askedThisVisit = false
         Buy.picked = nil
         Buy.favoritesPicked = false

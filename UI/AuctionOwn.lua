@@ -400,7 +400,7 @@ function OwnUI:OnLoad()
             OwnUI:Draw(what)
         end
     end
-    ns.RegisterEvent("AUCTION_HOUSE_CLOSED", function()
+    ns.OnAuctionHouseClosed(function()
         for _, tab in pairs(OwnUI.tabs) do tab.picked = nil end
     end)
     local ts = TSAuctions()

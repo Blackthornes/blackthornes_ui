@@ -10,7 +10,9 @@
 --                      click opens the Sales tab and clears the count
 --
 -- And what our auction house reads (Plan 2):
---   TS:Gate()          Tradeskills' auction gate (AHQueue), shared with ours
+--   TS:Gate()          Tradeskills' auction gate (AHQueue), shared with ours;
+--                      while ours covers the game's window, its "player is
+--                      selling" check skips the game's unseen Sell view
 --   TS:Price(itemID)   Tradeskills' value for one, through its public call
 --                      (BlackthornesTS_API.GetPrice), or nil
 --   TS:Drawer()        its drawer at the auction house, faded while ours is
@@ -90,10 +92,11 @@ function TS:ToggleGoldCard()
     if not self:Present() then return end
     local barUp = Read.Call(G, "GoldGoalUI.frame.IsShown")
     if barUp then
-        self.cardShown = not self.cardShown
-        Read.Call(G, self.cardShown and "GoldGoalUI.ShowCard" or "GoldGoalUI.HideCard")
+        -- Tradeskills puts the card away by itself (the mouse leaving its
+        -- gold bar), so ask the card, never a note of our own.
+        local shown = Read.Call(G, "GoldGoalUI.card.IsShown") and true or false
+        Read.Call(G, shown and "GoldGoalUI.HideCard" or "GoldGoalUI.ShowCard")
     else
-        self.cardShown = false
         self:OpenTab("sales")
     end
 end
@@ -102,7 +105,6 @@ function TS:Windows()
     if not self:Present() then return {} end
     local list = {}
     local function Add(label, open) list[#list + 1] = { label = label, open = open } end
-    Add(Words("Crafting"), function() TS:OpenTab("crafting") end)
     Add(Words("Queue"), function() Read.Call(G, "Queue.ShowQueue") end)
     Add(Words("Profit"), function() TS:OpenTab("profit") end)
     Add(Words("Prices"), function() TS:OpenTab("prices") end)
@@ -151,6 +153,14 @@ Readouts.Register({
     events = { "BAG_UPDATE_DELAYED", "TRADE_SKILL_LIST_UPDATE", "CHAT_MSG_SKILL" },
 })
 
+-- A craft queued or cleared is a click in Tradeskills, with no game event:
+-- its Queue:Notify tells us.
+local function HearQueue()
+    TS:After("Queue", "Notify", function() Readouts:RefreshSoon("tradeskills.queue") end)
+end
+ns.RegisterEvent("PLAYER_LOGIN", HearQueue)
+ns.RegisterEvent("ADDON_LOADED", HearQueue)
+
 Readouts.Register({
     key = "tradeskills.sold", group = "tradeskills", order = 3,
     label = L["Sales:"],
@@ -171,10 +181,31 @@ Readouts.Register({
 -- At the auction house
 --------------------------------------------------------------------------------
 
+-- Tradeskills' gate holds every request that isn't urgent while the game's
+-- own Sell view shows (AHQueue:PlayerIsSelling). Under ours the game's window
+-- is faded and unseen, and a bag item the game hands over leaves it on that
+-- view for the rest of the visit. So while ours covers it, the answer is no.
+local sellWrapped
+local function SellViewUnseen(gate)
+    if sellWrapped == gate or type(gate.PlayerIsSelling) ~= "function" then return end
+    local own = gate.PlayerIsSelling
+    local ok = pcall(function()
+        gate.PlayerIsSelling = function(this, ...)
+            local ah = ns.AuctionHouse
+            if ah and ah.covering then return false end
+            return own(this, ...)
+        end
+    end)
+    if ok then sellWrapped = gate end
+end
+
 --- Tradeskills' gate for auction house requests, or nil.
 function TS:Gate()
     local gate = Read.Field(G, "AHQueue")
-    if type(gate) == "table" and type(gate.Request) == "function" then return gate end
+    if type(gate) == "table" and type(gate.Request) == "function" then
+        SellViewUnseen(gate)
+        return gate
+    end
     return nil
 end
 
@@ -1055,6 +1086,13 @@ function TS:ReadyWorth(lines)
         if not line.noted and not line.held then total = total + (Read.Number(line.postTotal) or 0) end
     end
     return total
+end
+
+--- A listing of ours went up: Tradeskills' Potential Sale Total counts it,
+--- as it counts its own (SaleTotal:NoteListed).
+function TS:NoteListed(itemID, quantity, unitPrice)
+    if not self:Present() then return end
+    Read.Call(G, "SaleTotal.NoteListed", itemID, quantity, unitPrice)
 end
 
 --- Tradeskills' Potential Sale Total, worked out as its counter does

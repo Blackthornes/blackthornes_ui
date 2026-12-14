@@ -348,6 +348,27 @@ function ns.Muted()
 end
 
 --------------------------------------------------------------------------------
+-- The auction house closing
+--------------------------------------------------------------------------------
+
+-- The game says the auction house closed in two ways (AUCTION_HOUSE_CLOSED,
+-- or the auctioneer's interaction ending) and may send only one. Logic/
+-- AuctionHouse.lua hears both and runs these once per visit, so whatever a
+-- visit left behind is cleared either way. Never register
+-- AUCTION_HOUSE_CLOSED anywhere else (tools/test_ah_closeways.lua).
+local closers = {}
+
+--- fn() runs once each time the auction house closes.
+function ns.OnAuctionHouseClosed(fn)
+    if type(fn) == "function" then closers[#closers + 1] = fn end
+end
+
+--- Runs every close (Logic/AuctionHouse.lua calls it once per visit).
+function ns.AuctionHouseClosed()
+    for _, fn in ipairs(closers) do ns.Try(fn) end
+end
+
+--------------------------------------------------------------------------------
 -- The one playing
 --------------------------------------------------------------------------------
 
@@ -356,8 +377,10 @@ end
 function ns.PlayerKey()
     local ok, guid = pcall(function() return UnitGUID("player") end)
     if not ok or type(guid) ~= "string" then return nil end
-    local plain = pcall(function() return guid .. "" end)
-    if not plain or guid == "" then return nil end
+    -- A secret value joins without a word but raises when compared, so the
+    -- compare is the test, and it stays inside the pcall.
+    local plain, filled = pcall(function() return guid ~= "" end)
+    if not (plain and filled) then return nil end
     return guid
 end
 
