@@ -738,7 +738,8 @@ end
 --- How much of the close gem's width its X is drawn.
 Glass.CLOSE_MARK = 0.66
 
---- A round gem: "close" (red, with an X) or "fold" (glass, with a dash).
+--- A round gem: "close" (red, with an X), "fold" (glass, with a dash) or
+--- "lock" (glass, with an open padlock in gold: the unlocked bar's lock).
 function Glass.Gem(parent, kind, onClick)
     local gem = CreateFrame("Button", nil, parent)
     gem:SetSize(Z.gem, Z.gem)
@@ -754,6 +755,10 @@ function Glass.Gem(parent, kind, onClick)
         -- (tools/make_glass_art.py, CLOSE_MARK).
         mark:SetSize(Z.gem * Glass.CLOSE_MARK, Z.gem * Glass.CLOSE_MARK)
         Glass.Art(mark, "close_x", "gemMark")
+    elseif kind == "lock" then
+        Glass.Art(fill, "disc", "foldFill")
+        mark:SetSize(Z.lockMark, Z.lockMark)
+        Glass.Art(mark, "lock_open", "accent")
     else
         Glass.Art(fill, "disc", "foldFill")
         mark:SetSize(S(12), math.max(Glass.Pixel(gem) * 2, S(2)))
@@ -761,9 +766,13 @@ function Glass.Gem(parent, kind, onClick)
     end
     mark:SetPoint("CENTER", gem, "CENTER", 0, 0)
     gem.fill, gem.ring, gem.mark = fill, ring, mark
-    gem:SetScript("OnEnter", function(self) self.ring:SetVertexColor(Color("accentHi")) end)
+    gem:SetScript("OnEnter", function(self)
+        self.ring:SetVertexColor(Color("accentHi"))
+        if kind == "lock" then self.mark:SetVertexColor(Color("accentHi")) end
+    end)
     gem:SetScript("OnLeave", function(self)
         self.ring:SetVertexColor(Color(kind == "close" and "closeEdge" or "foldEdge"))
+        if kind == "lock" then self.mark:SetVertexColor(Color("accent")) end
     end)
     if onClick then gem:SetScript("OnClick", onClick) end
     return gem

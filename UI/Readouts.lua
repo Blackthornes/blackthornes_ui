@@ -72,7 +72,8 @@ local function ShowTip(widget)
     if not ok or type(text) ~= "string" or text == "" then return end
     local tip = rawget(_G, "GameTooltip")
     if not tip then return end
-    tip:SetOwner(widget, "ANCHOR_BOTTOM")
+    -- Under the bar, or over it when the player left it low on the screen.
+    tip:SetOwner(widget, ns.Bar and ns.Bar.TipAnchor and ns.Bar.TipAnchor() or "ANCHOR_BOTTOM")
     tip:SetText(text)
     tip:Show()
 end

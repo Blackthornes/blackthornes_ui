@@ -32,6 +32,10 @@ L["Settings"] = "Настройки"
 
 -- Settings
 L["Show the Bar:"] = "Показывать панель:"
+L["Unlock Bar:"] = "Открепить панель:"
+L["Bar Location:"] = "Положение панели:"
+L["Set Default"] = "По умолчанию"
+L["Puts the bar back where it started."] = "Возвращает панель на прежнее место."
 L["Kills & Loot:"] = "Убийства и добыча:"
 L["Rankings:"] = "Рейтинг:"
 L["Grind to 60:"] = "Гринд до 60:"
@@ -42,6 +46,10 @@ L["My Gear:"] = "Моя экипировка:"
 L["Pet:"] = "Питомец:"
 L["Butler:"] = "Butler:"
 L["Use the Game's Auction House:"] = "Использовать аукцион игры:"
+
+-- The bar, unlocked
+L["Click to lock it in place."] = "Нажми, чтобы закрепить на месте."
+L["Drag to make it longer or shorter."] = "Потяни, чтобы сделать её длиннее или короче."
 
 -- The auction house
 L["Auction House"] = "Аукцион"

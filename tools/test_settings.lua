@@ -1,7 +1,7 @@
 -- Settings: Blackthornes UI's page in the five addons' one Settings window,
--- or with none of them loaded its own glass window: Show the Bar, one
--- switch per readout and Use the Game's Auction House. /bui and the emblem
--- menu open it.
+-- or with none of them loaded its own glass window: Show the Bar, Unlock
+-- Bar and Bar Location, one switch per readout and Use the Game's Auction
+-- House. /bui and the emblem menu open it.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("settings")
@@ -45,6 +45,18 @@ local labels = {}
 for _, s in ipairs(Settings.switches) do labels[#labels + 1] = env.Plain(s.label._text) end
 local all = table.concat(labels, "|")
 suite.check("Show the Bar is first", labels[1] == "Show the Bar:", labels[1])
+suite.check("Unlock Bar right under it", labels[2] == "Unlock Bar:", labels[2])
+suite.check("Unlock Bar starts off", not Settings.switches[2]:IsOn() and db.bar.unlocked == false)
+-- Bar Location: a button row under Unlock Bar, the button saying what it does.
+local locationRow
+for _, child in ipairs({ frame:GetChildren() }) do
+    if child.button and child.label and env.Plain(child.label._text) == "Bar Location:" then locationRow = child end
+end
+suite.check("a Bar Location row in its own window", locationRow ~= nil)
+suite.check("its button says Set Default", locationRow
+    and env.Plain(locationRow.button.label._text) == "Set Default")
+suite.check("under Unlock Bar", locationRow and Settings.switches[2]:GetTop() > locationRow:GetTop()
+    and locationRow:GetTop() > Settings.switches[3]:GetTop())
 suite.check("a switch per readout", all:find("Kills & Loot:", 1, true) and all:find("Grind to 60:", 1, true)
     and all:find("Goblin Gold:", 1, true) and all:find("Craft Queue:", 1, true) and all:find("Sales:", 1, true)
     and all:find("My Gear:", 1, true) and all:find("Pet:", 1, true) and all:find("Butler:", 1, true), all)
@@ -161,18 +173,33 @@ do
     function kit:Switch(label, hover, get, set)
         rows[#rows + 1] = { kind = "switch", label = label, hover = hover, get = get, set = set }
     end
+    function kit:Button(label, hover, text, onClick)
+        rows[#rows + 1] = { kind = "button", label = label, hover = hover, text = text, click = onClick }
+    end
     entry.page("settings", kit)
     local list = {}
     for _, row in ipairs(rows) do list[#list + 1] = row.kind .. ":" .. row.label end
     local all = table.concat(list, "|")
     suite.check("Show the Bar first", list[1] == "switch:Show the Bar:", all)
+    suite.check("then Unlock Bar", list[2] == "switch:Unlock Bar:", all)
+    suite.check("then Bar Location, a Set Default button", list[3] == "button:Bar Location:"
+        and rows[3].text == "Set Default", all)
+    suite.check("Bar Location's hover", rows[3].hover == "Puts the bar back where it started.")
     suite.check("a switch per readout", all:find("switch:Kills & Loot:", 1, true) ~= nil, all)
     suite.check("the auction house last, under its own heading",
         list[#list - 1] == "section:Auction House" and list[#list] == "switch:Use the Game's Auction House:", all)
     suite.check("no See-Through row", not all:find("See", 1, true), all)
     local hovers = false
-    for _, row in ipairs(rows) do if row.hover then hovers = true end end
-    suite.check("no hover words", not hovers)
+    for _, row in ipairs(rows) do if row.kind == "switch" and row.hover then hovers = true end end
+    suite.check("no hover words on the switches", not hovers)
+    rows[2].set(true)
+    suite.check("Unlock Bar on unlocks the bar", ns3.DB().bar.unlocked == true and ns3.Bar.mover:IsVisible())
+    rows[2].set(false)
+    suite.check("off locks it", ns3.DB().bar.unlocked == false and not ns3.Bar.mover:IsVisible())
+    ns3.DB().bar.spot, ns3.DB().bar.width = { "TOPLEFT", "TOPLEFT", 40, -300 }, 900
+    rows[3].click()
+    suite.check("Set Default clears the bar's spot and length",
+        ns3.DB().bar.spot == nil and ns3.DB().bar.width == nil)
     rows[1].set(false)
     suite.check("Show the Bar off hides it", ns3.DB().bar.shown == false and not ns3.Bar.frame:IsVisible())
     rows[1].set(true)

@@ -91,6 +91,7 @@ Theme.colors = {
     barGlow = { 230 / 255, 188 / 255, 92 / 255, 0.16 },
     barShadow = { 0, 0, 0, 0.45 },  -- the soft shadow under the bar  -- the gold edge's light in the glass
     barDivider = White(0.12),
+    barUnlocked = Hex("#E6BC5C", 0.06),  -- the faint gold wash over the unlocked bar
     xpBack = White(0.06),
     rested = RGB(150, 170, 255, 0.45),
 
@@ -180,6 +181,16 @@ Theme.sizes = {
     groupPad = S(6),
     dividerInset = S(14),
     xpLine = S(3),
+    -- The bar, unlocked (Unlock Bar:).
+    barOutline = S(2),      -- the gold line round it
+    barSnap = S(12),        -- let go this close to the top, it lines up with it
+    lockMark = S(22),       -- the padlock on the lock gem
+    lockGemRight = S(89),   -- from the bar's right end to the lock gem
+    gripWidth = S(30),      -- the grab on the right edge
+    gripRib = S(2),
+    gripRibGap = S(6),
+    gripRibHeight = S(20),
+    gripInset = S(8),       -- from the right end to the last rib
 
     -- The emblem's menu and its flyout (mockup 03).
     menuWidth = S(330),

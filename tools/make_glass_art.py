@@ -25,6 +25,8 @@ What each one is for (see UI/Glass.lua):
 - emblem_fill, emblem_ring, emblem_glow: the Blackthornes diamond.
 - magnifier, star, star_fill, arrow_up, arrow_right: small marks for the
   search box, Favorites, sorting and the menu.
+- lock_open: an open padlock, the mark on the bar's lock gem while the bar
+  is unlocked.
 """
 
 import math
@@ -302,6 +304,30 @@ def make_all():
     art["arrow_up"] = (16, 16, render(16, 16, lambda x, y: 1.0 if inside_polygon(x, y, up) else 0.0))
     right = [(13, 8), (3, 2), (3, 14)]
     art["arrow_right"] = (16, 16, render(16, 16, lambda x, y: 1.0 if inside_polygon(x, y, right) else 0.0))
+
+    # An open padlock: a body with a keyhole, its shackle lifted and swung
+    # to the left.
+    def lock_open(x, y):
+        # the body, its corners rounded
+        bx0, bx1, by0, by1, rc = 6.0, 26.0, 15.0, 30.0, 2.5
+        qx = min(max(x, bx0 + rc), bx1 - rc)
+        qy = min(max(y, by0 + rc), by1 - rc)
+        if bx0 <= x <= bx1 and by0 <= y <= by1 and math.hypot(x - qx, y - qy) <= rc:
+            # the keyhole
+            if math.hypot(x - 16, y - 20.5) <= 2.2 or (15.0 <= x <= 17.0 and 20.5 <= y <= 25.5):
+                return 0.0
+            return 1.0
+        # the shackle: an arch, its right leg down into the body, its left
+        # leg short, out to the side
+        half, cx, cy, r = 1.6, 10.0, 9.0, 5.5
+        if y <= cy and abs(math.hypot(x - cx, y - cy) - r) <= half:
+            return 1.0
+        if stroke_segment(x, y, cx - r, cy, cx - r, 11.5, half):
+            return 1.0
+        if stroke_segment(x, y, cx + r, cy, cx + r, 15.5, half):
+            return 1.0
+        return 0.0
+    art["lock_open"] = (32, 32, render(32, 32, lock_open))
 
     # Full at the left, gone at the right, in a straight line: the bar's
     # fading end, tinted top to bottom in code.

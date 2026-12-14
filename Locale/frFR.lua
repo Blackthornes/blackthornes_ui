@@ -32,6 +32,10 @@ L["Settings"] = "Réglages"
 
 -- Settings
 L["Show the Bar:"] = "Afficher la barre :"
+L["Unlock Bar:"] = "Déverrouiller la barre :"
+L["Bar Location:"] = "Position de la barre :"
+L["Set Default"] = "Par défaut"
+L["Puts the bar back where it started."] = "Remet la barre à sa place de départ."
 L["Kills & Loot:"] = "Victimes et butin :"
 L["Rankings:"] = "Classement :"
 L["Grind to 60:"] = "Grind jusqu'au 60 :"
@@ -42,6 +46,10 @@ L["My Gear:"] = "Mon équipement :"
 L["Pet:"] = "Familier :"
 L["Butler:"] = "Butler :"
 L["Use the Game's Auction House:"] = "Utiliser l'hôtel des ventes du jeu :"
+
+-- The bar, unlocked
+L["Click to lock it in place."] = "Clique pour la fixer en place."
+L["Drag to make it longer or shorter."] = "Fais glisser pour l'allonger ou la raccourcir."
 
 -- The auction house
 L["Auction House"] = "Hôtel des ventes"

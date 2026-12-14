@@ -5,6 +5,8 @@
 -- menu's Settings row open it.
 --
 --   Show the Bar:                  db.bar.shown (true)
+--   Unlock Bar:                    db.bar.unlocked (false; UI/Bar.lua)
+--   Bar Location: Set Default      clears db.bar.spot and db.bar.width
 --   one switch per readout         db.bar.hidden[readoutKey] (nil = shown)
 --   Use the Game's Auction House:  db.useGameAH (false; our auction house
 --                                  reads it)
@@ -35,7 +37,8 @@ Settings.KEY, Settings.ORDER, Settings.PAGE = "ui", 6, "settings"
 local function DB() return ns.DB() end
 
 -- Each row: a switch; its label, how it reads the save and what a change
--- does.
+-- does. A row with kind "button" is a button instead: its words (text),
+-- its hover and what a click does (click).
 local function Rows()
     local rows = {
         {
@@ -44,6 +47,26 @@ local function Rows()
             set = function(on)
                 DB().bar.shown = on
                 if ns.Bar then ns.Bar:Apply() end
+            end,
+        },
+        {
+            label = L["Unlock Bar:"],
+            get = function() return DB().bar.unlocked == true end,
+            set = function(on)
+                if ns.Bar and ns.Bar.SetUnlocked then
+                    ns.Bar:SetUnlocked(on, true)
+                else
+                    DB().bar.unlocked = on
+                end
+            end,
+        },
+        {
+            kind = "button",
+            label = L["Bar Location:"],
+            hover = L["Puts the bar back where it started."],
+            text = L["Set Default"],
+            click = function()
+                if ns.Bar and ns.Bar.SetDefault then ns.Bar:SetDefault() end
             end,
         },
     }
@@ -92,7 +115,11 @@ function Settings.BuildPage(kit)
         elseif row.lineBefore then
             kit:Space(10)
         end
-        kit:Switch(row.label, nil, row.get, function(on) row.set(on and true or false) end)
+        if row.kind == "button" then
+            kit:Button(row.label, row.hover, row.text, function() row.click() end)
+        else
+            kit:Switch(row.label, nil, row.get, function(on) row.set(on and true or false) end)
+        end
     end
 end
 
@@ -148,6 +175,35 @@ end
 -- Its own window (when none of the five is loaded)
 --------------------------------------------------------------------------------
 
+--- A button row in its own window: the label on the left, the button on
+--- the right, its hover on the button.
+function Settings.ButtonRow(parent, row)
+    local control = CreateFrame("Frame", nil, parent)
+    control:SetHeight(Z.switchRow)
+    local button = Glass.Button(control, row.text, { onClick = function() row.click() end })
+    button:SetPoint("RIGHT", control, "RIGHT", 0, 0)
+    local text = Glass.Text(control, Z.fontRow, "text")
+    text:SetPoint("LEFT", control, "LEFT", 0, 0)
+    text:SetPoint("RIGHT", button, "LEFT", -Z.rowPad, 0)
+    text:SetWordWrap(true)
+    text:SetText(row.label)
+    if row.hover then
+        button:HookScript("OnEnter", function(self)
+            local tip = rawget(_G, "GameTooltip")
+            if not tip then return end
+            tip:SetOwner(self, "ANCHOR_RIGHT")
+            tip:SetText(row.hover)
+            tip:Show()
+        end)
+        button:HookScript("OnLeave", function(self)
+            local tip = rawget(_G, "GameTooltip")
+            if tip and tip:IsOwned(self) then tip:Hide() end
+        end)
+    end
+    control.label, control.button = text, button
+    return control
+end
+
 function Settings:Build()
     if self.frame then return self.frame end
     local frame = Glass.Panel(rawget(_G, "UIParent"), { name = NAME, strata = "DIALOG" })
@@ -182,12 +238,17 @@ function Settings:Build()
             self.lines[#self.lines + 1] = line
             y = y + 2 * Z.menuGap
         end
-        local control = Glass.Switch(frame, row.label)
-        self.switches[#self.switches + 1] = control
+        local control
+        if row.kind == "button" then
+            control = Settings.ButtonRow(frame, row)
+        else
+            control = Glass.Switch(frame, row.label)
+            self.switches[#self.switches + 1] = control
+            control.get = row.get
+            control.OnChange = row.set
+        end
         control:SetPoint("TOPLEFT", frame, "TOPLEFT", Z.windowPad, -y)
         control:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -Z.windowPad, -y)
-        control.get = row.get
-        control.OnChange = row.set
         y = y + Z.switchRow
     end
     frame:SetHeight(y + Z.windowPad)
