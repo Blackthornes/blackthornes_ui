@@ -313,6 +313,15 @@ class Preview:
                 coords = [tc[i] for i in range(1, 5)] if tc else [0, 1, 0, 1]
                 l, r, t, b = coords
                 src = img
+                wrap = o._wrap
+                if wrap and wrap[1] == "REPEAT" and l == 0 and t == 0 and (r > 1 or b > 1):
+                    # A repeating texture (the grain): laid side by side as
+                    # many times as its coordinates run past 1.
+                    sw, sh = src.size
+                    tiled = np.tile(np.asarray(src), (int(math.ceil(b)), int(math.ceil(r)), 1))
+                    tiled = tiled[:max(1, int(round(b * sh))), :max(1, int(round(r * sw)))]
+                    src = Image.fromarray(tiled).resize((w, h), Image.NEAREST)
+                    l, r, t, b = 0, 1, 0, 1
                 if l > r:
                     src = src.transpose(Image.FLIP_LEFT_RIGHT)
                     l, r = 1 - l, 1 - r

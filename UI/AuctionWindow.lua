@@ -61,6 +61,8 @@ function Window:Showing(key)
     return self.frame ~= nil and self.frame:IsShown() and self.current == key and not self.folded
 end
 
+-- A tab (the new look, 2026-12-15): its word, bright gold when picked
+-- with a short gold bar under it; no glow.
 local function Tab(parent, label)
     local tab = CreateFrame("Button", nil, parent)
     local text = Glass.Text(tab, Z.fontTab, "tab")
@@ -68,22 +70,27 @@ local function Tab(parent, label)
     text:SetText(label)
     tab.text = text
     local line = tab:CreateTexture(nil, "ARTWORK")
-    Glass.Fill(line, "accentHi")
+    Glass.Vertical(line, "tabBarTop", "tabBarBottom")
     line:SetHeight(Z.tabLine)
-    line:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", S(14), 0)
-    line:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -S(14), 0)
+    line:SetPoint("TOP", tab, "TOP", 0, -(S(6) + Z.fontTab + Z.tabLineGap))
     line:Hide()
     tab.line = line
-    tab.glow = Glass.LineGlow(tab, line, "accent", S(6), "BORDER", 0, Z.tabLine)
-    tab.glow:SetShown(false)
+    local shade = tab:CreateTexture(nil, "ARTWORK")
+    Glass.Fill(shade, "tabBarShade")
+    shade:SetPoint("TOPLEFT", line, "BOTTOMLEFT")
+    shade:SetPoint("TOPRIGHT", line, "BOTTOMRIGHT")
+    shade:SetHeight(Glass.Px(tab, 2))
+    shade:Hide()
+    tab.shade = shade
     function tab:Fit()
-        local width = (self.text:GetStringWidth() or 0) + 2 * S(22)
-        self:SetSize(width, S(6) + Z.fontTab * 1.2 + S(12))
+        local words = self.text:GetStringWidth() or 0
+        self:SetSize(words + 2 * S(22), S(6) + Z.fontTab + Z.tabLineGap + Z.tabLine + S(4))
+        self.line:SetWidth(words + 2 * Z.tabLinePad)
     end
     function tab:SetOn(on)
-        self.text:SetTextColor(Theme.Unpack(on and "text" or "tab"))
+        self.text:SetTextColor(Theme.Unpack(on and "accentHi" or "tab"))
         self.line:SetShown(on)
-        self.glow:SetShown(on)
+        self.shade:SetShown(on)
     end
     tab:SetScript("OnEnter", function() if not tab.on then tab.text:SetTextColor(Theme.Unpack("label")) end end)
     tab:SetScript("OnLeave", function() tab:SetOn(tab.on) end)

@@ -62,9 +62,11 @@ suite.check("the picked row is marked", list.rows[3].isPicked and not list.rows[
 -- Headings sort.
 list.headings.count:GetScript("OnClick")(list.headings.count)
 suite.check("a heading click sorts by it", sorted and sorted[1] == "count" and sorted[2] == false)
-suite.check("its arrow shows", list.headings.count.arrow:IsShown() and not list.headings.name.arrow:IsShown())
+suite.check("it turns gold with a line under it", list.headings.count.under:IsShown() and not list.headings.name.under:IsShown())
+suite.check("no arrow while it runs forward", not list.headings.count.arrow:IsShown())
 list.headings.count:GetScript("OnClick")(list.headings.count)
 suite.check("a second click turns it round", sorted[2] == true)
+suite.check("and its arrow shows", list.headings.count.arrow:IsShown())
 
 -- Empty.
 list:SetEmpty("Nothing here")
