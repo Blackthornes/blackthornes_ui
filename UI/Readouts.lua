@@ -240,8 +240,10 @@ function Readouts:RefreshAll()
     self:Relayout()
 end
 
---- After a fight, the calm readouts that waited.
+--- After a fight, the calm readouts that waited. With the bar out of
+--- sight they wait on: the bar reads every readout again when it shows.
 function Readouts:AfterFight()
+    if Hidden() then return end
     local moved = false
     for key in pairs(waiting) do
         waiting[key] = nil
