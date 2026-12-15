@@ -164,3 +164,24 @@ Check: Only `Logic/AuctionHouse.lua` hears AUCTION_HOUSE_CLOSED. Everything
   way ours closes. `tools/test_ah_closeways.lua` guards it.
 Why: Closing ours by its own close left searches, picks and Confirm
   buttons from the last visit (2026-12-14).
+
+## An event anyone can cause
+Lines: RegisterEvent\("(AUCTION_HOUSE_AUCTION_CREATED|COMMODITY_PURCHASE_|AUCTION_HOUSE_PURCHASE_COMPLETED|BID_ADDED|AUCTION_CANCELED|AUCTION_HOUSE_SHOW_ERROR|OWNED_AUCTIONS_UPDATED|BIDS_UPDATED)
+Check: These come for a listing, buy, bid or cancel made anywhere: ours,
+  Tradeskills', another addon's or the game's own window. Take one as ours
+  only when we sent it, and forget what we sent when the game refuses it,
+  its wait runs out or the auction house closes. One not ours leaves a
+  typed number be, and a list coming in touches only its own tab's
+  Confirm.
+Why: A refused Post was counted when the next auction went up, a buy made
+  elsewhere wiped the number typed on Buy, and the player's auctions
+  coming in dropped a Confirm on Bids (2026-12-15).
+
+## Work for a tab out of sight
+Files: ^Logic/Auction
+Lines: Gate\(\):Request|AskListings|Reload\(|:Query\(
+Check: A tab out of sight (another tab, folded, or the game's window in
+  use) sends nothing over the shared channel; it asks when it shows again
+  (`AuctionWindow:OnShown`, or `IsShowing` and a stale mark).
+Why: The Sell tab searched for its item after every listing, even with
+  the game's window in use (2026-12-15).

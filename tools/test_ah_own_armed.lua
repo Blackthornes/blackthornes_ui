@@ -91,6 +91,24 @@ local function Run(withTS)
     suite.check(tag .. "its bid gone: the Confirm goes", Own.armed == nil)
     suite.check(tag .. "and the button says so", Label(bids.buyout) == "Buy Now", Label(bids.buyout))
 
+    -- 4. The game's window: a Confirm armed in ours does not carry over,
+    -- and the lists the game's window asks for arm nothing.
+    fake.bids = { { auctionID = 32, itemKey = Key(2852), minBid = 16000, bidAmount = 15500, buyoutAmount = 20000,
+        timeLeft = 1, bidder = "Player-1-0002" } }
+    env.Fire("BIDS_UPDATED")
+    Click(bids.list.rows[1])
+    Click(bids.buyout)
+    local placed = fake.Count("PlaceBid")
+    Click(Window.frame.gameAH)
+    env.RunTimers(1)
+    suite.check(tag .. "the game's window in use: our Confirm is dropped", not ns.AuctionHouse:IsOurs() and Own.armed == nil)
+    env.Fire("OWNED_AUCTIONS_UPDATED")
+    env.Fire("BIDS_UPDATED")
+    env.RunTimers(1)
+    suite.check(tag .. "and nothing is bid", fake.Count("PlaceBid") == placed and Own.armed == nil)
+    ns.AuctionHouse:UseGame(false)
+    env.RunTimers(1)
+
     fake.Close()
     env.RunTimers(1)
 end
