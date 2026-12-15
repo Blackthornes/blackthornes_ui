@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.3.1
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Our auction house does less work during scans and Search All.
+- **Fix.** A shopping list no longer waits forever on an item another addon loaded.
+- **Fix.** Butler's number on the bar waits until a fight ends to change.
+
 ## 1.3.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

@@ -21,6 +21,13 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.3.1
+
+Fixes and changes:
+- Our auction house does less work during scans and Search All.
+- A shopping list no longer waits forever on an item another addon loaded.
+- Butler's number on the bar waits until a fight ends to change.
+
 ## 1.3.0
 
 - A Blizzard AH button in our auction house window takes you to the game's auction house.
