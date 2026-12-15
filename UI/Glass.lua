@@ -1262,25 +1262,39 @@ function Glass.Emblem(parent, size)
     size = size or Z.emblemCell
     local emblem = CreateFrame("Button", nil, parent)
     emblem:SetSize(size, size)
+    -- A soft gold light round it, only under the mouse or while its menu
+    -- is open.
     local glow = emblem:CreateTexture(nil, "BACKGROUND")
     glow:SetAllPoints(emblem)
     Glass.Art(glow, "emblem_glow", "accent", 0.35)
+    glow:Hide()
+    -- At rest: a crisp pale gold diamond on a dark fill, the B in gold.
     local fill = emblem:CreateTexture(nil, "BORDER")
     fill:SetAllPoints(emblem)
-    fill:SetTexture(MEDIA .. "emblem_fill")
-    local ok = pcall(fill.SetGradient, fill, "VERTICAL", MakeColor("bodyBottom", 0.4), MakeColor("accent", 0.25))
-    if not ok then fill:SetVertexColor(0, 0, 0, 0.4) end
+    Glass.Art(fill, "emblem_fill", "emblemFill")
     local ring = emblem:CreateTexture(nil, "ARTWORK")
     ring:SetAllPoints(emblem)
-    Glass.Art(ring, "emblem_ring", "accent")
+    Glass.VerticalOn(ring, "emblem_ring", "accentHi", "emblemRimLow")
     -- The B is our own art, bold as in the mockups (the game's font has no
     -- bold face).
     local letter = emblem:CreateTexture(nil, "OVERLAY")
     letter:SetAllPoints(emblem)
     Glass.Art(letter, "emblem_b", "accentHi")
     emblem.glow, emblem.fill, emblem.ring, emblem.letter = glow, fill, ring, letter
-    emblem:SetScript("OnEnter", function(self) self.ring:SetVertexColor(Color("accentHi")) end)
-    emblem:SetScript("OnLeave", function(self) self.ring:SetVertexColor(Color("accent")) end)
+
+    --- Lit while its menu is open; the mouse lights it too.
+    function emblem:SetLit(lit)
+        self.lit = lit and true or false
+        self.glow:SetShown(self.lit or self.over == true)
+    end
+    emblem:SetScript("OnEnter", function(self)
+        self.over = true
+        self.glow:Show()
+    end)
+    emblem:SetScript("OnLeave", function(self)
+        self.over = false
+        self.glow:SetShown(self.lit == true)
+    end)
     return emblem
 end
 
@@ -1380,8 +1394,8 @@ local TEXT_COINS = {
     copper = MEDIA .. "coin_copper",
 }
 
-local function Coin(kind)
-    return "|T" .. TEXT_COINS[kind] .. ":0:0:0:0|t"
+local function Coin(kind, offset)
+    return "|T" .. TEXT_COINS[kind] .. ":0:0:" .. (offset or 0) .. ":0|t"
 end
 
 local function Big(n)
@@ -1422,12 +1436,14 @@ end
 
 --- Copper as whole gold beside its coin once there is a gold ("159g"),
 --- else as Coins does. For the bar, where a long number crowds the rest.
-function Glass.Gold(copper)
+--- `room` sets the coin that many units off the number, as the game's own
+--- money words do (a whole number; 0 when not given).
+function Glass.Gold(copper, room)
     if type(copper) ~= "number" then return nil end
     local ok, whole = pcall(function() return math.floor(math.abs(copper) / 10000) end)
     if not ok then return nil end
     if whole < 1 then return Glass.Coins(copper) end
-    return (copper < 0 and "-" or "") .. Theme.Paint("gold", Big(whole)) .. Coin("gold")
+    return (copper < 0 and "-" or "") .. Theme.Paint("gold", Big(whole)) .. Coin("gold", room)
 end
 
 local SYMBOLS = {

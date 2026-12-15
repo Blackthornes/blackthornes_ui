@@ -1,10 +1,11 @@
 --------------------------------------------------------------------------------
 -- Read/Tradeskills.lua: Tradeskills' numbers on the bar.
 --
---   tradeskills.gold   the gold of your characters (GoldGoal:Total()) and
---                      what you made or spent today (GoldGoal:Today()); a
---                      click shows the Goblin Gold card, or the Sales tab
---                      when the Goblin Gold bar isn't up
+--   tradeskills.gold   the gold of your characters (GoldGoal:Total()), the
+--                      big readout that leads, and what you made or spent
+--                      today (GoldGoal:Today()) at the bar's size; a click
+--                      shows the Goblin Gold card, or the Sales tab when
+--                      the Goblin Gold bar isn't up
 --   tradeskills.queue  "4 to craft" (Queue:Count()); a click opens the queue
 --   tradeskills.sold   "3 sold" since the last look (Logic/Sold.lua); a
 --                      click opens the Sales tab and clears the count
@@ -113,28 +114,31 @@ function TS:Windows()
     return list
 end
 
--- "%s today" with the amount in green (made) or red (spent), the words muted.
+-- "%s today" with the amount in green (made) or red (spent); the words
+-- keep the bar's.
 local function Today(copper)
     local short = Glass.Short(copper)
     if not short then return nil end
     local amount = copper > 0 and Theme.Paint("good", "+" .. short) or Theme.Paint("bad", "-" .. short)
-    local before, after = L["%s today"]:match("^(.-)%%s(.*)$")
-    if not before then return amount end
-    local function Muted(words) return words ~= "" and Theme.Paint("muted", words) or "" end
-    return Muted(before) .. amount .. Muted(after)
+    return Readouts.Format("%s today", amount)
 end
 
 Readouts.Register({
-    key = "tradeskills.gold", group = "tradeskills", order = 1,
+    key = "tradeskills.gold", group = "tradeskills", order = 1, big = true,
+    -- The coin sits 2 units off the number (below); what was made today
+    -- moves on by as much, so the coin stays with the number.
+    tailRoom = 2,
     label = L["Goblin Gold:"],
     read = function()
         local v = TS:Values()
         if not (v and v.total) then return nil end
-        local gold = Glass.Gold(v.total)
+        -- The coin kept a little off the big number, as the game does.
+        local gold = Glass.Gold(v.total, 2)
         if not gold then return nil end
         local today = v.today and v.today ~= 0 and math.abs(v.today) >= 1 and Today(v.today)
-        return today and (gold .. " " .. today) or gold
+        return gold, today or nil
     end,
+    window = function() return Read.Field(G, "GoldGoalUI.card") end,
     hover = function() return Words("Goblin Gold") end,
     click = function() TS:ToggleGoldCard() end,
     events = { "PLAYER_MONEY" },
@@ -146,8 +150,9 @@ Readouts.Register({
     read = function()
         local v = TS:Values()
         if not (v and v.queued and v.queued > 0) then return nil end
-        return L.Format("%d to craft", v.queued)
+        return Readouts.Format("%d to craft", Theme.Paint("text", v.queued))
     end,
+    window = function() return Read.Field(G, "UI.tabs.queue.container") end,
     hover = function() return Words("Queue") end,
     click = function() Read.Call(G, "Queue.ShowQueue") end,
     events = { "BAG_UPDATE_DELAYED", "TRADE_SKILL_LIST_UPDATE", "CHAT_MSG_SKILL" },
@@ -168,8 +173,9 @@ Readouts.Register({
         if not TS:Present() then return nil end
         local count = ns.Sold and ns.Sold:Count() or 0
         if count <= 0 then return nil end
-        return L.Format("%d sold", count)
+        return Readouts.Format("%d sold", Theme.Paint("text", count))
     end,
+    window = function() return Read.Field(G, "UI.tabs.sales.container") end,
     hover = function() return Words("Sales") end,
     click = function()
         TS:OpenTab("sales")

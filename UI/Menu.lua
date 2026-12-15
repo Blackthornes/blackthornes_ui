@@ -132,7 +132,7 @@ function Menu:Closed()
     if self.flyout then self.flyout:Hide() end
     for _, row in ipairs(self.rows) do row:SetPicked(false) end
     local emblem = ns.Bar and ns.Bar.emblem
-    if emblem and emblem.ring then Glass.Art(emblem.ring, "emblem_ring", "accent") end
+    if emblem and emblem.SetLit then emblem:SetLit(false) end
 end
 
 function Menu:ShowFlyout(row)
@@ -248,7 +248,7 @@ function Menu:Open()
     self:Place()
     self.frame:Show()
     local emblem = ns.Bar and ns.Bar.emblem
-    if emblem and emblem.ring then Glass.Art(emblem.ring, "emblem_ring", "accentHi") end
+    if emblem and emblem.SetLit then emblem:SetLit(true) end
 end
 
 function Menu:Close()
@@ -264,12 +264,6 @@ function Menu:OnLogin()
     if emblem then
         emblem:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         emblem:SetScript("OnClick", function() Menu:Toggle() end)
-        -- The emblem stays lit while its menu is open.
-        emblem:HookScript("OnLeave", function(self)
-            if Menu.frame and Menu.frame:IsShown() and self.ring then
-                Glass.Art(self.ring, "emblem_ring", "accentHi")
-            end
-        end)
     end
     -- A click anywhere else closes it.
     ns.RegisterEvent("GLOBAL_MOUSE_DOWN", function()

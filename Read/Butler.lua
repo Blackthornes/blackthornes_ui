@@ -10,7 +10,7 @@
 
 local _, ns = ...
 local L = ns.L
-local Read, Readouts = ns.Read, ns.Readouts
+local Read, Readouts, Theme = ns.Read, ns.Readouts, ns.Theme
 
 local G = "BlackthornesButler"
 local Butler = {}
@@ -53,8 +53,10 @@ Readouts.Register({
         local v = Butler:Values()
         local n = v and v.jobs
         if not n or n <= 0 then return nil end
-        return n == 1 and L["1 job"] or L.Format("%d jobs", n)
+        if n == 1 then return Readouts.Number(L["1 job"]) end
+        return Readouts.Format("%d jobs", Theme.Paint("text", n))
     end,
+    window = function() return Read.Field(G, "UI.frame") end,
     hover = function() return Words("Jobs") end,
     click = function() Read.Call(G, "MinimapButton.Open") end,
     events = { "BAG_UPDATE_DELAYED", "MAIL_CLOSED", "BANKFRAME_CLOSED", "TRADE_SKILL_LIST_UPDATE" },

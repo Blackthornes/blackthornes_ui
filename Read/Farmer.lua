@@ -1,13 +1,16 @@
 --------------------------------------------------------------------------------
 -- Read/Farmer.lua: Farmer's numbers on the bar.
 --
---   farmer.hour   gold an hour, the big readout (TrackerUI:PerHour(), nil
---                 until the session has run a few minutes, when it says
---                 Farmer's own "Kills & Loot"); always first, and a click
---                 shows or hides Kills & Loot as Farmer's own switch does
+--   farmer.hour   gold an hour (TrackerUI:PerHour(), nil until the session
+--                 has run a few minutes, when it says Farmer's own "Kills &
+--                 Loot"); always first, and a click shows or hides Kills &
+--                 Loot as Farmer's own switch does
 --   farmer.ranks  Farmer's own word "Rankings"; a click opens that tab
 --   farmer.level  "Level 25 in 1h 04m" (XP:Summary(): level, cap, toLevel
 --                 in seconds), hidden at the cap; a click opens Grind to 60
+--
+-- The bar's XP line reads Farmer:ReadyXP() (XP:Summary().readyXP): the XP
+-- from quests ready to hand in.
 --
 -- Every call into Farmer is here and goes through ns.Read, inside a pcall.
 --------------------------------------------------------------------------------
@@ -44,6 +47,18 @@ function Farmer:Values()
         end
     end)
     return out
+end
+
+--- XP from quests ready to hand in, or nil.
+function Farmer:ReadyXP()
+    if not self:Present() then return nil end
+    local summary = Read.Call(G, "XP.Summary")
+    local ready
+    pcall(function()
+        if type(summary) == "table" then ready = Read.Number(summary.readyXP) end
+    end)
+    if ready and ready > 0 then return ready end
+    return nil
 end
 
 local function Words(key) return Read.Words(G, key) end
@@ -92,26 +107,28 @@ function Farmer:Windows()
     return list
 end
 
--- "%s an hour" with the coins in their colors and the words muted.
+-- "%s an hour" with the coins in their colors; the words keep the bar's.
 local function AnHour(copper)
     -- With gold to show, copper only makes the number longer.
     if copper >= 10000 then copper = math.floor(copper / 100) * 100 end
     local coins = Glass.Coins(copper)
     if not coins then return nil end
-    local before, after = L["%s an hour"]:match("^(.-)%%s(.*)$")
-    if not before then return coins end
-    local function Muted(words) return words ~= "" and Theme.Paint("muted", words) or "" end
-    return Muted(before) .. coins .. Muted(after)
+    return Readouts.Format("%s an hour", coins)
+end
+
+local function White(words)
+    return type(words) == "string" and Theme.Paint("text", words) or nil
 end
 
 Readouts.Register({
-    key = "farmer.hour", group = "farmer", order = 1, big = true,
+    key = "farmer.hour", group = "farmer", order = 1,
     label = L["Kills & Loot:"],
     read = function()
         local v = Farmer:Values()
         if not v then return nil end
-        return v.perHour and AnHour(v.perHour) or Words("Kills & Loot")
+        return v.perHour and AnHour(v.perHour) or White(Words("Kills & Loot"))
     end,
+    window = function() return Read.Field(G, "TrackerUI.frame") end,
     hover = function() return Words("Kills & Loot") end,
     click = function() Farmer:ToggleKillsAndLoot() end,
     events = { "LOOT_CLOSED", "CHAT_MSG_MONEY", "CHAT_MSG_LOOT" },
@@ -122,8 +139,9 @@ Readouts.Register({
     label = L["Rankings:"],
     read = function()
         if not Farmer:Present() then return nil end
-        return Words("Rankings")
+        return White(Words("Rankings"))
     end,
+    window = function() return Read.Field(G, "UI.rankingsView") end,
     click = function() Farmer:OpenTab("rankings") end,
 })
 
@@ -134,8 +152,9 @@ Readouts.Register({
         local v = Farmer:Values()
         if not (v and v.nextLevel) then return nil end
         local time = ns.Duration(v.toLevelSeconds)
-        return time and L.Format("Level %d in %s", v.nextLevel, time) or nil
+        return time and Readouts.Format("Level %d in %s", v.nextLevel, Theme.Paint("text", time)) or nil
     end,
+    window = function() return Read.Field(G, "UI.grindView") end,
     hover = function() return Words("Grind to 60") end,
     click = function() Farmer:OpenGrindTo60() end,
     events = { "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP" },

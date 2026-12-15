@@ -369,6 +369,16 @@ def make_all():
     # so it is drawn one texel to a screen pixel, never stretched.
     art["grain"] = (128, 128, grain(128))
 
+    # The XP line's quests ready to hand in: thin stripes leaning right, a
+    # light one three pixels wide in every eight across them (the mockup's
+    # 135 degree stripes), drawn one texel to a screen pixel. Eleven to the
+    # tile, so the tile meets itself without a seam.
+    period = 128.0 / 11
+
+    def stripes(x, y):
+        return 1.0 if (x + y) % period >= period * 5 / 8 else 0.0
+    art["stripes"] = (128, 128, render(128, 128, stripes))
+
     # The switch's knob: the B emblem's diamond, lit from the top, in a thin
     # dark edge with a soft shadow under it. Off it is warm grey, on gold.
     art["knob_off"] = (64, 64, knob((0xC9, 0xC3, 0xB8), (0x8A, 0x85, 0x7C), (0x4E, 0x4A, 0x44)))

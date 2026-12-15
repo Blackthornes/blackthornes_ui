@@ -45,7 +45,9 @@ suite.check("Tradeskills' read file loads", type(TS) == "table")
 local function Text(key)
     local w = Readouts.widgets[key]
     if not (w and w:IsVisible()) then return nil end
-    return env.Plain(w.text._text)
+    local text = env.Plain(w.text._text)
+    if w.tail and w.tail:IsShown() then text = text .. " " .. env.Plain(w.tail._text) end
+    return text
 end
 local function Refresh()
     Readouts:RefreshAll()
@@ -58,8 +60,20 @@ suite.check("nothing made today: gold alone", Text("tradeskills.gold") == "159g"
 today = -52000
 Refresh()
 suite.check("gold spent today", Text("tradeskills.gold") == "159g -5g today", Text("tradeskills.gold"))
-local raw = Readouts.widgets["tradeskills.gold"].text._text
+local raw = Readouts.widgets["tradeskills.gold"].tail._text
 suite.check("spent is in red", raw:find(ns.Theme.Code("bad"), 1, true) ~= nil)
+local goldW = Readouts.widgets["tradeskills.gold"]
+suite.check("gold today leads, one size up", Readouts.defs["tradeskills.gold"].big == true
+    and goldW.text._fontSize == ns.Theme.sizes.fontBig, goldW.text._fontSize)
+suite.check("what you made today stays the bar's size", goldW.tail._fontSize == ns.Theme.sizes.font, goldW.tail._fontSize)
+local _, textB, _, textH = env.Rect(goldW.text)
+local _, tailB, _, tailH = env.Rect(goldW.tail)
+suite.near("the big number is lifted onto the rest's line", (textB + textH / 2) - (tailB + tailH / 2), ns.Readouts.Lift(), 0.01)
+suite.check("the coin sits a little off the big number", goldW.text._text:find(":0:0:2:0|t", 1, true) ~= nil, goldW.text._text)
+local textL, _, textW = env.Rect(goldW.text)
+local tailL = env.Rect(goldW.tail)
+suite.near("what was made today moves on by as much", tailL - (textL + textW), ns.Theme.sizes.readoutGap + 2, 0.01)
+suite.check("the words have a soft shadow", goldW.text._shadow and goldW.text._shadow[2] < 0 and goldW.tail._shadow ~= nil)
 today = 4500
 Refresh()
 suite.check("under a gold today shows silver", Text("tradeskills.gold") == "159g +45s today", Text("tradeskills.gold"))

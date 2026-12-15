@@ -65,5 +65,12 @@ Readouts.Register({
     end,
     hover = function() return Read.Words(G, "Pet") end,
     click = function() Read.Call(G, "PetsTabs.Toggle") end,
+    -- The Pets window shown now, of whichever tab.
+    window = function()
+        local _, window = Read.Call(G, "PetsTabs.Current")
+        if type(window) ~= "table" then return nil end
+        if type(window.IsVisible) == "function" then return window end
+        return type(window.frame) == "table" and window.frame or nil
+    end,
     events = { "UNIT_PET", "UNIT_HAPPINESS", "PET_UI_UPDATE" },
 })
