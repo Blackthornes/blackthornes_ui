@@ -73,25 +73,27 @@ local function MakeRow(parent, index, withArrow)
     return row
 end
 
+-- Rows keep in from the rim, so a picked row's gold edge never lies on it.
 local function Place(rows, parent, count)
-    local y = 0
+    local pad = Z.popPad
+    local y = pad
     for i = 1, count do
         local row = rows[i]
         row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -y)
-        row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, -y)
+        row:SetPoint("TOPLEFT", parent, "TOPLEFT", pad, -y)
+        row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -pad, -y)
         row:SetIndex(i)
         row:Show()
         y = y + Z.menuRow + (row.gapAfter or 0)
     end
     for i = count + 1, #rows do rows[i]:Hide() end
-    return y
+    return y + pad
 end
 
 function Menu:Build()
     if self.frame then return self.frame end
     local frame = Glass.Panel(rawget(_G, "UIParent"), { squareTop = true, name = "BlackthornesUIMenu", strata = "HIGH" })
-    frame:SetWidth(Z.menuWidth)
+    frame:SetWidth(Z.menuWidth + 2 * Z.popPad)
     frame:EnableMouse(true)
     frame:Hide()
     frame:SetScript("OnHide", function() Menu:Closed() end)
@@ -100,16 +102,13 @@ function Menu:Build()
     if type(special) == "table" then table.insert(special, "BlackthornesUIMenu") end
 
     local flyout = Glass.Panel(frame, { name = "BlackthornesUIMenuFlyout", strata = "HIGH" })
-    flyout:SetWidth(Z.flyoutWidth)
+    flyout:SetWidth(Z.flyoutWidth + 2 * Z.popPad)
     flyout:EnableMouse(true)
     flyout:Hide()
     self.flyout = flyout
 
-    -- The separator before Settings: a thin gold line.
-    local sep = frame:CreateTexture(nil, "ARTWORK")
-    Glass.Fill(sep, "headingLine")
-    sep:SetHeight(Glass.Pixel(frame))
-    self.sep = sep
+    -- The separator before Settings: a line cut into the glass.
+    self.sep = Glass.Etch(frame)
 
     self:Place()
     return frame
@@ -159,13 +158,16 @@ function Menu:ShowFlyout(row)
     local height = Place(self.flyoutRows, self.flyout, #list)
     self.flyout:SetHeight(height)
     self.flyout:ClearAllPoints()
-    -- Rows run the menu's full width: beside the row is beside the menu.
-    -- Over a low bar it grows upward from the row.
+    -- Beside the menu, its first row level with the row it opened from.
+    -- Over a low bar it grows upward from the row. Level with the bar, its
+    -- top corners are square, as the menu's are.
+    local pad, px = Z.popPad, Glass.Pixel(self.frame)
     if self.up then
-        self.flyout:SetPoint("BOTTOMLEFT", row, "BOTTOMRIGHT", Glass.Pixel(self.frame), 0)
+        self.flyout:SetPoint("BOTTOMLEFT", row, "BOTTOMRIGHT", pad + px, -pad)
     else
-        self.flyout:SetPoint("TOPLEFT", row, "TOPRIGHT", Glass.Pixel(self.frame), 0)
+        self.flyout:SetPoint("TOPLEFT", row, "TOPRIGHT", pad + px, pad)
     end
+    self.flyout:SetSquareTop(not self.up and row == self.rows[1])
     self.flyout:Show()
 end
 
@@ -230,9 +232,9 @@ function Menu:Fill()
     self.frame:SetHeight(height)
     self.sep:ClearAllPoints()
     if count > 1 then
-        local y = height - Z.menuRow - Z.menuGap / 2
-        self.sep:SetPoint("TOPLEFT", self.frame, "TOPLEFT", Z.rowPad, -y)
-        self.sep:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -Z.rowPad, -y)
+        local y = height - Z.popPad - Z.menuRow - Z.menuGap / 2 - self.sep:GetHeight() / 2
+        self.sep:SetPoint("TOPLEFT", self.frame, "TOPLEFT", Z.popPad, -y)
+        self.sep:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -Z.popPad, -y)
         self.sep:Show()
     else
         self.sep:Hide()

@@ -18,7 +18,8 @@ What each one is for (see UI/Glass.lua):
   panel and the glow round a gold button, at any blur size.
 - bump_v, bump: a soft bump across a strip and a round one, for the glow
   under a thin gold line and its ends.
-- disc, ring, gem_shade: round gems (close, fold) and the switch knob.
+- disc, ring, gem_shade, gem_shine: round gems (close, fold) and the switch knob;
+  gem_shine is the light inside a gem's top.
 - close_x: the close gem's mark, a bold X.
 - cross: the old, thinner X. Nothing here draws it now, but the five
   addons' glass look reads it by path, so it stays.
@@ -175,6 +176,12 @@ def make_all():
         d = math.hypot(x - 0.40 * 64, y - 0.35 * 64) / (0.75 * 64)
         v = 1.0 - 0.5 * min(1.0, d)
         return (v, v, v)
+    # The light inside a gem's top: the disc less the disc two pixels lower
+    # (at 40 across), as the mockups' inset light.
+    drop = 2 * 64 / 40.0
+    art["gem_shine"] = (64, 64, render(64, 64, lambda x, y: 1.0 if math.hypot(x - 32, y - 32) <= 32
+        and math.hypot(x - 32, y - 32 - drop) > 32 else 0.0))
+
     art["gem_shade"] = (64, 64, render(
         64, 64, lambda x, y: 1.0 if math.hypot(x - 32, y - 32) <= 32 else 0.0, shade))
 
@@ -405,9 +412,9 @@ def grain(size):
         for _ in range(size):
             v = rand.random()
             if v < 0.5:
-                row.append((255, 255, 255, round(rand.random() * 0.06 * 255)))
+                row.append((255, 255, 255, round(rand.random() * 0.018 * 255)))
             else:
-                row.append((0, 0, 0, round(rand.random() * 0.08 * 255)))
+                row.append((0, 0, 0, round(rand.random() * 0.03 * 255)))
         rows.append(row)
     return rows
 

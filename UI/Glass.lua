@@ -393,16 +393,20 @@ function Glass.Shape(frame, opts)
     local function Tex()
         return frame:CreateTexture(nil, layer, nil, sub)
     end
-    for i, corner in ipairs(SHAPE_CORNERS) do
-        local tex = Tex()
-        tex:SetSize(math.max(cut, 0.01), math.max(cut, 0.01))
-        tex:SetPoint(corner[1], frame, corner[1], corner[2] * inset, corner[3] * inset)
-        if corner[8] and opts.squareTop then
+    local function Corner(tex, corner, square)
+        if square then
             tex:SetColorTexture(1, 1, 1, 1)
+            tex:SetTexCoord(0, 1, 0, 1)
         else
             tex:SetTexture(MEDIA .. "cut_fill")
             tex:SetTexCoord(corner[4], corner[5], corner[6], corner[7])
         end
+    end
+    for i, corner in ipairs(SHAPE_CORNERS) do
+        local tex = Tex()
+        tex:SetSize(math.max(cut, 0.01), math.max(cut, 0.01))
+        tex:SetPoint(corner[1], frame, corner[1], corner[2] * inset, corner[3] * inset)
+        Corner(tex, corner, corner[8] and opts.squareTop)
         tex._top = corner[8]
         shape.corners[i] = tex
     end
@@ -460,6 +464,14 @@ function Glass.Shape(frame, opts)
 
     function shape:SetStops(fn)
         self.stops = fn
+        self:Fit()
+    end
+
+    --- Square top corners (a pop-up level with the bar) or cut ones.
+    function shape:SetSquareTop(square)
+        for i, corner in ipairs(SHAPE_CORNERS) do
+            if corner[8] then Corner(self.corners[i], corner, square) end
+        end
         self:Fit()
     end
 
@@ -669,14 +681,31 @@ end
 --- cut. opts: big (the auction house: less see-through), cut, squareTop (a
 --- drop-down hanging from the bar, with a gold line on top), noShadow,
 --- name, strata.
---- The frame has .rim, .dark and .glass (its shapes), .grain, .topLight
---- and .shadow.
+--- The frame has .rim, .dark and .glass (its shapes), .backing (the shade
+--- under the rim), .grains (the grain, in three strips that keep off the
+--- cut corners; .grain is the middle one), .topLight and .shadow, and
+--- :SetSquareTop(square) for a pop-up that comes level with the bar.
 function Glass.Panel(parent, opts)
     opts = opts or {}
     local frame = CreateFrame("Frame", opts.name, parent or rawget(_G, "UIParent"))
     if opts.strata then frame:SetFrameStrata(opts.strata) end
     local cut = opts.cut or (opts.big and Z.cut or Z.cutSmall)
     local rim = Glass.Px(frame, 2)
+    local glassCut = cut - rim
+    frame.squareTop = opts.squareTop and true or false
+
+    -- Under the rim, the shade the shadow would lay there: the rim is
+    -- partly see-through, and over a bright world it would take the
+    -- world's color. A frame with no shadow has none.
+    if not opts.noShadow then
+        local backing = { Rgba("rimBackingTop"), Rgba("rimBackingMid"), Rgba("rimBackingBottom") }
+        frame.backing = Glass.Shape(frame, {
+            cut = cut, squareTop = opts.squareTop, sublevel = -8,
+            stops = function(height)
+                return { { 0, backing[1] }, { 0.45 * height, backing[2] }, { height, backing[3] } }
+            end,
+        })
+    end
     local rimStops = { Rgba("rimTop"), Rgba("rimUpper"), Rgba("rimMid"), Rgba("rimBottom") }
     frame.rim = Glass.Shape(frame, {
         cut = cut, squareTop = opts.squareTop, sublevel = -7,
@@ -688,41 +717,85 @@ function Glass.Panel(parent, opts)
         cut = cut - rim / 2, inset = rim, squareTop = opts.squareTop, sublevel = -6,
         stops = Glass.Flat("rimDark"),
     })
-    local glassCut = cut - rim
     frame.glass = Glass.Shape(frame, {
         cut = glassCut, inset = 2 * rim, squareTop = opts.squareTop, sublevel = -5,
         stops = Glass.GlassStops(opts.big),
     })
     frame.bodyAlpha = opts.big and C.bigBottomAlpha or C.bodyAlpha
 
-    -- The grain, kept apart from the frame so it tiles one texel to a screen
-    -- pixel. Held in from the edges by half the cut, it never covers a
-    -- corner's cut.
-    local px = Glass.Pixel(frame)
-    local grainInset = 2 * rim + (opts.squareTop and 0 or glassCut / 2)
-    local grain = frame:CreateTexture(nil, "BACKGROUND", nil, -4)
-    grain:SetTexture(MEDIA .. "grain", "REPEAT", "REPEAT")
-    grain:SetPoint("TOPLEFT", frame, "TOPLEFT", grainInset, -grainInset)
-    grain:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -grainInset, grainInset)
-    local gr, gg, gb, ga = Color("grain")
-    grain:SetVertexColor(gr, gg, gb, ga)
-    frame.grain = grain
-    local function Tile(self)
-        local width = math.max(0, (self:GetWidth() or 0) - 2 * grainInset)
-        local height = math.max(0, (self:GetHeight() or 0) - 2 * grainInset)
-        grain:SetTexCoord(0, width / px / 128, 0, height / px / 128)
+    -- The corners cut off the foot hold a little shade, as the shadow
+    -- round them does: bare, they showed as light notches.
+    if not opts.noShadow then
+        frame.cutShades = {}
+        for i, spot in ipairs({ { "BOTTOMLEFT", 1, 0, 0, 1 }, { "BOTTOMRIGHT", 0, 1, 0, 1 } }) do
+            local tex = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+            tex:SetPoint(spot[1], frame, spot[1], 0, 0)
+            tex:SetSize(cut, cut)
+            Glass.Art(tex, "cut_fill", "cutShade")
+            tex:SetTexCoord(spot[2], spot[3], spot[4], spot[5])
+            frame.cutShades[i] = tex
+        end
     end
-    frame:HookScript("OnSizeChanged", Tile)
-    Tile(frame)
+
+    -- The grain, tiled one texel to a screen pixel, runs to the dark line
+    -- in three strips: a top and a foot strip between the cut corners and
+    -- the middle the full width. Each strip's place in the tiling is kept,
+    -- so the three meet without a seam.
+    local px = Glass.Pixel(frame)
+    local gr, gg, gb, ga = Color("grain")
+    local grains = {}
+    for i = 1, 3 do
+        local tex = frame:CreateTexture(nil, "BACKGROUND", nil, -4)
+        tex:SetTexture(MEDIA .. "grain", "REPEAT", "REPEAT")
+        tex:SetVertexColor(gr, gg, gb, ga)
+        grains[i] = tex
+    end
+    frame.grains, frame.grain = grains, grains[2]
 
     -- A bright line along the glass's top.
     local topLight = frame:CreateTexture(nil, "BACKGROUND", nil, -3)
     Glass.Fill(topLight, "topLight")
-    local lightInset = 2 * rim + (opts.squareTop and 0 or glassCut)
-    topLight:SetPoint("TOPLEFT", frame, "TOPLEFT", lightInset, -2 * rim)
-    topLight:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -lightInset, -2 * rim)
     topLight:SetHeight(Glass.Px(frame, 2))
     frame.topLight = topLight
+
+    local function Layout(self)
+        local inset = 2 * rim
+        local width = math.max(0, (self:GetWidth() or 0) - 2 * inset)
+        local height = math.max(0, (self:GetHeight() or 0) - 2 * inset)
+        local c = math.max(0, math.min(glassCut, height / 2, width / 2))
+        local top = self.squareTop and 0 or c
+        local pieces = {
+            { top, 0, width - 2 * top, c },
+            { 0, c, width, height - 2 * c },
+            { c, height - c, width - 2 * c, c },
+        }
+        for i, piece in ipairs(pieces) do
+            local tex, x, y, w, h = grains[i], piece[1], piece[2], piece[3], piece[4]
+            tex:ClearAllPoints()
+            tex:SetPoint("TOPLEFT", self, "TOPLEFT", inset + x, -(inset + y))
+            tex:SetSize(math.max(0.01, w), math.max(0.01, h))
+            local unit = px * 128
+            tex:SetTexCoord(x / unit, (x + w) / unit, y / unit, (y + h) / unit)
+            tex:SetShown(w > 0.01 and h > 0.01)
+        end
+        topLight:ClearAllPoints()
+        topLight:SetPoint("TOPLEFT", self, "TOPLEFT", inset + top, -inset)
+        topLight:SetPoint("TOPRIGHT", self, "TOPRIGHT", -(inset + top), -inset)
+    end
+    frame:HookScript("OnSizeChanged", Layout)
+    Layout(frame)
+
+    --- Square top corners for a pop-up that comes level with the bar, or
+    --- cut ones again.
+    function frame:SetSquareTop(square)
+        square = square and true or false
+        if self.squareTop == square then return end
+        self.squareTop = square
+        for _, shape in ipairs({ self.backing, self.rim, self.dark, self.glass }) do
+            if shape then shape:SetSquareTop(square) end
+        end
+        Layout(self)
+    end
 
     -- A drop-down hangs from the bar by a thin gold line, bright on the left.
     if opts.squareTop then
@@ -772,9 +845,24 @@ function Glass.Button(parent, label, opts)
     button:SetHeight(opts.height or Z.button)
     local edge = Glass.Px(button, 2)
 
-    -- The edge: a fill under the face, showing round it.
-    local rim = button:CreateTexture(nil, "BACKGROUND", nil, 0)
-    rim:SetAllPoints(button)
+    -- The edge: four lines round the face. Not a fill under it: a button
+    -- that can't be pressed fades its face, and gold under it showed
+    -- through as olive.
+    local rims = {}
+    for i, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+        local line = button:CreateTexture(nil, "BACKGROUND", nil, 0)
+        if side == "TOP" or side == "BOTTOM" then
+            line:SetPoint(side .. "LEFT", button, side .. "LEFT")
+            line:SetPoint(side .. "RIGHT", button, side .. "RIGHT")
+            line:SetHeight(edge)
+        else
+            line:SetPoint("TOP" .. side, button, "TOP" .. side, 0, -edge)
+            line:SetPoint("BOTTOM" .. side, button, "BOTTOM" .. side, 0, edge)
+            line:SetWidth(edge)
+        end
+        rims[i] = line
+    end
+    local rim = rims[1]
     -- The face, in two parts so the bronze can bend at 30%.
     local faceTop = button:CreateTexture(nil, "BACKGROUND", nil, 1)
     faceTop:SetPoint("TOPLEFT", button, "TOPLEFT", edge, -edge)
@@ -796,7 +884,7 @@ function Glass.Button(parent, label, opts)
     bevelBottom:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", edge, edge)
     bevelBottom:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -edge, edge)
     bevelBottom:SetHeight(Glass.Px(button, 2))
-    button.rim, button.faceTop, button.faceBottom = rim, faceTop, faceBottom
+    button.rim, button.rims, button.faceTop, button.faceBottom = rim, rims, faceTop, faceBottom
     button.bevelTop, button.bevelBottom = bevelTop, bevelBottom
 
     local text = Glass.Text(button, opts.size or Z.fontButton, "accent")
@@ -842,13 +930,17 @@ function Glass.Button(parent, label, opts)
         faceBottom:SetColorTexture(1, 1, 1, 1)
         Shade(faceBottom, mid, bottom)
         local edgeColor = Faded(on and look.litEdge or look.edge)
-        rim:SetColorTexture(edgeColor[1], edgeColor[2], edgeColor[3], edgeColor[4])
+        for _, line in ipairs(rims) do
+            line:SetColorTexture(edgeColor[1], edgeColor[2], edgeColor[3], edgeColor[4])
+        end
         local light = Faded(down and "bevelDark" or look.bevel)
         bevelTop:SetColorTexture(light[1], light[2], light[3], light[4])
         local dark = Faded("bevelDark")
         bevelBottom:SetColorTexture(dark[1], dark[2], dark[3], dark[4])
-        local words = enabled and (down and style == "plain" and "downText" or (on and look.litText or look.text)) or "disabled"
-        self.label:SetTextColor(Color(words))
+        -- Words that can't be pressed keep their color, faded with the rest.
+        local words = down and style == "plain" and "downText" or (on and look.litText or look.text)
+        local wr, wg, wb, wa = Color(words)
+        self.label:SetTextColor(wr, wg, wb, wa * dim)
     end
 
     function button:SetLabel(words)
@@ -1100,6 +1192,20 @@ function Glass.Gem(parent, kind, onClick)
     local ring = gem:CreateTexture(nil, "BORDER")
     ring:SetAllPoints(gem)
     Glass.Art(ring, "ring", kind == "close" and "closeEdge" or "foldEdge")
+    -- A light inside the top, and round the red gem a thin dark ring, as
+    -- the bevelled buttons beside it are lit from above.
+    local shine = gem:CreateTexture(nil, "BORDER", nil, 1)
+    shine:SetAllPoints(gem)
+    Glass.Art(shine, "gem_shine", kind == "close" and "closeShine" or "foldShine")
+    gem.shine = shine
+    if kind == "close" then
+        local outline = gem:CreateTexture(nil, "BACKGROUND", nil, -1)
+        local out = Glass.Px(gem, 2)
+        outline:SetPoint("TOPLEFT", gem, "TOPLEFT", -out, out)
+        outline:SetPoint("BOTTOMRIGHT", gem, "BOTTOMRIGHT", out, -out)
+        Glass.Art(outline, "disc", "closeOutline")
+        gem.outline = outline
+    end
     local mark = gem:CreateTexture(nil, "ARTWORK")
     if kind == "close" then
         Glass.Art(fill, "disc", "closeFill")

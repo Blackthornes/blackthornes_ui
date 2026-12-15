@@ -675,7 +675,7 @@ end
 --------------------------------------------------------------------------------
 
 local SUGGEST_DELAY = 0.15  -- after the last key, as Tradeskills waits
-local SUGGEST_PAD = S(6)
+local SUGGEST_PAD = Theme.sizes.popPad
 
 function Lists:BuildSuggest(page)
     local box = self.addBox

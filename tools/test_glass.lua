@@ -97,11 +97,25 @@ suite.check("no shadow piece sits under the panel", under == 0, under)
 local reach = 2 * Theme.S(26)
 local wantArea = (bw + 2 * reach) * (bh + 2 * reach) - bw * bh
 suite.near("the shadow covers the ring round the panel", area, wantArea, 0.5)
-local _, right, _, bottom = big.grain:GetTexCoord()
-local _, _, gw, gh = env.Rect(big.grain)
-suite.near("the grain tiles one texel to a screen pixel", right * 128, gw / Glass.Pixel(big), 0.01)
-suite.near("down as well as across", bottom * 128, gh / Glass.Pixel(big), 0.01)
-suite.check("and stays clear of the cut corners", gw < bw - 2 * big.glass.corners[1]:GetWidth() / 2 + 0.01)
+local left, right, top, bottom = big.grain:GetTexCoord()
+local gl, gb, gw, gh = env.Rect(big.grain)
+suite.near("the grain tiles one texel to a screen pixel", (right - left) * 128, gw / Glass.Pixel(big), 0.01)
+suite.near("down as well as across", (bottom - top) * 128, gh / Glass.Pixel(big), 0.01)
+local rimPx = Glass.Px(big, 2)
+suite.near("the grain's middle runs right to the dark line", gl, bl + 2 * rimPx, 0.01)
+local tl, _, tw = env.Rect(big.grains[1])
+local cutAt = big.glass.corners[1]:GetWidth()
+suite.near("its top strip keeps off the cut corners", tl, bl + 2 * rimPx + cutAt, 0.01)
+local tLeft = big.grains[1]:GetTexCoord()
+suite.near("and lines up with the middle's speckle", tLeft * 128 * Glass.Pixel(big), cutAt, 0.01)
+suite.check("the rim has a shade under it", big.backing ~= nil and big.backing.bottomStrip._gradient[2][4] > 0.3)
+suite.check("the cut corners at the foot hold a little shade", big.cutShades and #big.cutShades == 2
+    and big.cutShades[1]:GetTexture():find("cut_fill") ~= nil)
+big:SetSquareTop(true)
+suite.check("a pop-up can square its top corners", big.rim.corners[1]:GetTexture() == nil
+    and big.grains[1]:GetTexCoord() == 0)
+big:SetSquareTop(false)
+suite.check("and cut them again", big.rim.corners[1]:GetTexture():find("cut_fill") ~= nil)
 
 local drop = Glass.Panel(UIParent, { squareTop = true })
 drop:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 10, -10)
@@ -148,7 +162,8 @@ suite.check("a button is wider than its words", button:GetWidth() > button.label
 -- above (the new look, 2026-12-15).
 local function Face(b) return b.faceTop._gradient[3] end
 suite.check("a plain button has a dark face", Same(Face(button), "plateTop"))
-suite.check("in a thin gold edge", Same(button.rim._color, "buttonEdge") and Near(button.rim._color[4], 0.38))
+suite.check("in a thin gold edge", Same(button.rim._color, "buttonEdge") and Near(button.rim._color[4], 0.38)
+    and #button.rims == 4 and Same(button.rims[4]._color, "buttonEdge"))
 suite.check("lit inside its top", Same(button.bevelTop._color, "bevelLight"))
 suite.check("and dark inside its foot", Same(button.bevelBottom._color, "bevelDark"))
 suite.check("and gold words", Same(button.label._textColor, "accent"))
@@ -177,8 +192,18 @@ suite.check("its face lights under the mouse", Same(Face(main), "bronzeLitTop"))
 main:GetScript("OnLeave")(main)
 suite.check("and goes back", Same(Face(main), "bronzeTop"))
 main:Disable()
-suite.check("a disabled button greys its words", Same(main.label._textColor, "disabled"))
-suite.near("and fades the rest", main.rim._color[4], C.bronzeEdge[4] * Glass.DIM)
+suite.check("a disabled button fades its words", Same(main.label._textColor, "mainText")
+    and Near(main.label._textColor[4], Glass.DIM))
+suite.near("and the rest", main.rim._color[4], C.bronzeEdge[4] * Glass.DIM)
+-- Its edge is four lines, not a fill under the face: gold under a faded
+-- face showed through as olive.
+local _, _, mw, mh = env.Rect(main)
+local filled = 0
+for _, line in ipairs(main.rims) do
+    local _, _, w, h = env.Rect(line)
+    if w and h and w > mw / 2 and h > mh / 2 then filled = filled + 1 end
+end
+suite.check("nothing gold lies under the face", filled == 0, filled)
 main:Enable()
 suite.check("enabled, it is whole again", Near(main.rim._color[4], C.bronzeEdge[4]))
 local pick = Glass.Button(UIParent, "8 Hours")
@@ -239,6 +264,11 @@ suite.check("the close gem has its bold X", gem.mark:GetTexture():find("close_x"
 suite.near("the X is drawn two thirds of the gem's width", gem.mark:GetWidth() / gem:GetWidth(), 0.66)
 suite.check("the close gem is a calm red", Near(gem.fill._vertex[1], 168 / 255) and Near(gem.fill._vertex[2], 62 / 255))
 suite.check("it has no edge of its own", gem.ring._vertex[4] == 0)
+gem:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+local _, _, gemW = env.Rect(gem)
+local _, _, outW = env.Rect(gem.outline)
+suite.check("a thin dark ring round it", gem.outline:GetTexture():find("disc") ~= nil and outW > gemW, outW)
+suite.check("and a light inside its top", gem.shine:GetTexture():find("gem_shine") ~= nil)
 gem:GetScript("OnEnter")(gem)
 suite.check("a gold edge under the mouse", gem.ring._vertex[4] == 1 and Near(gem.ring._vertex[2], 0xE2 / 255))
 gem:GetScript("OnLeave")(gem)

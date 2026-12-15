@@ -148,7 +148,7 @@ function Window:Build()
         AH():Close()
     end)
 
-    local title = Glass.Text(frame, Z.fontTitle, "accentHi")
+    local title = Glass.Text(frame, Z.fontTitle, "accent")
     title:SetPoint("TOPLEFT", frame, "TOPLEFT", S(28), -S(20))
     title:SetText(L["Auction House"])
     frame.title = title

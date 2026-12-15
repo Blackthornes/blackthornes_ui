@@ -75,6 +75,14 @@ Theme.colors = {
     rimMid = RGB(160, 124, 58, 0.50),
     rimBottom = RGB(96, 74, 34, 0.60),
     rimDark = Black(0.70),
+    -- Under the rim: the shade the mockups' shadow laid under the whole
+    -- window, faint at the top and deeper toward the foot, so the rim keeps
+    -- its bronze over a bright world. The cut corners at the foot hold a
+    -- little of it too.
+    rimBackingTop = Black(0.15),
+    rimBackingMid = Black(0.40),
+    rimBackingBottom = Black(0.45),
+    cutShade = Black(0.28),
 
     -- Lines cut into the glass: a dark line over a faint light one.
     etchDark = Black(0.62),
@@ -205,8 +213,11 @@ Theme.colors = {
     -- its own; under the mouse it takes a gold one.
     closeFill = RGB(168, 62, 54, 0.92),
     closeEdge = RGB(168, 62, 54, 0),
+    closeOutline = Black(0.55),     -- a dark ring round the close gem
+    closeShine = RGB(255, 220, 200, 0.25),  -- the light inside its top
     foldFill = White(0.06),
     foldEdge = RGB(255, 245, 225, 0.18),
+    foldShine = White(0.10),
     gemMark = Hex("#EEF1F4"),
     foldMark = Hex("#CFD6DC"),
 
@@ -257,6 +268,7 @@ Theme.sizes = {
     menuIcon = S(26),
     menuArrow = S(16),
     menuGap = S(8),
+    popPad = S(10),         -- rows in a pop-up keep this far in from its rim
 
     -- Settings.
     settingsWidth = S(820),
