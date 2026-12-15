@@ -282,8 +282,9 @@ end
 local itemWaits = {}
 -- [key] = fn: draws that list again.
 local itemRedraws = {}
--- [itemID] = loads heard, so an item that never gives a name can't keep a
--- list drawing itself over and over.
+-- [itemID] = loads heard while a list waited for it, so an item that never
+-- gives a name can't keep a list drawing itself over and over. Loads nobody
+-- waits for (every item any addon asks the game for) are not kept.
 local itemLoads = {}
 local MOST_LOADS = 3
 
@@ -308,11 +309,14 @@ end
 local function ItemLoaded(_, itemID, success)
     itemID = tonumber(itemID)
     if not itemID then return end
-    local loads = (itemLoads[itemID] or 0) + 1
-    itemLoads[itemID] = loads
+    local loads
     for key, waits in pairs(itemWaits) do
         if waits[itemID] then
             waits[itemID] = nil
+            if not loads then
+                loads = (itemLoads[itemID] or 0) + 1
+                itemLoads[itemID] = loads
+            end
             local redraw = itemRedraws[key]
             if redraw and success ~= false and loads <= MOST_LOADS then
                 ns.Coalesce("itemLoaded." .. key, 0.1, redraw)

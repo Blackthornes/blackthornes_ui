@@ -455,6 +455,15 @@ end
 function Window:UpdateWorth()
     local frame = self.frame
     if not frame then return end
+    -- Out of sight (folded, closed, or a scan's line in its place): nothing
+    -- is worked out. Tradeskills' total copies every sell line, and the scan
+    -- line asks 5 times a second. A total held for a listing being confirmed
+    -- is let go, so the worth comes back with what is true then.
+    if self.folded or not frame:IsShown() or frame.scanLine:IsShown() then
+        frame.worth:Hide()
+        self.saleShown = nil
+        return
+    end
     local ts = ns.Read.Tradeskills
     local sale = ts and ns.Try(ts.SaleTotal, ts) or nil
     if type(sale) ~= "table" then sale = nil end
@@ -472,12 +481,17 @@ function Window:UpdateWorth()
         copper = ts and ts:HasSell() and ts:ReadyWorth() or nil
         label = ts and ts:Words("Ready to Sell")
     end
-    local shown = copper ~= nil and copper > 0 and not self.folded
-        and not frame.scanLine:IsShown()
+    local shown = copper ~= nil and copper > 0
     frame.worth:SetShown(shown)
     if not shown then return end
     frame.worth.label:SetText(label)
     frame.worth.coins:SetText(Glass.Coins(copper) or "")
+end
+
+--- The worth again a moment from now: a burst of drawer rows (one per
+--- listing, many on a bag change) works the total out once.
+function Window:UpdateWorthSoon()
+    ns.Coalesce("auctionWindow.worth", 0.05, function() Window:UpdateWorth() end)
 end
 
 --- The Potential Sale Total's card, in Tradeskills' words: what it is, how

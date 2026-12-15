@@ -195,7 +195,8 @@ local function Read(def)
     return moved
 end
 
--- A calm readout (one whose read judges gear) waits out a fight.
+-- A calm readout (a heavy read: Equipment judges gear, Butler works out
+-- jobs) waits out a fight.
 local waiting = {}
 local function InFight()
     local ok, fighting = pcall(InCombatLockdown)

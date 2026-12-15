@@ -46,7 +46,8 @@ function Butler:Windows()
 end
 
 Readouts.Register({
-    key = "butler.jobs", group = "butler", order = 1,
+    -- Calm: Butler works its jobs out from Tradeskills' on every loot.
+    key = "butler.jobs", group = "butler", order = 1, calm = true,
     label = L["Butler:"],
     read = function()
         local v = Butler:Values()

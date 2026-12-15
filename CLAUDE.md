@@ -39,7 +39,8 @@ It never ships: `.pkgmeta` leaves it out of the zip and
   glass look keeps their panels below the bar while the bar's top is at
   the screen's top. It finds the bar by its frame name
   `BlackthornesUIBar` and hooks its OnShow, OnHide, OnSizeChanged and
-  SetPoint (their `UI/GlassLook.lua`, FILE_VERSION 7, 2026-12-14). Never
+  SetPoint (their `UI/GlassLook.lua`, FILE_VERSION 8; in a fight it
+  leaves a protected window be until the fight ends, 2026-12-15). Never
   rename the frame, turn the bar on and off with Show, Hide or SetShown,
   never by alpha alone, and move it with SetPoint (a drag ends in
   `Bar:KeepSpot`, which sets it again).
