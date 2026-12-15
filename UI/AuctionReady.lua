@@ -447,7 +447,7 @@ end
 local function Changed()
     if Ready.shown then Ready:DrawSoon() end
     local window = Window()
-    if window.frame and window.frame:IsShown() then window:UpdateWorth() end
+    if window.frame and window.frame:IsShown() then window:UpdateWorthSoon() end
 end
 
 --- Hears the drawer work its rows out (once; again later if Tradeskills was

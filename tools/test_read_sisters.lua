@@ -113,6 +113,20 @@ jobs = { { name = "Ana Smith" } }
 Refresh()
 suite.check("jobs open the Butler window", Click("butler.jobs") == "butler", table.concat(calls, ", "))
 
+-- Jobs are read out of a fight only: Butler works its jobs out from
+-- Tradeskills' on every loot (the speed check, 2026-12-15).
+env.inCombat = true
+local jobReads = 0
+_G.BlackthornesButler.Jobs.Read = function() jobReads = jobReads + 1; return jobs end
+env.Fire("BAG_UPDATE_DELAYED")
+env.RunTimers(1)
+suite.check("no jobs read in a fight", jobReads == 0, jobReads)
+env.inCombat = false
+env.Fire("PLAYER_REGEN_ENABLED")
+env.RunTimers(1)
+suite.check("jobs read once the fight ends", jobReads == 1, jobReads)
+suite.check("still one job", Text("butler.jobs") == "1 job", Text("butler.jobs"))
+
 -- Windows for the menu.
 local function Labels(list)
     local out = {}

@@ -103,6 +103,7 @@ local function AgainSoon() AH:CoverSoon() end
 --- Fades the game's window and the drawer.
 function AH:Cover()
     self.covering = true
+    self.coveredAt = ns.Now()
     local ts = TS()
     if ts then ns.Try(ts.After, ts, "PostPanel", "Refresh", AgainSoon) end
     local game = self:GameFrame()
@@ -136,10 +137,18 @@ local AGAIN_EVENTS = {
     "BAG_UPDATE_DELAYED",
 }
 
+-- Each cover walks the game's window and the drawer, up to 1,200 frames. A
+-- Search All brings an answer a frame or so, so in a burst they are walked
+-- at most this often (seconds). One answer after a quiet spell is covered
+-- on the next frame, as before.
+local COVER_GAP = 0.25
+
 --- Fades again soon what came since: new pieces take no mouse.
 function AH:CoverSoon()
     if not self.covering then return end
-    ns.Coalesce("auctionHouse.coverAgain", 0, function()
+    local wait = 0
+    if self.coveredAt then wait = math.max(0, self.coveredAt + COVER_GAP - ns.Now()) end
+    ns.Coalesce("auctionHouse.coverAgain", wait, function()
         if AH.open and AH.covering then AH:Guard(AH.Cover, AH) end
     end)
 end
