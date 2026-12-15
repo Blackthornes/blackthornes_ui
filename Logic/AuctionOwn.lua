@@ -222,15 +222,27 @@ end
 function Own:Rows(kind) return self.rows[kind] or {} end
 function Own:State(kind) return self.state[kind] end
 
+-- The list an armed Confirm belongs to: a Cancel is on Auctions, a bid
+-- or buyout on Bids.
+local function ListOf(armed)
+    return armed.kind == "cancel" and "auctions" or "bids"
+end
+
 function Own:OnRows(kind)
     self.rows[kind] = kind == "bids" and ReadBids() or ReadAuctions()
     self.state[kind] = "done"
-    if self.armed then
+    -- An armed Confirm goes only when its own list no longer holds its
+    -- auction; the other list coming in leaves it be.
+    local armed = self.armed
+    if armed and ListOf(armed) == kind then
         local still = false
         for _, row in ipairs(self.rows[kind]) do
-            if row.auctionID == self.armed.auctionID then still = true end
+            if row.auctionID == armed.auctionID then still = true end
         end
-        if not still then self.armed = nil end
+        if not still then
+            self.armed = nil
+            Tell("armed")
+        end
     end
     Tell(kind)
 end
