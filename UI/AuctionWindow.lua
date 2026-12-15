@@ -157,7 +157,7 @@ function Window:Build()
     close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(18), -S(16))
     frame.close = close
     local fold = Glass.Gem(frame, "fold", function() Window:SetFolded(not Window.folded) end)
-    fold:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(68), -S(16))
+    fold:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(74), -S(16))
     frame.fold = fold
 
     -- Scan, when Tradeskills' scan can be started from here. It reads Cancel

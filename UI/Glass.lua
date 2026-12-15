@@ -1197,8 +1197,21 @@ function Glass.Gem(parent, kind, onClick)
     light:SetAllPoints(gem)
     Glass.Art(light, "gem_light", close and "closeLight" or "foldLight")
     local ring = gem:CreateTexture(nil, "BORDER")
-    ring:SetAllPoints(gem)
     Glass.Art(ring, "ring", close and "closeEdge" or "foldEdge")
+    if close then
+        ring:SetAllPoints(gem)
+    else
+        -- A glass gem's ring lies outside it, two pixels wide, as the red
+        -- gem's dark ring does: the ring's art twice, a pixel apart.
+        local inner = gem:CreateTexture(nil, "BORDER")
+        Glass.Art(inner, "ring", "foldEdge")
+        for out, tex in pairs({ [2] = ring, [1] = inner }) do
+            local px = Glass.Px(gem, out)
+            tex:SetPoint("TOPLEFT", gem, "TOPLEFT", -px, px)
+            tex:SetPoint("BOTTOMRIGHT", gem, "BOTTOMRIGHT", px, -px)
+        end
+        gem.innerRing = inner
+    end
     -- A light inside the top, and round the red gem a thin dark ring, as
     -- the bevelled buttons beside it are lit from above.
     local shine = gem:CreateTexture(nil, "BORDER", nil, 1)
@@ -1223,17 +1236,21 @@ function Glass.Gem(parent, kind, onClick)
         mark:SetSize(Z.lockMark, Z.lockMark)
         Glass.Art(mark, "lock_open", "accent")
     else
+        -- Its top on a whole pixel: centred, three pixels would straddle two.
         mark:SetSize(Z.foldDash, Glass.Px(gem, 3))
         Glass.Fill(mark, "foldMark")
+        mark:SetPoint("TOP", gem, "TOP", 0, -Glass.Px(gem, 19))
     end
-    mark:SetPoint("CENTER", gem, "CENTER", 0, 0)
+    if close or kind == "lock" then mark:SetPoint("CENTER", gem, "CENTER", 0, 0) end
     gem.fill, gem.light, gem.ring, gem.mark = fill, light, ring, mark
     gem:SetScript("OnEnter", function(self)
         self.ring:SetVertexColor(Color("accentHi"))
+        if self.innerRing then self.innerRing:SetVertexColor(Color("accentHi")) end
         if kind == "lock" then self.mark:SetVertexColor(Color("accentHi")) end
     end)
     gem:SetScript("OnLeave", function(self)
         self.ring:SetVertexColor(Color(kind == "close" and "closeEdge" or "foldEdge"))
+        if self.innerRing then self.innerRing:SetVertexColor(Color("foldEdge")) end
         if kind == "lock" then self.mark:SetVertexColor(Color("accent")) end
     end)
     if onClick then gem:SetScript("OnClick", onClick) end

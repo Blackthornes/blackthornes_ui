@@ -54,7 +54,7 @@ scenes.kit = {
         local close = Glass.Gem(panel, "close")
         close:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -S(18), -S(100))
         local fold = Glass.Gem(panel, "fold")
-        fold:SetPoint("RIGHT", close, "LEFT", -S(10), 0)
+        fold:SetPoint("RIGHT", close, "LEFT", -S(16), 0)
         local emblem = Glass.Emblem(UIParent)
         emblem:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
         box:GetScript("OnEditFocusGained")(box)
