@@ -28,11 +28,12 @@ It never ships: `.pkgmeta` leaves it out of the zip and
   itself for the auction house is closed by its own close for that; and its
   Auction House tab (the drawer's home) is off its auction house row while
   ours is open (2026-12-10).
-- **Keep the folder name and nine pictures as they are.** The five addons'
+- **Keep the folder name and eleven pictures as they are.** The five addons'
   glass look (step two) finds this addon by its folder name
   `Blackthornes_UI` and reads `Media/corner_fill`, `corner_edge10`,
   `shadow_corner`, `disc`, `ring`, `close_x`, `cross`, `knob_off` and
-  `knob_on` (their switches' diamond knob, since 2026-12-15) by path. Never
+  `knob_on` (their switches' diamond knob), `gem_light` and `gem_shine`
+  (their gems' light, the last four since 2026-12-15) by path. Never
   rename or remove them. The close gem's bold X is `close_x`, drawn at
   `Glass.CLOSE_MARK` of the gem in both addons (the owner's pick,
   2026-12-10).

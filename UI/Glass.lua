@@ -1187,18 +1187,25 @@ Glass.CLOSE_MARK = 0.66
 function Glass.Gem(parent, kind, onClick)
     local gem = CreateFrame("Button", nil, parent)
     gem:SetSize(Z.gem, Z.gem)
+    local close = kind == "close"
+    -- The body: a disc in the rim's color, with the light over it full a
+    -- little above the middle and gone toward the rim.
     local fill = gem:CreateTexture(nil, "BACKGROUND")
     fill:SetAllPoints(gem)
+    Glass.Art(fill, "disc", close and "closeRim" or "foldRim")
+    local light = gem:CreateTexture(nil, "BACKGROUND", nil, 1)
+    light:SetAllPoints(gem)
+    Glass.Art(light, "gem_light", close and "closeLight" or "foldLight")
     local ring = gem:CreateTexture(nil, "BORDER")
     ring:SetAllPoints(gem)
-    Glass.Art(ring, "ring", kind == "close" and "closeEdge" or "foldEdge")
+    Glass.Art(ring, "ring", close and "closeEdge" or "foldEdge")
     -- A light inside the top, and round the red gem a thin dark ring, as
     -- the bevelled buttons beside it are lit from above.
     local shine = gem:CreateTexture(nil, "BORDER", nil, 1)
     shine:SetAllPoints(gem)
-    Glass.Art(shine, "gem_shine", kind == "close" and "closeShine" or "foldShine")
+    Glass.Art(shine, "gem_shine", close and "closeShine" or "foldShine")
     gem.shine = shine
-    if kind == "close" then
+    if close then
         local outline = gem:CreateTexture(nil, "BACKGROUND", nil, -1)
         local out = Glass.Px(gem, 2)
         outline:SetPoint("TOPLEFT", gem, "TOPLEFT", -out, out)
@@ -1207,23 +1214,20 @@ function Glass.Gem(parent, kind, onClick)
         gem.outline = outline
     end
     local mark = gem:CreateTexture(nil, "ARTWORK")
-    if kind == "close" then
-        Glass.Art(fill, "disc", "closeFill")
+    if close then
         -- The X's art spans 46% of the gem when drawn at this size
         -- (tools/make_glass_art.py, CLOSE_MARK).
         mark:SetSize(Z.gem * Glass.CLOSE_MARK, Z.gem * Glass.CLOSE_MARK)
         Glass.Art(mark, "close_x", "gemMark")
     elseif kind == "lock" then
-        Glass.Art(fill, "disc", "foldFill")
         mark:SetSize(Z.lockMark, Z.lockMark)
         Glass.Art(mark, "lock_open", "accent")
     else
-        Glass.Art(fill, "disc", "foldFill")
-        mark:SetSize(S(12), math.max(Glass.Pixel(gem) * 2, S(2)))
+        mark:SetSize(Z.foldDash, Glass.Px(gem, 3))
         Glass.Fill(mark, "foldMark")
     end
     mark:SetPoint("CENTER", gem, "CENTER", 0, 0)
-    gem.fill, gem.ring, gem.mark = fill, ring, mark
+    gem.fill, gem.light, gem.ring, gem.mark = fill, light, ring, mark
     gem:SetScript("OnEnter", function(self)
         self.ring:SetVertexColor(Color("accentHi"))
         if kind == "lock" then self.mark:SetVertexColor(Color("accentHi")) end

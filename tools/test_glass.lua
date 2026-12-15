@@ -262,7 +262,14 @@ suite.check("the emblem says B, in our bold art", emblem.letter:GetTexture():fin
 local gem = Glass.Gem(UIParent, "close")
 suite.check("the close gem has its bold X", gem.mark:GetTexture():find("close_x") ~= nil)
 suite.near("the X is drawn two thirds of the gem's width", gem.mark:GetWidth() / gem:GetWidth(), 0.66)
-suite.check("the close gem is a calm red", Near(gem.fill._vertex[1], 168 / 255) and Near(gem.fill._vertex[2], 62 / 255))
+suite.check("the close gem is a dark red at its rim", gem.fill:GetTexture():find("disc") ~= nil
+    and Near(gem.fill._vertex[1], 0x8E / 255) and Near(gem.fill._vertex[2], 0x33 / 255))
+suite.check("lit a calm red in its body", gem.light:GetTexture():find("gem_light") ~= nil
+    and Near(gem.light._vertex[1], 0xC2 / 255) and Near(gem.light._vertex[2], 0x58 / 255))
+local fold = Glass.Gem(UIParent, "fold")
+suite.check("the fold gem is faint glass, lit the same way", fold.light:GetTexture():find("gem_light") ~= nil
+    and fold.fill._vertex[4] < fold.light._vertex[4])
+suite.near("its dash is 16 by 3, as the mockups'", fold.mark:GetWidth() * Theme.PIXELS_PER_UNIT, 16, 0.01)
 suite.check("it has no edge of its own", gem.ring._vertex[4] == 0)
 gem:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 local _, _, gemW = env.Rect(gem)

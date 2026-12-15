@@ -82,7 +82,7 @@ Theme.colors = {
     rimBackingTop = Black(0.15),
     rimBackingMid = Black(0.40),
     rimBackingBottom = Black(0.45),
-    cutShade = Black(0.28),
+    cutShade = Black(0.18),     -- as dark as the shadow beside it
 
     -- Lines cut into the glass: a dark line over a faint light one.
     etchDark = Black(0.62),
@@ -210,12 +210,16 @@ Theme.colors = {
     tabBarShade = Black(0.5),
 
     -- The close and fold gems. The close gem is a calm red with no edge of
-    -- its own; under the mouse it takes a gold one.
-    closeFill = RGB(168, 62, 54, 0.92),
+    -- its own; under the mouse it takes a gold one. Each is a disc in its
+    -- rim's color with the light in its body over it (gem_light), as the
+    -- mockups' round gems: lit a little above the middle, darker at the rim.
+    closeRim = Hex("#8E3329"),
+    closeLight = Hex("#C2584C"),
     closeEdge = RGB(168, 62, 54, 0),
     closeOutline = Black(0.55),     -- a dark ring round the close gem
     closeShine = RGB(255, 220, 200, 0.25),  -- the light inside its top
-    foldFill = White(0.06),
+    foldRim = White(0.03),
+    foldLight = White(0.07),
     foldEdge = RGB(255, 245, 225, 0.18),
     foldShine = White(0.10),
     gemMark = Hex("#EEF1F4"),
@@ -316,6 +320,7 @@ Theme.sizes = {
     input = S(52),
     inputPad = S(18),
     gem = S(40),
+    foldDash = S(16),       -- the dash on the fold gem (3 pixels tall)
     scrollWidth = S(14),    -- the thumb you see
     scrollLane = S(36),     -- the lane it runs in, all of it a grab
     pickedEdge = S(4),

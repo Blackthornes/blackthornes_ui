@@ -160,12 +160,13 @@ function Menu:ShowFlyout(row)
     self.flyout:ClearAllPoints()
     -- Beside the menu, its first row level with the row it opened from.
     -- Over a low bar it grows upward from the row. Level with the bar, its
-    -- top corners are square, as the menu's are.
-    local pad, px = Z.popPad, Glass.Pixel(self.frame)
+    -- top corners are square, as the menu's are. Its left rim lies on the
+    -- menu's right one, so the two share one gold line with no gap.
+    local pad, rim = Z.popPad, Glass.Px(self.frame, 2)
     if self.up then
-        self.flyout:SetPoint("BOTTOMLEFT", row, "BOTTOMRIGHT", pad + px, -pad)
+        self.flyout:SetPoint("BOTTOMLEFT", row, "BOTTOMRIGHT", pad - rim, -pad)
     else
-        self.flyout:SetPoint("TOPLEFT", row, "TOPRIGHT", pad + px, pad)
+        self.flyout:SetPoint("TOPLEFT", row, "TOPRIGHT", pad - rim, pad)
     end
     self.flyout:SetSquareTop(not self.up and row == self.rows[1])
     self.flyout:Show()

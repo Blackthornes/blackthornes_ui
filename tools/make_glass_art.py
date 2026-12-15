@@ -18,8 +18,9 @@ What each one is for (see UI/Glass.lua):
   panel and the glow round a gold button, at any blur size.
 - bump_v, bump: a soft bump across a strip and a round one, for the glow
   under a thin gold line and its ends.
-- disc, ring, gem_shade, gem_shine: round gems (close, fold) and the switch knob;
-  gem_shine is the light inside a gem's top.
+- disc, ring, gem_shade, gem_shine, gem_light: round gems (close, fold) and
+  the switch knob; gem_shine is the light inside a gem's top, gem_light the
+  light in its body, over a disc in the rim's color.
 - close_x: the close gem's mark, a bold X.
 - cross: the old, thinner X. Nothing here draws it now, but the five
   addons' glass look reads it by path, so it stays.
@@ -181,6 +182,15 @@ def make_all():
     drop = 2 * 64 / 40.0
     art["gem_shine"] = (64, 64, render(64, 64, lambda x, y: 1.0 if math.hypot(x - 32, y - 32) <= 32
         and math.hypot(x - 32, y - 32 - drop) > 32 else 0.0))
+
+    # The light in a gem's body, laid over the disc in its rim color: full a
+    # little above the middle and gone by 70% of the way to the far corner,
+    # as the mockups' round gems (a radial at 50% 35%).
+    light_x, light_y = 32.0, 0.35 * 64
+    light_reach = 0.7 * math.hypot(32.0, 64 - light_y)
+    art["gem_light"] = (64, 64, render(64, 64, lambda x, y: (
+        1.0 - min(1.0, math.hypot(x - light_x, y - light_y) / light_reach))
+        if math.hypot(x - 32, y - 32) <= 32 else 0.0))
 
     art["gem_shade"] = (64, 64, render(
         64, 64, lambda x, y: 1.0 if math.hypot(x - 32, y - 32) <= 32 else 0.0, shade))
