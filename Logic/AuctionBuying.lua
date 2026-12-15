@@ -16,6 +16,9 @@
 --                never answers calls CancelCommoditiesPurchase.
 --   items        Bid or Buy Now arms Confirm on that button -> PlaceBid with
 --                the bid or the buyout.
+-- After a buy or bid of ours the auctions are asked again. One made
+-- elsewhere (the Bids tab, Tradeskills, the game's window) leaves Buy be,
+-- unless it took an auction Buy shows.
 --
 --   AuctionBuying:Load(row)           -- row from AuctionSearch: itemKey, commodity
 --   AuctionBuying:Rows()              -- commodity: { price, count, mine, auctionID }
@@ -58,6 +61,17 @@ Buying.token = 0
 
 local function Api() return rawget(_G, "C_AuctionHouse") end
 local function TS() return ns.Read and ns.Read.Tradeskills end
+
+local function Now()
+    local clock = rawget(_G, "GetTime")
+    return type(clock) == "function" and clock() or 0
+end
+
+-- Is the Buy tab in view in our window?
+local function InView()
+    local window = ns.AuctionWindow
+    return window ~= nil and window:Showing("buy") == true
+end
 
 local function Call(name, ...)
     local api = Api()
@@ -454,6 +468,7 @@ function Buying:Bid(kind, amount)
         local api = Api()
         api.PlaceBid(row.auctionID, amount)
         NoteSend()
+        self.sentBidAt = Now()
         self.armed = nil
         self.armedAmount, self.armedAuction = nil, nil
         Tell("armed")
@@ -482,6 +497,31 @@ function Buying:Cancel()
     if was then Tell("armed") end
 end
 
+--- A commodity was bought. Only ours (Confirm clicked on Buy) starts the
+--- box over and asks the prices again; a buy made elsewhere (Tradeskills'
+--- lists, Snipe, the game's window) leaves Buy as it is.
+function Buying:OnPurchased()
+    if self.armed == "buying" then self:OnBought() end
+end
+
+--- A bid or buyout went through. The auctions are asked again for one sent
+--- from Buy, or for one on an auction Buy shows; others (the Bids tab,
+--- Snipe, the game's window) leave Buy as it is.
+function Buying:OnBidDone(auctionID)
+    local ours = self.sentBidAt ~= nil and Now() - self.sentBidAt < self.BUY_WAIT
+    self.sentBidAt = nil
+    auctionID = tonumber(auctionID)
+    if not ours and auctionID and InView() then
+        for _, row in ipairs(self.rows) do
+            if row.auctionID == auctionID then
+                ours = true
+                break
+            end
+        end
+    end
+    if ours then self:Reload() end
+end
+
 function Buying:OnBought()
     self.armed = nil
     self.quote = nil
@@ -499,6 +539,7 @@ function Buying:Reset()
     self.picked = nil
     self.quantity = 0
     self.state = nil
+    self.sentBidAt = nil
     ns.Try(function() ns.Gate():Cancel(KEY, true) end)
     ns.Try(function() ns.Gate():Cancel(MORE_KEY, true) end)
 end
@@ -509,7 +550,7 @@ function Buying:OnLoad()
     ns.RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED", function(_, key) Buying:OnItems(key) end)
     ns.RegisterEvent("ITEM_SEARCH_RESULTS_ADDED", function(_, key) Buying:OnItems(key) end)
     ns.RegisterEvent("COMMODITY_PRICE_UPDATED", function(_, unit, total) Buying:OnQuote(unit, total) end)
-    ns.RegisterEvent("COMMODITY_PURCHASE_SUCCEEDED", function() Buying:OnBought() end)
+    ns.RegisterEvent("COMMODITY_PURCHASE_SUCCEEDED", function() Buying:OnPurchased() end)
     ns.RegisterEvent("COMMODITY_PURCHASE_FAILED", function()
         Buying.armed, Buying.quote = nil, nil
         Tell("armed")
@@ -518,8 +559,8 @@ function Buying:OnLoad()
     ns.RegisterEvent("COMMODITY_PRICE_UNAVAILABLE", function()
         if Buying.quote then Buying:Cancel() end
     end)
-    ns.RegisterEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", function() Buying:Reload() end)
-    ns.RegisterEvent("BID_ADDED", function() Buying:Reload() end)
+    ns.RegisterEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", function(_, auctionID) Buying:OnBidDone(auctionID) end)
+    ns.RegisterEvent("BID_ADDED", function(_, auctionID) Buying:OnBidDone(auctionID) end)
     ns.RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", function() Buying:Cancel() end)
     ns.OnAuctionHouseClosed(function() Buying:Reset() end)
     -- The game let a request go: it may have been ours.
