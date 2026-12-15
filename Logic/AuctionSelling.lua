@@ -48,6 +48,11 @@ Selling.WAIT = 3
 -- and asked once more (the game says nothing when one is lost).
 Selling.ANSWER_WAIT = 6
 
+-- How long a listing sent from the form may take to go up and still be
+-- counted as ours. One that goes up later is someone else's: the game
+-- refused ours, or lost it without a word.
+Selling.POSTED_WAIT = 10
+
 local function Api() return rawget(_G, "C_AuctionHouse") end
 
 local function After(seconds, fn)
@@ -359,7 +364,7 @@ function Selling:Post()
         ns.Debug("the game refused the listing:", tostring(needs))
         return false
     end
-    self.posted = { key = item.key, itemID = item.itemID, quantity = quantity, price = price }
+    self.posted = { key = item.key, itemID = item.itemID, quantity = quantity, price = price, at = Now() }
     self.sentAt = Now()
     Tell("posted")
     return true
@@ -412,8 +417,8 @@ function Selling:OnCreated()
     local posted = self.posted
     self.posted = nil
     -- Ours went up: Tradeskills' Potential Sale Total counts it, as it
-    -- counts its own listings.
-    if posted then
+    -- counts its own listings. A listing sent too long ago never went up.
+    if posted and Now() - (posted.at or 0) < self.POSTED_WAIT then
         local ts = TS()
         if ts and ts.NoteListed then ts:NoteListed(posted.itemID, posted.quantity, posted.price) end
     end
@@ -433,8 +438,15 @@ function Selling:OnCreated()
     Tell("bags")
 end
 
+--- The game refused something: a listing of ours on its way is not
+--- counted when the next one goes up. The wheel still waits it out.
+function Selling:OnRefused()
+    self.posted = nil
+end
+
 function Selling:Reset()
     self.sentAt = nil
+    self.posted = nil
     self.token = self.token + 1
     self.item = nil
     self.listings = {}
@@ -454,6 +466,7 @@ function Selling:OnLoad()
         end
     end)
     ns.RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED", function() Selling:OnCreated() end)
+    ns.RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", function() Selling:OnRefused() end)
     ns.RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function() Selling:AskAgain() end)
     ns.RegisterEvent("BAG_UPDATE_DELAYED", function()
         if Selling.item then
