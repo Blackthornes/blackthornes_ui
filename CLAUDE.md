@@ -28,10 +28,12 @@ It never ships: `.pkgmeta` leaves it out of the zip and
   itself for the auction house is closed by its own close for that; and its
   Auction House tab (the drawer's home) is off its auction house row while
   ours is open (2026-12-10).
-- **Keep the folder name and seven pictures as they are.** The five addons'
+- **Keep the folder name and eleven pictures as they are.** The five addons'
   glass look (step two) finds this addon by its folder name
   `Blackthornes_UI` and reads `Media/corner_fill`, `corner_edge10`,
-  `shadow_corner`, `disc`, `ring`, `close_x` and `cross` by path. Never
+  `shadow_corner`, `disc`, `ring`, `close_x`, `cross`, `knob_off` and
+  `knob_on` (their switches' diamond knob), `gem_light` and `gem_shine`
+  (their gems' light, the last four since 2026-12-15) by path. Never
   rename or remove them. The close gem's bold X is `close_x`, drawn at
   `Glass.CLOSE_MARK` of the gem in both addons (the owner's pick,
   2026-12-10).
@@ -39,7 +41,7 @@ It never ships: `.pkgmeta` leaves it out of the zip and
   glass look keeps their panels below the bar while the bar's top is at
   the screen's top. It finds the bar by its frame name
   `BlackthornesUIBar` and hooks its OnShow, OnHide, OnSizeChanged and
-  SetPoint (their `UI/GlassLook.lua`, FILE_VERSION 8; in a fight it
+  SetPoint (their `UI/GlassLook.lua`, FILE_VERSION 9; in a fight it
   leaves a protected window be until the fight ends, 2026-12-15). Never
   rename the frame, turn the bar on and off with Show, Hide or SetShown,
   never by alpha alone, and move it with SetPoint (a drag ends in

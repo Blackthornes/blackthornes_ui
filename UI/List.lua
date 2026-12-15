@@ -227,12 +227,20 @@ function Glass.List(parent, opts)
         for _, col in ipairs(list.columns) do
             local button = CreateFrame("Button", nil, heading)
             button:SetHeight(Z.heading)
-            local text = Glass.Text(button, Z.fontHeading, "accentHi")
+            local text = Glass.Text(button, Z.fontHeading, "label")
             text:SetJustifyH(col.align or "LEFT")
             text:SetText(col.label or "")
             text:SetPoint("LEFT", button, "LEFT", 0, 0)
             text:SetPoint("RIGHT", button, "RIGHT", 0, 0)
             button.text = text
+            -- The heading the list is sorted by is gold with a short gold
+            -- line under its word; the arrow shows only when it runs
+            -- backward.
+            local under = button:CreateTexture(nil, "ARTWORK")
+            Glass.Fill(under, "accent")
+            under:SetHeight(Glass.Px(button, 2))
+            under:Hide()
+            button.under = under
             local arrow = button:CreateTexture(nil, "ARTWORK")
             arrow:SetSize(S(16), S(16))
             Glass.Art(arrow, "arrow_up", "accentHi")
@@ -404,14 +412,10 @@ function Glass.List(parent, opts)
         if not self.headings then return end
         for colKey, button in pairs(self.headings) do
             local on = colKey == key
-            button.arrow:SetShown(on)
-            if on then
-                if self.sortReverse then
-                    button.arrow:SetTexCoord(0, 1, 1, 0)
-                else
-                    button.arrow:SetTexCoord(0, 1, 0, 1)
-                end
-            end
+            button.arrow:SetShown(on and self.sortReverse)
+            button.arrow:SetTexCoord(0, 1, 1, 0)
+            button.under:SetShown(on)
+            button.text:SetTextColor(Theme.Unpack(on and "accentHi" or "label"))
         end
         self:LayoutHeadings()
     end
@@ -444,14 +448,20 @@ function Glass.List(parent, opts)
             button.text:ClearAllPoints()
             button.text:SetPoint("LEFT", button, "LEFT", 0, 0)
             local textWidth = button.text:GetStringWidth() or 0
+            local under = button.under
+            under:ClearAllPoints()
+            under:SetWidth(math.max(1, math.min(textWidth, spot.right - spot.left)))
+            local foot = -(Z.fontHeading / 2 + S(6))
             if (col.align or "LEFT") == "RIGHT" then
                 -- The arrow follows the word: the word stands in for it.
                 local room = button.arrow:IsShown() and (S(16) + S(8)) or 0
                 button.text:SetPoint("RIGHT", button, "RIGHT", -room, 0)
                 button.arrow:SetPoint("RIGHT", button, "RIGHT", 0, 0)
+                under:SetPoint("TOPRIGHT", button, "RIGHT", -room, foot)
             else
                 button.text:SetPoint("RIGHT", button, "RIGHT", 0, 0)
                 button.arrow:SetPoint("LEFT", button, "LEFT", textWidth + S(8), 0)
+                under:SetPoint("TOPLEFT", button, "LEFT", 0, foot)
             end
         end
     end

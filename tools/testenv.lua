@@ -510,9 +510,10 @@ function Object:SetColorTexture(r, g, b, a)
     self._texture = nil
     self._gradient = nil
 end
-function Object:SetTexture(path)
+function Object:SetTexture(path, wrapH, wrapV)
     self._texture = path
     self._color = nil
+    self._wrap = (wrapH or wrapV) and { wrapH, wrapV } or nil
 end
 function Object:GetTexture() return self._texture end
 function Object:SetAtlas(atlas) self._atlas = atlas end

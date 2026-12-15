@@ -49,16 +49,44 @@ local function White(alpha) return { WHITE, WHITE, WHITE, alpha } end
 local function Black(alpha) return { BLACK, BLACK, BLACK, alpha } end
 
 Theme.colors = {
-    -- The glass body: a top-to-bottom gradient through a middle stop at 55%.
-    bodyTop = RGB(30, 35, 43),
-    bodyMid = RGB(13, 16, 20),
-    bodyBottom = RGB(9, 11, 14),
+    -- The glass body (the new look, 2026-12-15): a neutral smoke, so the
+    -- gold reads as metal set in it, lighter at the top. A top-to-bottom
+    -- gradient through a middle stop at 45%, with a light band at the top
+    -- (lightBand to lightBandMid over bandTall, gone by bandFade).
+    bodyTop = RGB(46, 48, 52),
+    bodyMid = RGB(22, 23, 26),
+    bodyBottom = RGB(13, 14, 16),
     -- Panels and drop-downs; big windows (the auction house) are less
     -- see-through so their words stay easy to read.
     bodyAlpha = 0.88,
     bodyMidAlpha = 0.86,
-    bigAlpha = 0.95,
+    bigAlpha = 0.93,
     bigMidAlpha = 0.94,
+    bigBottomAlpha = 0.95,
+    lightBand = White(0.075),
+    lightBandMid = White(0.03),
+    topLight = White(0.25),     -- the bright line along the glass's top
+    grain = White(1),           -- the grain's own specks carry their strength
+
+    -- The rim: thin gold metal round the glass, bright at the top and
+    -- darker down the sides, then a dark line inside it.
+    rimTop = RGB(246, 218, 146, 0.95),
+    rimUpper = RGB(214, 172, 86, 0.70),
+    rimMid = RGB(160, 124, 58, 0.50),
+    rimBottom = RGB(96, 74, 34, 0.60),
+    rimDark = Black(0.70),
+    -- Under the rim: the shade the mockups' shadow laid under the whole
+    -- window, faint at the top and deeper toward the foot, so the rim keeps
+    -- its bronze over a bright world. The cut corners at the foot hold a
+    -- little of it too.
+    rimBackingTop = Black(0.15),
+    rimBackingMid = Black(0.40),
+    rimBackingBottom = Black(0.45),
+    cutShade = Black(0.18),     -- as dark as the shadow beside it
+
+    -- Lines cut into the glass: a dark line over a faint light one.
+    etchDark = Black(0.62),
+    etchLight = RGB(255, 245, 225, 0.07),
 
     edge = White(0.13),         -- the thin bright edge
     edgeInner = White(0.12),    -- a line just inside the top edge
@@ -69,14 +97,15 @@ Theme.colors = {
     accent = Hex("#E6BC5C"),    -- gold
     accentHi = Hex("#FFE2A0"),  -- bright gold: picked tabs, the main button's words
 
-    text = Hex("#EEF1F4"),      -- values
-    muted = Hex("#8E99A6"),     -- second words
-    label = Hex("#C9D0D7"),     -- form labels and the category list
-    subLabel = Hex("#AEB7C1"),  -- subcategories
-    tab = Hex("#8E99A6"),       -- a tab not picked
-    good = Hex("#55E08F"),
+    text = Hex("#ECE7DE"),      -- values
+    muted = Hex("#9C968B"),     -- second words
+    label = Hex("#CDC6BA"),     -- form labels and the category list
+    subLabel = Hex("#B3AC9F"),  -- subcategories
+    tab = Hex("#9C968B"),       -- a tab not picked
+    good = Hex("#5FD68A"),
     bad = Hex("#FF6B5E"),
     warn = Hex("#FFB25C"),      -- a hold or a wait (Tradeskills' notes)
+    waiting = Hex("#E0B25E"),   -- "Waiting" under a row
 
     -- Money numbers, beside the game's own coin icons.
     gold = Hex("#FFD86B"),
@@ -95,19 +124,26 @@ Theme.colors = {
     xpBack = White(0.06),
     rested = RGB(150, 170, 255, 0.45),
 
-    -- Lists.
-    rowAlt = White(0.022),      -- every other row
-    rowLine = White(0.05),      -- the line under each row
-    rowHover = White(0.06),     -- under the mouse, with a gold edge
+    -- Lists. Rows lie on the glass: every other one a touch lighter, a
+    -- dark line under each; the one under the mouse only lighter; the
+    -- picked one a bronze wash with a gold left edge.
+    rowAlt = RGB(255, 245, 225, 0.022),
+    rowLine = Black(0.32),
+    rowHover = RGB(255, 245, 225, 0.05),
     rowHoverEdge = { 230 / 255, 188 / 255, 92 / 255, 0.35 },
-    rowPickedFrom = { 230 / 255, 188 / 255, 92 / 255, 0.24 },
-    rowPickedTo = { 230 / 255, 188 / 255, 92 / 255, 0.04 },
+    rowPickedFrom = RGB(122, 90, 46, 0.46),
+    rowPickedMid = RGB(122, 90, 46, 0.22),
+    rowPickedTo = RGB(122, 90, 46, 0.12),
+    rowPickedShine = RGB(255, 226, 160, 0.12),
+    rowPickedShade = Black(0.35),
+    pickedEdgeTop = Hex("#F2D48C"),
+    pickedEdgeBottom = Hex("#B8913F"),
     headingLine = { 230 / 255, 188 / 255, 92 / 255, 0.30 },
     pane = White(0.03),
     paneEdge = White(0.07),
-    scrollThumb = White(0.22),
-    scrollThumbHover = White(0.40),
-    scrollTrack = White(0.05),
+    scrollThumb = RGB(255, 245, 225, 0.20),
+    scrollThumbHover = RGB(255, 245, 225, 0.36),
+    scrollTrack = Black(0.45),
     iconEdge = White(0.18),     -- the 1 px edge round an item icon
 
     -- The price graph on the Sell tab: a dark well like the price boxes,
@@ -123,33 +159,69 @@ Theme.colors = {
     graphDot = RGB(8, 10, 13, 1),
     graphDash = { 230 / 255, 188 / 255, 92 / 255, 0.84 },
 
-    -- Buttons and boxes. Bronze Plate in glass: a solid dark face so the
-    -- gold words read over see-through glass too, the main one bronze (the
-    -- same faces as the five addons' UI/GlassLook.lua).
-    plateTop = RGB(38, 42, 48, 0.94),
-    plateBottom = RGB(20, 23, 28, 0.94),
-    bronzeTop = RGB(74, 62, 37, 0.96),
-    bronzeBottom = RGB(33, 29, 21, 0.96),
-    bronzeLitTop = RGB(96, 80, 46, 0.96),
-    bronzeLitBottom = RGB(44, 38, 26, 0.96),
-    bronzeEdge = { 230 / 255, 188 / 255, 92 / 255, 0.55 },
-    bronzeShine = { 255 / 255, 226 / 255, 160 / 255, 0.18 },  -- the light inside its top edge
-    buttonEdge = White(0.16),
-    pickedTop = { 230 / 255, 188 / 255, 92 / 255, 0.35 },
-    pickedBottom = { 230 / 255, 188 / 255, 92 / 255, 0.12 },
-    pickedEdge = { 230 / 255, 188 / 255, 92 / 255, 0.8 },
-    input = Black(0.38),
+    -- Buttons: square Bronze Plate with a bevel lit from above (the new
+    -- look, 2026-12-15). A dark metal face in a thin gold edge with gold
+    -- words; the main one and the picked one bronze, never bright gold.
+    plateTop = RGB(58, 59, 62, 0.97),
+    plateBottom = RGB(27, 28, 30, 0.97),
+    plateLitTop = RGB(70, 71, 74, 0.97),
+    plateLitBottom = RGB(34, 35, 37, 0.97),
+    plateDownTop = RGB(20, 20, 22, 0.98),
+    plateDownBottom = RGB(34, 34, 36, 0.98),
+    bronzeTop = Hex("#8A6633"),
+    bronzeMid = Hex("#7A5A2E"),
+    bronzeBottom = Hex("#3A2A14"),
+    bronzeLitTop = Hex("#9A7440"),
+    bronzeLitMid = Hex("#88663A"),
+    bronzeLitBottom = Hex("#46321A"),
+    bronzeEdge = RGB(240, 204, 118, 0.85),
+    bronzeShine = RGB(255, 230, 170, 0.55),  -- the light inside its top edge
+    buttonEdge = { 230 / 255, 188 / 255, 92 / 255, 0.38 },
+    buttonEdgeLit = RGB(240, 204, 118, 0.75),
+    bevelLight = White(0.13),
+    bevelDark = Black(0.55),
+    pickedTop = Hex("#7A5A2E"),
+    pickedBottom = Hex("#3A2A14"),
+    pickedEdge = RGB(240, 204, 118, 0.85),
+    pickedShine = RGB(255, 230, 170, 0.45),
+    mainText = Hex("#FFF1CC"),  -- words on bronze
+    downText = Hex("#CDA650"),  -- words on a button held down
+
+    -- Boxes, sunk into the glass: no outline, a shade inside the top, a
+    -- faint light along the bottom, and a gold line under the one in use.
+    input = Black(0.46),
+    inputShade = Black(0.6),
+    inputLight = RGB(255, 245, 225, 0.07),
+    inputFocusEnd = { 230 / 255, 188 / 255, 92 / 255, 0.2 },
+    inputFocus = RGB(242, 212, 140, 0.95),
     inputEdge = White(0.13),
-    inputFocus = { 230 / 255, 188 / 255, 92 / 255, 0.75 },
     inputRing = { 230 / 255, 188 / 255, 92 / 255, 0.12 },
-    inputShade = Black(0.4),
+
+    -- Switches: a groove, gold filled up to the knob when on.
+    groove = White(0.13),
+    grooveShade = Black(0.6),
+    grooveLight = White(0.10),
+    switchFillFrom = RGB(166, 128, 56, 0.55),
+    switchFillTo = RGB(242, 212, 140, 0.95),
+
+    -- Tabs: the picked one's short gold bar.
+    tabBarTop = Hex("#FFE7A8"),
+    tabBarBottom = Hex("#C9A04A"),
+    tabBarShade = Black(0.5),
 
     -- The close and fold gems. The close gem is a calm red with no edge of
-    -- its own; under the mouse it takes a gold one.
-    closeFill = RGB(168, 62, 54, 0.92),
+    -- its own; under the mouse it takes a gold one. Each is a disc in its
+    -- rim's color with the light in its body over it (gem_light), as the
+    -- mockups' round gems: lit a little above the middle, darker at the rim.
+    closeRim = Hex("#8E3329"),
+    closeLight = Hex("#C2584C"),
     closeEdge = RGB(168, 62, 54, 0),
-    foldFill = White(0.06),
-    foldEdge = White(0.2),
+    closeOutline = Black(0.55),     -- a dark ring round the close gem
+    closeShine = RGB(255, 220, 200, 0.25),  -- the light inside its top
+    foldRim = White(0.03),
+    foldLight = White(0.07),
+    foldEdge = RGB(255, 245, 225, 0.18),
+    foldShine = White(0.10),
     gemMark = Hex("#EEF1F4"),
     foldMark = Hex("#CFD6DC"),
 
@@ -200,21 +272,38 @@ Theme.sizes = {
     menuIcon = S(26),
     menuArrow = S(16),
     menuGap = S(8),
+    popPad = S(10),         -- rows in a pop-up keep this far in from its rim
 
     -- Settings.
     settingsWidth = S(820),
     pickHeight = S(40),     -- a choice of short words on a Settings row
     pickGap = S(8),
     switchRow = S(54),
-    switchWidth = S(64),
-    switchHeight = S(32),
-    switchKnob = S(24),
+    switchWidth = S(62),    -- the groove's length
+    switchHeight = S(30),
+    switchKnob = S(40),     -- the diamond's art square (the diamond is 31 tip to tip)
+    groove = S(10),
+    grooveFill = S(6),
+    knobOff = S(13),        -- the diamond's middle from the groove's left end, off
+    knobOn = S(49),         -- and on
     windowPad = S(28),
     titleTop = S(20),
     pickedLine = S(2),
     pickedInset = S(10),
 
-    -- Panels.
+    -- Panels: cut corners in a thin gold rim, then a dark line, then the
+    -- glass (the new look, 2026-12-15).
+    cut = S(16),            -- a big window's corner, cut on the slant
+    cutSmall = S(12),       -- a drop-down's or pop-up's
+    rim = S(2),             -- the gold rim, and the dark line inside it
+    rimFade = S(60),        -- the rim dims from bright gold over this
+    bandTall = S(40),       -- the light band at the glass's top
+    bandFade = S(160),      -- and where it is gone
+    topLight = S(2),        -- the bright line along the glass's top
+    etch = S(4),            -- a line cut into the glass, dark over light
+    buttonEdge = S(2),
+    bevel = S(2),
+    inputLine = S(3),       -- the gold line under a box in use
     radius = S(10),
     radiusSmall = S(7),
     sheen = S(120),
@@ -231,10 +320,13 @@ Theme.sizes = {
     input = S(52),
     inputPad = S(18),
     gem = S(40),
+    foldDash = S(16),       -- the dash on the fold gem (3 pixels tall)
     scrollWidth = S(14),    -- the thumb you see
     scrollLane = S(36),     -- the lane it runs in, all of it a grab
-    pickedEdge = S(3),
-    tabLine = S(3),
+    pickedEdge = S(4),
+    tabLine = S(4),
+    tabLinePad = S(8),      -- the picked tab's bar reaches this past its word
+    tabLineGap = S(16),     -- from the word's foot down to the bar
 }
 
 --- r, g, b, a of a color key. An unknown key is white, so a typo shows.

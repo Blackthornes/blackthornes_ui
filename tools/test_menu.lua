@@ -74,7 +74,7 @@ local fl = Labels(Menu.flyoutRows)
 suite.check("the flyout lists Farmer's windows", fl:find("^Search,Rankings,Grind") ~= nil, fl)
 suite.check("the hovered row stays lit", farmer.isPicked == true)
 local fl1 = env.Rect(Menu.flyout)
-suite.near("the flyout sits right of the menu, a pixel apart", fl1, ml + mw + ns.Glass.Pixel(Menu.frame), 0.01)
+suite.near("the flyout's left rim lies on the menu's right one", fl1, ml + mw - ns.Glass.Px(Menu.frame, 2), 0.01)
 calls = {}
 local first = Menu.flyoutRows[1]
 first:GetScript("OnClick")(first, "LeftButton")
