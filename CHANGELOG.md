@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.3.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Blizzard AH:** a new button in the top row of our auction house window. Click it to use the game's auction house in its place.
+- **Blackthornes UI:** a new button in the game's auction house window, left of its close button. Click it to go back to ours.
+- **Your pick is kept:** both buttons work like "Use the Game's Auction House:" on the Settings page, and the switch follows them.
+
 ## 1.2.0
 
 For WoW: Forever (interface 16001). Restart the game after updating; `/reload` is not enough this time.

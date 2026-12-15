@@ -21,6 +21,12 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.3.0
+
+- A Blizzard AH button in our auction house window takes you to the game's auction house.
+- A Blackthornes UI button in the game's auction house window brings you back to ours.
+- The window you pick is the one that opens next time.
+
 ## 1.2.0
 
 - Unlock Bar lets you drag the bar anywhere, even onto a second screen, and make it longer or shorter.
