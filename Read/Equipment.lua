@@ -62,8 +62,10 @@ Readouts.Register({
         local v = Equipment:Values()
         local n = v and v.upgrades
         if not n or n <= 0 then return nil end
-        return Theme.Paint("good", n == 1 and L["1 upgrade"] or L.Format("%d upgrades", n))
+        if n == 1 then return Readouts.Number(L["1 upgrade"], "good") end
+        return Readouts.Format("%d upgrades", Theme.Paint("good", n))
     end,
+    window = function() return Read.Field(G, "MyGear.page") end,
     hover = function() return Words("My Gear") end,
     click = function() Equipment:Open("gear") end,
     events = { "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "ACTIVE_TALENT_GROUP_CHANGED" },

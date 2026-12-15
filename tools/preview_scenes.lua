@@ -120,6 +120,47 @@ scenes.bar = {
     end,
 }
 
+-- The bar's new look (2026-12-15), with the new mockup's numbers: run with
+-- --mockups set to the bui-look-ideas mockups. Its world is that mockup's
+-- own with the old bar painted out as the mockup did
+-- (Docs/renders/bui-look-build/bar-bg.png in the project files).
+scenes.barlook = {
+    mockup = "1-bar.png",
+    crop = { 0, 0, 3300, 80 },
+    stack = true,
+    background = "../../renders/bui-look-build/bar-bg.png",
+    build = function(env)
+        local ns = env.Load(nil, { before = function()
+            Sisters(env)
+            -- The mockup's parts sit on its whole 3150 pixel bar; ours on
+            -- the bar less its fading end, so they are scaled to land on
+            -- the same pixels.
+            local scale = 3150 / (3150 - 220)
+            env.xp, env.xpMax = math.floor(43 * scale + 0.5), 1000
+            _G.GetXPExhaustion = function() return math.floor(441 * scale + 0.5) end
+            _G.BlackthornesFarmer.TrackerUI.PerHour = function() return nil end
+            _G.BlackthornesFarmer.XP.Summary = function()
+                return { level = 51, cap = 60, toLevel = 15 * 3600 + 7 * 60, readyXP = math.floor(69 * scale + 0.5) }
+            end
+            _G.BlackthornesTS.GoldGoal = { Total = function() return 1880000, 3 end, Today = function() return 250000 end }
+            _G.BlackthornesTS.Queue = { Count = function() return 6 end }
+            _G.BlackthornesEquipment = nil
+        end })
+        ns.Sold:Add(17)
+        local k = K(env)
+        ns.Bar.frame:ClearAllPoints()
+        ns.Bar.frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+        ns.Bar.frame:SetWidth(3150 / k)
+        -- Kills & Loot's panel is open.
+        local panel = CreateFrame("Frame", nil, UIParent)
+        panel:Show()
+        _G.BlackthornesFarmer.TrackerUI.frame = panel
+        ns.XPLine:Update()
+        ns.Readouts:RefreshAll()
+        env.RunTimers(1)
+    end,
+}
+
 -- The same bar over a night scene from the game (pass --night PATH), where
 -- dark glass on a dark world must still read as glass.
 scenes.barnight = {

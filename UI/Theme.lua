@@ -112,17 +112,28 @@ Theme.colors = {
     silver = Hex("#E3E6EA"),
     copper = Hex("#F0A068"),
 
-    -- The bar along the top of the screen.
-    barTop = RGB(26, 31, 38, 0.86),
-    barBottom = RGB(9, 11, 14, 0.74),
-    barSheen = White(0.11),
-    barTopLine = White(0.30),   -- the lit hairline along the top
-    barGlow = { 230 / 255, 188 / 255, 92 / 255, 0.16 },
-    barShadow = { 0, 0, 0, 0.45 },  -- the soft shadow under the bar  -- the gold edge's light in the glass
-    barDivider = White(0.12),
+    -- The bar along the top of the screen (the new look, 2026-12-15): a
+    -- neutral smoke lighter at the top, a dark line under it and the XP
+    -- line's dark track below that.
+    barTop = RGB(50, 52, 56, 0.86),
+    barBottom = RGB(20, 21, 23, 0.82),
+    barSheen = White(0.07),
+    barBase = Black(0.75),      -- the dark line between the glass and the XP line
+    barWords = Hex("#A39D92"),  -- a readout's words; its numbers are white
     barUnlocked = Hex("#E6BC5C", 0.06),  -- the faint gold wash over the unlocked bar
     xpBack = White(0.06),
-    rested = RGB(150, 170, 255, 0.45),
+    xpTrack = Black(0.62),
+    -- Earned XP, and the short line under a readout whose window is open:
+    -- light gold at the top (or left), deep gold at the bottom (or right).
+    goldLight = Hex("#FFE7A8"),
+    goldDeep = Hex("#C9A04A"),
+    -- XP from quests ready to hand in: the same gold, dimmer, striped.
+    readyTop = RGB(255, 231, 168, 0.48),
+    readyBottom = RGB(201, 160, 74, 0.40),
+    readyStripe = RGB(255, 240, 200, 0.22),
+    rested = RGB(40, 110, 235, 0.62),   -- the game's own rested blue
+    xpTick = Black(0.70),
+    xpTip = Hex("#FFF6DC"),     -- where earned XP ends
 
     -- Lists. Rows lie on the glass: every other one a touch lighter, a
     -- dark line under each; the one under the mouse only lighter; the
@@ -242,17 +253,25 @@ Theme.sizes = {
 
     -- The bar.
     bar = S(56),
-    barSheen = S(30),
-    barGlow = S(22),        -- how far the gold edge's light rises
-    barShadow = S(16),      -- how far the shadow under the bar reaches
-    barFade = S(180),       -- the right end fades out over this width
+    barBody = S(48),        -- the glass, over the dark line and the XP line
+    barBase = S(2),         -- the dark line under the glass
+    barSheen = S(26),
+    barFade = S(220),       -- the right end fades out over this width
     emblemCell = S(56),
     emblem = S(30),
     readoutPad = S(22),
-    readoutGap = S(8),      -- between a number and its second words
-    groupPad = S(6),
-    dividerInset = S(14),
-    xpLine = S(3),
+    stripLead = S(6),       -- from the emblem's cell to the first readout
+    readoutGap = S(8),      -- between gold today's number and the rest
+    groupPad = S(24),       -- the room a line between groups takes
+    dividerLead = S(10),    -- from the last readout's end to that line
+    dividerTop = S(15),
+    divider = S(24),        -- the line's height
+    openLine = S(2),        -- the gold line under an open window's readout
+    openLineTop = S(42),    -- from the bar's top
+    xpLine = S(6),
+    xpTick = S(2),
+    xpTipWidth = S(4),
+    xpTipHeight = S(8),
     -- The bar, unlocked (Unlock Bar:).
     barOutline = S(2),      -- the gold line round it
     barSnap = S(12),        -- let go this close to the top, it lines up with it

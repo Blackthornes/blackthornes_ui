@@ -19,7 +19,7 @@
 --
 -- The five addons' glass look keeps their windows below the bar only while
 -- the bar's top is at the screen's top, and hears the bar's SetPoint, so
--- they follow it each time it moves (their UI/GlassLook.lua, FILE_VERSION 7).
+-- they follow it each time it moves (their UI/GlassLook.lua, FILE_VERSION 9).
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -58,16 +58,54 @@ local function Parent()
     return rawget(_G, "UIParent")
 end
 
---- One slice of the bar's glass: the body gradient and the sheen over its
---- top, both at `scale` of their usual strength.
-local function Slice(frame, scale)
-    local C = Theme.colors
-    local body = frame:CreateTexture(nil, "BACKGROUND", nil, 0)
-    Glass.Vertical(body, "barTop", "barBottom", C.barTop[4] * scale, C.barBottom[4] * scale)
-    local sheen = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
-    Glass.Vertical(sheen, "barSheen", "barSheen", C.barSheen[4] * scale, 0)
-    sheen:SetHeight(Z.barSheen)
-    return body, sheen
+-- A piece of the bar that fades out at the right end: `paint(texture)`
+-- colors the full-strength part; the part over the last barFade is the
+-- same paint on the fading texture. Returns both.
+local function Piece(frame, layer, sublevel, paint, fadePaint)
+    local full = frame:CreateTexture(nil, layer, nil, sublevel)
+    paint(full)
+    local fade = frame:CreateTexture(nil, layer, nil, sublevel)
+    fadePaint(fade)
+    full:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    full:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -Z.barFade, 0)
+    fade:SetPoint("TOPLEFT", full, "TOPRIGHT", 0, 0)
+    fade:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    return full, fade
+end
+
+-- The grain over the glass, one texel to a screen pixel, in two pieces: the
+-- body at full strength and the fading end, its alpha falling to nothing.
+-- The tiling runs on across the two, so they meet without a seam.
+local function Grain(frame)
+    local MEDIA = Theme.MEDIA
+    local r, g, b, a = Glass.Color("grain")
+    local body = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+    local fade = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+    for _, tex in ipairs({ body, fade }) do
+        tex:SetTexture(MEDIA .. "grain", "REPEAT", "REPEAT")
+        tex:SetVertexColor(r, g, b, a)
+    end
+    local maker = rawget(_G, "CreateColor")
+    if type(maker) == "function" then
+        pcall(fade.SetGradient, fade, "HORIZONTAL", maker(r, g, b, a), maker(r, g, b, 0))
+    end
+    local function Layout()
+        local px = Glass.Pixel(frame)
+        local unit = px * 128
+        local width = math.max(0, (frame:GetWidth() or 0) - Z.barFade)
+        local height = Z.barBody
+        body:ClearAllPoints()
+        body:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+        body:SetSize(math.max(0.01, width), height)
+        body:SetTexCoord(0, width / unit, 0, height / unit)
+        fade:ClearAllPoints()
+        fade:SetPoint("TOPLEFT", frame, "TOPLEFT", width, 0)
+        fade:SetSize(Z.barFade, height)
+        fade:SetTexCoord(width / unit, (width + Z.barFade) / unit, 0, height / unit)
+    end
+    frame:HookScript("OnSizeChanged", Layout)
+    Layout()
+    return { body, fade }
 end
 
 function Bar:Build()
@@ -78,71 +116,41 @@ function Bar:Build()
     frame:SetPoint("TOPLEFT", Parent(), "TOPLEFT", 0, 0)
     frame:SetWidth(Z.bar * 10)
     self.frame = frame
-
-    -- The glass, full strength up to the fading end.
-    local body, sheen = Slice(frame, 1)
-    body:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    body:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -Z.barFade, 0)
-    sheen:SetPoint("TOPLEFT", body, "TOPLEFT", 0, 0)
-    sheen:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, 0)
-    self.body, self.sheen = body, sheen
-
-    -- The right end fades out in a straight line: the same glass on a
-    -- texture whose alpha falls to nothing.
     local C = Theme.colors
-    local fade = frame:CreateTexture(nil, "BACKGROUND", nil, 0)
-    Glass.VerticalOn(fade, "fade_right", "barTop", "barBottom", C.barTop[4], C.barBottom[4])
-    fade:SetPoint("TOPLEFT", body, "TOPRIGHT", 0, 0)
-    fade:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-    local fadeSheen = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
-    Glass.VerticalOn(fadeSheen, "fade_right", "barSheen", "barSheen", C.barSheen[4], 0)
-    fadeSheen:SetPoint("TOPLEFT", fade, "TOPLEFT", 0, 0)
-    fadeSheen:SetPoint("TOPRIGHT", fade, "TOPRIGHT", 0, 0)
+
+    -- The glass: smoke lighter at the top, a faint grain, a sheen over its
+    -- top. It stops above the dark line and the XP line, and its right end
+    -- fades out in a straight line (the same paint on a texture whose
+    -- alpha falls to nothing).
+    local body, fade = Piece(frame, "BACKGROUND", 0,
+        function(tex) Glass.Vertical(tex, "barTop", "barBottom") end,
+        function(tex) Glass.VerticalOn(tex, "fade_right", "barTop", "barBottom", C.barTop[4], C.barBottom[4]) end)
+    body:SetHeight(Z.barBody)
+    fade:SetHeight(Z.barBody)
+    self.grain = Grain(frame)
+    local sheen, fadeSheen = Piece(frame, "BACKGROUND", 2,
+        function(tex) Glass.Vertical(tex, "barSheen", "barSheen", C.barSheen[4], 0) end,
+        function(tex) Glass.VerticalOn(tex, "fade_right", "barSheen", "barSheen", C.barSheen[4], 0) end)
+    sheen:SetHeight(Z.barSheen)
     fadeSheen:SetHeight(Z.barSheen)
+    self.body, self.sheen = body, sheen
     self.fade = { fade, fadeSheen }
 
-    -- The gold line along the bottom: bright at the left, faint by the end.
-    local px = Glass.Pixel(frame)
-    local function EdgePiece(leftAlpha, rightAlpha)
-        local tex = frame:CreateTexture(nil, "BORDER", nil, 2)
-        tex:SetHeight(px)
-        Glass.Horizontal(tex, "accent", "accent", leftAlpha, rightAlpha)
-        return tex
+    -- A dark line under the glass, so the bar keeps its edge over a bright
+    -- world. The XP line's dark track sits under it (UI/XPLine.lua).
+    local base, fadeBase = Piece(frame, "BORDER", 0,
+        function(tex) Glass.Fill(tex, "barBase") end,
+        function(tex) Glass.Art(tex, "fade_right", "barBase") end)
+    local line = Glass.Px(frame, 2)
+    for _, tex in ipairs({ base, fadeBase }) do
+        tex:ClearAllPoints()
+        tex:SetHeight(line)
     end
-    local e1, e2, e3 = EdgePiece(0.9, 0.35), EdgePiece(0.35, 0.14), EdgePiece(0.14, 0)
-    e1:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
-    e2:SetPoint("BOTTOMLEFT", e1, "BOTTOMRIGHT", 0, 0)
-    e2:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", 0, 0)
-    e3:SetPoint("BOTTOMLEFT", body, "BOTTOMRIGHT", 0, 0)
-    e3:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-    self.edge = { e1, e2, e3 }
-    local function FitEdge()
-        local width = frame:GetWidth() or 0
-        e1:SetWidth(math.max(px, width * 0.6))
-    end
-    frame:HookScript("OnSizeChanged", FitEdge)
-    FitEdge()
-
-    -- Light in the glass, so it reads as glass over a dark world too: a
-    -- lit hairline along the top and the gold edge's light rising into the
-    -- bottom, both brightest at the left and gone at the right end.
-    local topLine = frame:CreateTexture(nil, "BORDER", nil, 1)
-    Glass.VerticalOn(topLine, "fade_right", "barTopLine", "barTopLine")
-    topLine:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    topLine:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-    topLine:SetHeight(px)
-    local glow = frame:CreateTexture(nil, "BACKGROUND", nil, 2)
-    Glass.VerticalOn(glow, "fade_right", "barGlow", "barGlow", 0, C.barGlow[4])
-    glow:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
-    glow:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-    glow:SetHeight(Z.barGlow)
-    -- A short soft shadow under the bar, so it sits above the world.
-    local shadow = frame:CreateTexture(nil, "BACKGROUND", nil, -1)
-    Glass.VerticalOn(shadow, "fade_right", "barShadow", "barShadow", C.barShadow[4], 0)
-    shadow:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, 0)
-    shadow:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-    shadow:SetHeight(Z.barShadow)
-    self.topLine, self.glow, self.shadow = topLine, glow, shadow
+    base:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -Z.barBody)
+    base:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -Z.barFade, -Z.barBody)
+    fadeBase:SetPoint("TOPLEFT", base, "TOPRIGHT", 0, 0)
+    fadeBase:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -Z.barBody)
+    self.base = { base, fadeBase }
 
     -- The emblem at the left end, the readouts' strip right of it.
     local emblem = Glass.Emblem(frame, Z.emblemCell)

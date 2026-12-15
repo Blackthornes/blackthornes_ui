@@ -45,7 +45,9 @@ suite.check("Tradeskills' read file loads", type(TS) == "table")
 local function Text(key)
     local w = Readouts.widgets[key]
     if not (w and w:IsVisible()) then return nil end
-    return env.Plain(w.text._text)
+    local text = env.Plain(w.text._text)
+    if w.tail and w.tail:IsShown() then text = text .. " " .. env.Plain(w.tail._text) end
+    return text
 end
 local function Refresh()
     Readouts:RefreshAll()
@@ -58,8 +60,12 @@ suite.check("nothing made today: gold alone", Text("tradeskills.gold") == "159g"
 today = -52000
 Refresh()
 suite.check("gold spent today", Text("tradeskills.gold") == "159g -5g today", Text("tradeskills.gold"))
-local raw = Readouts.widgets["tradeskills.gold"].text._text
+local raw = Readouts.widgets["tradeskills.gold"].tail._text
 suite.check("spent is in red", raw:find(ns.Theme.Code("bad"), 1, true) ~= nil)
+local goldW = Readouts.widgets["tradeskills.gold"]
+suite.check("gold today leads, one size up", Readouts.defs["tradeskills.gold"].big == true
+    and goldW.text._fontSize == ns.Theme.sizes.fontBig, goldW.text._fontSize)
+suite.check("what you made today stays the bar's size", goldW.tail._fontSize == ns.Theme.sizes.font, goldW.tail._fontSize)
 today = 4500
 Refresh()
 suite.check("under a gold today shows silver", Text("tradeskills.gold") == "159g +45s today", Text("tradeskills.gold"))

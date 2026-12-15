@@ -1,12 +1,18 @@
 --------------------------------------------------------------------------------
 -- Readouts: the numbers on the bar, one per Register(def).
 --
--- def = { key, group, order, read = fn() -> text|nil, hover = fn() -> text,
---         click = fn(button), events = { "EVENT", ... }, big = bool,
---         calm = bool (its read is heavy: never in a fight, read after) }
+-- def = { key, group, order, read = fn() -> text|nil, tail|nil,
+--         hover = fn() -> text, click = fn(button), events = { "EVENT", ... },
+--         big = bool (one size up: gold today leads; its tail, the rest of
+--         its words, stays the bar's size), window = fn() -> frame|nil (the
+--         window its click opens: while shown, a short gold line runs under
+--         the readout), calm = bool (its read is heavy: never in a fight,
+--         read after) }
 --
--- Groups run farmer, tradeskills, equipment, pets, butler, each after a thin
--- line. A readout whose read gives nil or raises is hidden and the rest
+-- A readout's words are the bar's muted color; its numbers are painted
+-- white (Readouts.Format, Readouts.Number). Groups run farmer, tradeskills,
+-- equipment, pets, butler, each after the first behind a line cut into the
+-- glass. A readout whose read gives nil or raises is hidden and the rest
 -- close up. When they don't all fit, they drop from the right. Each one is
 -- read again on its events, a burst folded into one read, and the strip is
 -- laid out again only when a readout's width or shown state moved.
@@ -15,8 +21,25 @@
 local ADDON, ns = ...
 
 local Readouts = ns.NewModule("Readouts")
-local Theme, Glass = ns.Theme, ns.Glass
+local Theme, Glass, L = ns.Theme, ns.Glass, ns.L
 local Z = Theme.sizes
+
+--- The translation of `key` with the values put in, as L.Format does, but
+--- every value taken as words, so a number can come painted:
+--- Readouts.Format("%d to craft", Theme.Paint("text", 6)).
+function Readouts.Format(key, ...)
+    local text = L[key]:gsub("%%%%", "\001"):gsub("(%%%d*%$?)d", "%1s"):gsub("\001", "%%%%")
+    local values = { ... }
+    for i = 1, select("#", ...) do values[i] = tostring(values[i]) end
+    return L.Format(text, unpack(values, 1, select("#", ...)))
+end
+
+--- `text` with its first number painted in `colorKey` (white when nil):
+--- "1 job" with the 1 white.
+function Readouts.Number(text, colorKey)
+    if type(text) ~= "string" then return text end
+    return (text:gsub("%d+", function(digits) return Theme.Paint(colorKey or "text", digits) end, 1))
+end
 
 Readouts.GROUPS = { "farmer", "tradeskills", "equipment", "pets", "butler" }
 local GROUP_INDEX = {}
@@ -39,12 +62,14 @@ local function Sort()
 end
 
 --- Which readouts fit: `items` in bar order, each { key, group, width }.
---- Each group takes `dividerWidth` before its first readout. Keeps them in
---- order and stops at the first that doesn't fit. Returns the kept keys.
-function Readouts.Layout(items, room, dividerWidth)
+--- Each group after the first takes `dividerWidth` before its first
+--- readout, the first `firstPad` (dividerWidth when not given). Keeps them
+--- in order and stops at the first that doesn't fit. Returns the kept keys.
+function Readouts.Layout(items, room, dividerWidth, firstPad)
     local kept, used, lastGroup = {}, 0, nil
     for _, item in ipairs(items) do
-        local need = item.width + ((item.group ~= lastGroup) and dividerWidth or 0)
+        local pad = lastGroup == nil and (firstPad or dividerWidth) or dividerWidth
+        local need = item.width + ((item.group ~= lastGroup) and pad or 0)
         if used + need > room then break end
         used = used + need
         lastGroup = item.group
@@ -92,14 +117,22 @@ local function Widget(key)
     widget = CreateFrame("Button", nil, strip)
     widget.key = key
     widget:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    -- Under the mouse the glass lightens, down to the dark line; the XP
+    -- line below stays as it is.
     local hover = widget:CreateTexture(nil, "BACKGROUND")
-    hover:SetAllPoints(widget)
+    hover:SetPoint("TOPLEFT", widget, "TOPLEFT", 0, 0)
+    hover:SetPoint("BOTTOMRIGHT", widget, "BOTTOMRIGHT", 0, Z.bar - Z.barBody)
     Glass.Fill(hover, "rowHover")
     hover:Hide()
     widget.hover = hover
-    local text = Glass.Text(widget, def.big and Z.fontBig or Z.font, "text")
+    local text = Glass.Text(widget, def.big and Z.fontBig or Z.font, "barWords")
     text:SetPoint("LEFT", widget, "LEFT", Z.readoutPad, 0)
     widget.text = text
+    -- The rest of a big readout's words, at the bar's size.
+    local tail = Glass.Text(widget, Z.font, "barWords")
+    tail:SetPoint("LEFT", text, "RIGHT", Z.readoutGap, 0)
+    tail:Hide()
+    widget.tail = tail
     widget:SetScript("OnEnter", function(self)
         self.hover:Show()
         ShowTip(self)
@@ -111,19 +144,20 @@ local function Widget(key)
     widget:SetScript("OnClick", function(self, button)
         local d = Readouts.defs[self.key]
         if d and d.click then pcall(d.click, button) end
+        -- The click may have opened or closed its window.
+        Readouts:CheckOpenSoon()
     end)
     widget:Hide()
     Readouts.widgets[key] = widget
     return widget
 end
 
+-- The line between two groups: cut into the glass, dark over light.
 local function Divider(i)
     local line = Readouts.dividers[i]
     if line then return line end
-    local strip = ns.Bar.strip
-    line = strip:CreateTexture(nil, "ARTWORK")
-    Glass.Fill(line, "barDivider")
-    line:SetWidth(Glass.Pixel(strip))
+    line = Glass.Etch(ns.Bar.strip, true)
+    line:SetHeight(Z.divider)
     Readouts.dividers[i] = line
     return line
 end
@@ -140,19 +174,21 @@ function Readouts:Relayout()
             items[#items + 1] = { key = def.key, group = def.group, width = s.width }
         end
     end
-    local kept = Readouts.Layout(items, Room(), Z.groupPad)
+    local kept = Readouts.Layout(items, Room(), Z.groupPad, Z.stripLead)
     local keep = {}
     for _, key in ipairs(kept) do keep[key] = true end
 
     local x, lastGroup, lines = 0, nil, 0
     for _, item in ipairs(items) do
         if keep[item.key] then
-            if item.group ~= lastGroup then
+            if lastGroup == nil then
+                x = x + Z.stripLead
+                lastGroup = item.group
+            elseif item.group ~= lastGroup then
                 lines = lines + 1
                 local line = Divider(lines)
                 line:ClearAllPoints()
-                line:SetPoint("TOPLEFT", strip, "TOPLEFT", x, -Z.dividerInset)
-                line:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", x, Z.dividerInset)
+                line:SetPoint("TOPLEFT", strip, "TOPLEFT", x + Z.dividerLead, -Z.dividerTop)
                 line:Show()
                 x = x + Z.groupPad
                 lastGroup = item.group
@@ -176,18 +212,26 @@ end
 local function Read(def)
     local s = state[def.key] or {}
     state[def.key] = s
-    local text
+    local text, tail
     if not Hidden(def.key) then
-        local ok, value = pcall(def.read)
-        if ok and type(value) == "string" and value ~= "" then text = value end
+        local ok, value, rest = pcall(def.read)
+        if ok and type(value) == "string" and value ~= "" then
+            text = value
+            if type(rest) == "string" and rest ~= "" then tail = rest end
+        end
     end
     local widget = text and Widget(def.key)
     local width = 0
     if text and widget then
         widget.text:SetText(text)
+        local words = widget.text:GetStringWidth() or 0
+        widget.tail:SetText(tail or "")
+        widget.tail:SetShown(tail ~= nil)
+        if tail then words = words + Z.readoutGap + (widget.tail:GetStringWidth() or 0) end
+        widget.words = words
         -- Rounded up to whole screen pixels, so edges stay sharp.
         local px = Glass.Pixel(widget)
-        width = math.ceil(((widget.text:GetStringWidth() or 0) + 2 * Z.readoutPad) / px) * px
+        width = math.ceil((words + 2 * Z.readoutPad) / px) * px
     end
     local wanted = text ~= nil and widget ~= nil
     local moved = wanted ~= s.wanted or (wanted and width ~= s.width)
@@ -228,6 +272,7 @@ function Readouts:Refresh(key)
     local def = self.defs[key]
     if not def or Hidden() or Wait(def) then return end
     if Read(def) then self:Relayout() end
+    self:CheckOpen(key)
 end
 
 --- Reads every readout again, then lays the strip out once.
@@ -238,6 +283,7 @@ function Readouts:RefreshAll()
         if not Wait(def) then Read(def) end
     end
     self:Relayout()
+    self:CheckOpen()
 end
 
 --- After a fight, the calm readouts that waited. With the bar out of
@@ -280,29 +326,83 @@ function Readouts.Register(def)
     if ns.LoggedIn() then Readouts:RefreshSoon(def.key) end
 end
 
---- The picked look while a readout's drop-down is open: a gold wash rising
---- from the bottom and a bright gold line along it.
+--- The open look, while the window a readout opens is shown: its words
+--- stay as they are, with a short gold line under them.
 function Readouts:SetOn(key, on)
     local widget = Widget(key)
     if not widget then return end
-    if on and not widget.onLine then
-        local fill = widget:CreateTexture(nil, "BACKGROUND", nil, 1)
-        fill:SetAllPoints(widget)
-        Glass.Vertical(fill, "accent", "accent", 0, 0.24)
+    on = on and true or false
+    if on and not widget.openLine then
         local line = widget:CreateTexture(nil, "ARTWORK", nil, 1)
-        line:SetPoint("BOTTOMLEFT", widget, "BOTTOMLEFT", Z.pickedInset, 0)
-        line:SetPoint("BOTTOMRIGHT", widget, "BOTTOMRIGHT", -Z.pickedInset, 0)
-        local thick = math.max(Glass.Pixel(widget), Z.pickedLine)
-        line:SetHeight(thick)
-        Glass.Fill(line, "accentHi")
-        widget.onFill, widget.onLine = fill, line
-        widget.onGlow = Glass.LineGlow(widget, line, "accent", Theme.S(5), "ARTWORK", 0, thick)
+        Glass.Horizontal(line, "goldLight", "goldDeep")
+        line:SetPoint("TOPLEFT", widget, "TOPLEFT", Z.readoutPad, -Z.openLineTop)
+        line:SetHeight(Glass.Px(widget, 2))
+        widget.openLine = line
     end
-    if widget.onLine then
-        widget.onFill:SetShown(on and true or false)
-        widget.onLine:SetShown(on and true or false)
-        widget.onGlow:SetShown(on and true or false)
+    if widget.openLine then
+        local px = Glass.Pixel(widget)
+        widget.openLine:SetWidth(math.max(px, math.floor((widget.words or 0) / px + 0.5) * px))
+        widget.openLine:SetShown(on)
     end
+    widget.open = on
+end
+
+-- The frames whose showing and hiding we hear, once each.
+local heard = setmetatable({}, { __mode = "k" })
+
+-- The windows a readout opens: a frame, a list of frames, or nil.
+local function Windows(def)
+    if type(def.window) ~= "function" then return nil end
+    local ok, value = pcall(def.window)
+    if not ok or type(value) ~= "table" then return nil end
+    if type(value.IsVisible) == "function" then return { value } end
+    return value
+end
+
+local function Shown(frame)
+    local ok, shown = pcall(frame.IsVisible, frame)
+    return ok and shown == true
+end
+
+--- Is a readout's window shown? Hears that window from now on, so its
+--- closing by its own close takes the line away too.
+local function IsOpen(def)
+    local frames = Windows(def)
+    if not frames then return false end
+    local open = false
+    for _, frame in ipairs(frames) do
+        if type(frame) == "table" and type(frame.IsVisible) == "function" then
+            if not heard[frame] and type(frame.HookScript) == "function" then
+                heard[frame] = true
+                pcall(frame.HookScript, frame, "OnShow", function() Readouts:CheckOpenSoon() end)
+                pcall(frame.HookScript, frame, "OnHide", function() Readouts:CheckOpenSoon() end)
+            end
+            if Shown(frame) then open = true end
+        end
+    end
+    return open
+end
+
+--- Puts the gold line under each shown readout whose window is open (one
+--- readout's, or all of them).
+function Readouts:CheckOpen(key)
+    for _, def in ipairs(self.list) do
+        if def.window and (key == nil or def.key == key) then
+            local s = state[def.key]
+            local widget = self.widgets[def.key]
+            if s and s.wanted and widget then
+                local open = IsOpen(def)
+                if open ~= (widget.open or false) or (open and widget.openLine and widget.openWords ~= widget.words) then
+                    self:SetOn(def.key, open)
+                    widget.openWords = widget.words
+                end
+            end
+        end
+    end
+end
+
+function Readouts:CheckOpenSoon()
+    ns.Coalesce("readouts:open", 0.05, function() Readouts:CheckOpen() end)
 end
 
 function Readouts:OnLogin()

@@ -109,28 +109,38 @@ ns.DB().bar.shown = true
 Bar:Apply()
 suite.check("switched on: the bar is back", frame:IsVisible())
 
--- The bar's look: glass body, a gold line along the bottom, a soft end.
+-- The bar's look (2026-12-15): smoke glass with a faint grain and a sheen,
+-- a dark line under it, the XP line's track below that, a soft end. No
+-- gold edge along the bottom.
+local Z, C = ns.Theme.sizes, ns.Theme.colors
 suite.check("the body is a gradient", Bar.body and Bar.body._gradient ~= nil)
-suite.check("the bottom edge is gold", Bar.edge and #Bar.edge >= 2)
+suite.check("no gold edge along the bottom", Bar.edge == nil)
 local fade = Bar.fade and Bar.fade[1]
 suite.check("the right end fades out on the fading texture", fade and fade._texture and fade._texture:find("fade_right") ~= nil, fade and fade._texture)
 suite.check("the fade keeps the glass colors", fade and fade._gradient ~= nil)
 local fadeL, _, fadeW = env.Rect(fade)
-local bodyL, _, bodyW = env.Rect(Bar.body)
-local barL, _, barW = env.Rect(frame)
+local bodyL, bodyB, bodyW, bodyH = env.Rect(Bar.body)
+local barL, barB, barW, barH = env.Rect(frame)
 suite.near("the fade starts where the body ends", fadeL, bodyL + bodyW, 0.01)
 suite.near("the fade runs to the bar's end", fadeL + fadeW, barL + barW, 0.01)
-
--- Light in the glass, so it reads as glass over a dark world: a lit top
--- line, the gold edge's light at the bottom, a short shadow under the bar.
-for _, key in ipairs({ "topLine", "glow", "shadow" }) do
-    local tex = Bar[key]
-    suite.check("the bar has its " .. key, tex and tex._texture and tex._texture:find("fade_right") ~= nil, tex and tex._texture)
-    suite.check("the " .. key .. " runs the bar's whole width", tex and math.abs(select(3, env.Rect(tex)) - select(3, env.Rect(frame))) < 0.01)
-end
-local _, shadowBottom, _, shadowH = env.Rect(Bar.shadow)
-local _, barBottom = env.Rect(frame)
-suite.near("the shadow hangs under the bar", shadowBottom + shadowH, barBottom, 0.01)
+suite.near("the fade is as wide as the theme says", fadeW, Z.barFade, 0.01)
+suite.near("the glass stops above the dark line and the XP line", bodyH, Z.barBody, 0.01)
+local base = Bar.base and Bar.base[1]
+local baseL, baseB, baseW, baseH = env.Rect(base)
+suite.near("a dark line lies under the glass", baseB + baseH, bodyB, 0.01)
+suite.near("the dark line is two pixels at 4K", baseH, ns.Glass.Px(frame, 2), 0.01)
+suite.check("the dark line is dark", base._color and base._color[1] == 0 and base._color[4] == C.barBase[4])
+suite.check("the dark line fades out too", Bar.base[2]._texture and Bar.base[2]._texture:find("fade_right") ~= nil)
+local grain = Bar.grain and Bar.grain[1]
+suite.check("a faint grain lies over the glass", grain and grain._texture and grain._texture:find("grain") ~= nil and grain._wrap ~= nil)
+local grainL, _, grainW, grainH = env.Rect(grain)
+suite.near("the grain covers the glass", grainW, bodyW, 0.01)
+suite.near("the grain stops with the glass", grainH, bodyH, 0.01)
+local unit = ns.Glass.Pixel(frame) * 128
+suite.check("the grain is one texel to a screen pixel", grain._texCoord and math.abs(grain._texCoord[2] - grainW / unit) < 1e-6)
+suite.check("the fading grain runs on from the body's", Bar.grain[2]._texCoord and math.abs(Bar.grain[2]._texCoord[1] - grain._texCoord[2]) < 1e-6)
+local _, _, _, sheenH = env.Rect(Bar.sheen)
+suite.near("the sheen is as tall as the theme says", sheenH, Z.barSheen, 0.01)
 
 -- Nothing here ever touches a game frame.
 for key, gameFrame in pairs(game) do

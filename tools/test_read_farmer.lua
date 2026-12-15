@@ -41,8 +41,14 @@ end
 
 suite.check("Farmer is there", Farmer:Present())
 suite.check("gold an hour", Text("farmer.hour") == "19g 30s an hour", Text("farmer.hour"))
-suite.check("gold an hour is the big readout", Readouts.defs["farmer.hour"].big == true)
+suite.check("gold an hour is the bar's size (gold today leads)", not Readouts.defs["farmer.hour"].big)
 suite.check("time to the next level", Text("farmer.level") == "Level 25 in 1h 04m", Text("farmer.level"))
+local levelRaw = Readouts.widgets["farmer.level"].text._text
+local white = ns.Theme.Code("text")
+suite.check("the time is white, the words keep the bar's color", levelRaw:find(white .. "1h 04m", 1, true) ~= nil
+    and not levelRaw:find(white .. "Level", 1, true), levelRaw)
+suite.check("a readout's words are the bar's muted color", Readouts.widgets["farmer.level"].text._textColor
+    and math.abs(Readouts.widgets["farmer.level"].text._textColor[1] - ns.Theme.colors.barWords[1]) < 1e-6)
 
 perHour = 193042.6
 env.Fire("LOOT_CLOSED")
@@ -64,6 +70,7 @@ local order = {}
 for _, def in ipairs(list) do if def.group == "farmer" then order[#order + 1] = def.key end end
 suite.check("Farmer's order: Kills & Loot, Rankings, then the level", table.concat(order, ",") == "farmer.hour,farmer.ranks,farmer.level", table.concat(order, ","))
 suite.check("Rankings says Farmer's own word", Text("farmer.ranks") == "Rankings", Text("farmer.ranks"))
+suite.check("Rankings is white", Readouts.widgets["farmer.ranks"].text._text:find(white, 1, true) == 1)
 local rw = Readouts.widgets["farmer.ranks"]
 calls = {}
 rw:GetScript("OnClick")(rw, "LeftButton")
