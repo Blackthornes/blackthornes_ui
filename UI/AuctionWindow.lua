@@ -75,6 +75,8 @@ local function TellShown(key)
     for _, fn in ipairs(Window.shownHooks[key] or {}) do ns.Try(fn) end
 end
 
+-- A tab (the new look, 2026-12-15): its word, bright gold when picked
+-- with a short gold bar under it; no glow.
 local function Tab(parent, label)
     local tab = CreateFrame("Button", nil, parent)
     local text = Glass.Text(tab, Z.fontTab, "tab")
@@ -82,22 +84,27 @@ local function Tab(parent, label)
     text:SetText(label)
     tab.text = text
     local line = tab:CreateTexture(nil, "ARTWORK")
-    Glass.Fill(line, "accentHi")
+    Glass.Vertical(line, "tabBarTop", "tabBarBottom")
     line:SetHeight(Z.tabLine)
-    line:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", S(14), 0)
-    line:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", -S(14), 0)
+    line:SetPoint("TOP", tab, "TOP", 0, -(S(6) + Z.fontTab + Z.tabLineGap))
     line:Hide()
     tab.line = line
-    tab.glow = Glass.LineGlow(tab, line, "accent", S(6), "BORDER", 0, Z.tabLine)
-    tab.glow:SetShown(false)
+    local shade = tab:CreateTexture(nil, "ARTWORK")
+    Glass.Fill(shade, "tabBarShade")
+    shade:SetPoint("TOPLEFT", line, "BOTTOMLEFT")
+    shade:SetPoint("TOPRIGHT", line, "BOTTOMRIGHT")
+    shade:SetHeight(Glass.Px(tab, 2))
+    shade:Hide()
+    tab.shade = shade
     function tab:Fit()
-        local width = (self.text:GetStringWidth() or 0) + 2 * S(22)
-        self:SetSize(width, S(6) + Z.fontTab * 1.2 + S(12))
+        local words = self.text:GetStringWidth() or 0
+        self:SetSize(words + 2 * S(22), S(6) + Z.fontTab + Z.tabLineGap + Z.tabLine + S(4))
+        self.line:SetWidth(words + 2 * Z.tabLinePad)
     end
     function tab:SetOn(on)
-        self.text:SetTextColor(Theme.Unpack(on and "text" or "tab"))
+        self.text:SetTextColor(Theme.Unpack(on and "accentHi" or "tab"))
         self.line:SetShown(on)
-        self.glow:SetShown(on)
+        self.shade:SetShown(on)
     end
     tab:SetScript("OnEnter", function() if not tab.on then tab.text:SetTextColor(Theme.Unpack("label")) end end)
     tab:SetScript("OnLeave", function() tab:SetOn(tab.on) end)
@@ -155,7 +162,7 @@ function Window:Build()
         AH():Close()
     end)
 
-    local title = Glass.Text(frame, Z.fontTitle, "accentHi")
+    local title = Glass.Text(frame, Z.fontTitle, "accent")
     title:SetPoint("TOPLEFT", frame, "TOPLEFT", S(28), -S(20))
     title:SetText(L["Auction House"])
     frame.title = title
@@ -164,7 +171,7 @@ function Window:Build()
     close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(18), -S(16))
     frame.close = close
     local fold = Glass.Gem(frame, "fold", function() Window:SetFolded(not Window.folded) end)
-    fold:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(68), -S(16))
+    fold:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(74), -S(16))
     frame.fold = fold
 
     -- Scan, when Tradeskills' scan can be started from here. It reads Cancel

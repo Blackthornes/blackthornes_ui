@@ -34,8 +34,8 @@ scenes.kit = {
         local rows = { "This Session", "Bloodfury Windcaller", "Worth per kill", "Rank", "Waiting on", "World drops, level 24" }
         for i, words in ipairs(rows) do
             local row = Glass.Row(panel, i, { height = S(42) })
-            row:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, y)
-            row:SetPoint("TOPRIGHT", panel, "TOPRIGHT", 0, y)
+            row:SetPoint("TOPLEFT", panel, "TOPLEFT", Theme.sizes.popPad, y)
+            row:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -Theme.sizes.popPad, y)
             local text = Glass.Text(row, S(21), i == 2 and "accentHi" or "text")
             text:SetPoint("LEFT", row, "LEFT", S(22), 0)
             text:SetText(words)
@@ -54,7 +54,7 @@ scenes.kit = {
         local close = Glass.Gem(panel, "close")
         close:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -S(18), -S(100))
         local fold = Glass.Gem(panel, "fold")
-        fold:SetPoint("RIGHT", close, "LEFT", -S(10), 0)
+        fold:SetPoint("RIGHT", close, "LEFT", -S(16), 0)
         local emblem = Glass.Emblem(UIParent)
         emblem:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
         box:GetScript("OnEditFocusGained")(box)

@@ -225,7 +225,7 @@ function Settings:Build()
     self.frame = frame
 
     -- The window names itself in its top left corner.
-    local title = Glass.Text(frame, Z.fontTitle, "accentHi")
+    local title = Glass.Text(frame, Z.fontTitle, "accent")
     title:SetPoint("TOPLEFT", frame, "TOPLEFT", Z.windowPad, -Z.titleTop)
     title:SetText("Blackthornes UI")
     frame.title = title
@@ -238,9 +238,7 @@ function Settings:Build()
     local y = Z.titleTop + Z.fontTitle + Z.windowPad
     for _, row in ipairs(Rows()) do
         if row.lineBefore then
-            local line = frame:CreateTexture(nil, "ARTWORK")
-            Glass.Fill(line, "headingLine")
-            line:SetHeight(Glass.Pixel(frame))
+            local line = Glass.Etch(frame)
             line:SetPoint("TOPLEFT", frame, "TOPLEFT", Z.windowPad, -(y + Z.menuGap))
             line:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -Z.windowPad, -(y + Z.menuGap))
             self.lines[#self.lines + 1] = line

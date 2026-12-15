@@ -18,7 +18,9 @@ What each one is for (see UI/Glass.lua):
   panel and the glow round a gold button, at any blur size.
 - bump_v, bump: a soft bump across a strip and a round one, for the glow
   under a thin gold line and its ends.
-- disc, ring, gem_shade: round gems (close, fold) and the switch knob.
+- disc, ring, gem_shade, gem_shine, gem_light: round gems (close, fold) and
+  the switch knob; gem_shine is the light inside a gem's top, gem_light the
+  light in its body, over a disc in the rim's color.
 - close_x: the close gem's mark, a bold X.
 - cross: the old, thinner X. Nothing here draws it now, but the five
   addons' glass look reads it by path, so it stays.
@@ -27,6 +29,10 @@ What each one is for (see UI/Glass.lua):
   search box, Favorites, sorting and the menu.
 - lock_open: an open padlock, the mark on the bar's lock gem while the bar
   is unlocked.
+- cut_fill, shadow_cut: the new look's cut corners (2026-12-15), a window's
+  corner and the soft shadow that follows it.
+- grain: a faint speckle that tiles over the glass.
+- knob_off, knob_on: the switch's diamond knob, grey and gold.
 """
 
 import math
@@ -171,6 +177,21 @@ def make_all():
         d = math.hypot(x - 0.40 * 64, y - 0.35 * 64) / (0.75 * 64)
         v = 1.0 - 0.5 * min(1.0, d)
         return (v, v, v)
+    # The light inside a gem's top: the disc less the disc two pixels lower
+    # (at 40 across), as the mockups' inset light.
+    drop = 2 * 64 / 40.0
+    art["gem_shine"] = (64, 64, render(64, 64, lambda x, y: 1.0 if math.hypot(x - 32, y - 32) <= 32
+        and math.hypot(x - 32, y - 32 - drop) > 32 else 0.0))
+
+    # The light in a gem's body, laid over the disc in its rim color: full a
+    # little above the middle and gone by 70% of the way to the far corner,
+    # as the mockups' round gems (a radial at 50% 35%).
+    light_x, light_y = 32.0, 0.35 * 64
+    light_reach = 0.7 * math.hypot(32.0, 64 - light_y)
+    art["gem_light"] = (64, 64, render(64, 64, lambda x, y: (
+        1.0 - min(1.0, math.hypot(x - light_x, y - light_y) / light_reach))
+        if math.hypot(x - 32, y - 32) <= 32 else 0.0))
+
     art["gem_shade"] = (64, 64, render(
         64, 64, lambda x, y: 1.0 if math.hypot(x - 32, y - 32) <= 32 else 0.0, shade))
 
@@ -333,7 +354,123 @@ def make_all():
     # fading end, tinted top to bottom in code.
     art["fade_right"] = (64, 4, render(64, 4, lambda x, y: 1.0 - x / 64.0))
 
+    # The new look (2026-12-15). A cut corner: the square with its top left
+    # half cut off on the slant, drawn as a window's top left corner and
+    # flipped for the rest (the B emblem's slant).
+    art["cut_fill"] = (32, 32, render(32, 32, lambda x, y: 1.0 if x + y >= 32 else 0.0))
+
+    # The soft shadow round a cut corner: a blurred box whose corner is cut
+    # CUT_SHADOW blur widths in along each side, laid out as shadow_corner
+    # (the box edge at the middle, two blur widths out and two in).
+    art["shadow_cut"] = (64, 64, shadow_cut_corner())
+
+    # A faint grain that tiles, so flat glass doesn't read as flat paint:
+    # specks of light and dark at a few percent, kept apart from the frame
+    # so it is drawn one texel to a screen pixel, never stretched.
+    art["grain"] = (128, 128, grain(128))
+
+    # The switch's knob: the B emblem's diamond, lit from the top, in a thin
+    # dark edge with a soft shadow under it. Off it is warm grey, on gold.
+    art["knob_off"] = (64, 64, knob((0xC9, 0xC3, 0xB8), (0x8A, 0x85, 0x7C), (0x4E, 0x4A, 0x44)))
+    art["knob_on"] = (64, 64, knob((0xFF, 0xF3, 0xCC), (0xE6, 0xBC, 0x5C), (0x8C, 0x6A, 0x2A)))
+
     return art
+
+
+# The shadow's cut, in blur widths along each side (the mockups' shadow: a
+# 40 pixel cut under a 26 pixel blur).
+CUT_SHADOW = 40 / 26.0
+
+
+def shadow_cut_corner():
+    """The corner of a blurred box cut on the slant. Each pixel adds up the
+    blur over the box: a grid of points weighted by the normal curve."""
+    size, per = 64, 16.0  # 16 pixels to a blur width
+    steps = [(-4 + i * 0.25) for i in range(33)]
+    weights = [math.exp(-s * s / 2) for s in steps]
+    total = sum(weights) ** 2
+    cut = CUT_SHADOW
+    rows = []
+    for py in range(size):
+        row = []
+        for px in range(size):
+            # The point in blur widths from the box corner (plus is inside).
+            x = (px + 0.5) / per - REACH
+            y = (py + 0.5) / per - REACH
+            hit = 0.0
+            for i, sx in enumerate(steps):
+                bx = x + sx
+                if bx < 0:
+                    continue
+                for j, sy in enumerate(steps):
+                    by = y + sy
+                    if by >= 0 and bx + by >= cut:
+                        hit += weights[i] * weights[j]
+            row.append((255, 255, 255, round(min(1.0, hit / total) * 255)))
+        rows.append(row)
+    return rows
+
+
+def grain(size):
+    """Specks of white and black, a few percent strong, from a fixed seed so
+    the file only changes when the look does."""
+    import random
+    rand = random.Random(1215)
+    rows = []
+    for _ in range(size):
+        row = []
+        for _ in range(size):
+            v = rand.random()
+            if v < 0.5:
+                row.append((255, 255, 255, round(rand.random() * 0.018 * 255)))
+            else:
+                row.append((0, 0, 0, round(rand.random() * 0.03 * 255)))
+        rows.append(row)
+    return rows
+
+
+def knob(top, mid, bottom):
+    """A diamond 31 pixels from tip to tip in a 40 pixel square (the 22
+    pixel square of the mockups, turned), light at the top tip, dark at the
+    bottom, in a 2 pixel dark edge, over a soft shadow 3 pixels down."""
+    size = 64
+    k = size / 40.0
+    half = 22 * math.sqrt(2) / 2 * k          # middle to a tip
+    edge = 2 * math.sqrt(2) * k               # the dark edge, tip to tip
+    c = size / 2.0
+
+    def dist(x, y, dy=0.0):
+        return abs(x - c) + abs(y - c - dy)
+
+    def cover(x, y):
+        inside = dist(x, y) <= half + edge
+        if inside:
+            return 1.0
+        # the shadow under it, soft
+        d = dist(x, y, 3 * k) - (half + edge)
+        return max(0.0, 0.6 * (1 - d / (4 * k))) if d < 4 * k else 0.0
+
+    def color(x, y):
+        d = dist(x, y)
+        if d > half + edge:
+            return (0.0, 0.0, 0.0)
+        if d > half:
+            return (0.0, 0.0, 0.0)
+        t = max(0.0, min(1.0, (y - (c - half)) / (2 * half)))
+        if t <= 0.45:
+            a, b, u = top, mid, t / 0.45
+        else:
+            a, b, u = mid, bottom, (t - 0.45) / 0.55
+        return tuple((a[i] + (b[i] - a[i]) * u) / 255.0 for i in range(3))
+
+    rows = render(size, size, cover, color)
+    # The dark edge is 60% black, not solid, as the mockups draw it.
+    for y, row in enumerate(rows):
+        for x, (r, g, b, a) in enumerate(row):
+            d = dist(x + 0.5, y + 0.5)
+            if half < d <= half + edge:
+                row[x] = (0, 0, 0, round(a * 0.6))
+    return rows
 
 
 def main(argv):
