@@ -125,7 +125,7 @@ scenes.bar = {
 -- own with the old bar painted out as the mockup did
 -- (Docs/renders/bui-look-build/bar-bg.png in the project files).
 scenes.barlook = {
-    mockup = "1-bar.png",
+    mockup = "../bui-look-ideas/1-bar.png",
     crop = { 0, 0, 3300, 80 },
     stack = true,
     background = "../../renders/bui-look-build/bar-bg.png",

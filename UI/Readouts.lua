@@ -4,7 +4,8 @@
 -- def = { key, group, order, read = fn() -> text|nil, tail|nil,
 --         hover = fn() -> text, click = fn(button), events = { "EVENT", ... },
 --         big = bool (one size up: gold today leads; its tail, the rest of
---         its words, stays the bar's size), window = fn() -> frame|nil (the
+--         its words, stays the bar's size; tailRoom = units more before
+--         it), window = fn() -> frame|nil (the
 --         window its click opens: while shown, a short gold line runs under
 --         the readout), calm = bool (its read is heavy: never in a fight,
 --         read after) }
@@ -245,8 +246,9 @@ local function Read(def)
         widget.tail:SetShown(tail ~= nil)
         if tail then
             widget.tail:ClearAllPoints()
-            widget.tail:SetPoint("LEFT", widget, "LEFT", Z.readoutPad + words + Z.readoutGap, 0)
-            words = words + Z.readoutGap + (widget.tail:GetStringWidth() or 0)
+            local gap = Z.readoutGap + (tonumber(def.tailRoom) or 0)
+            widget.tail:SetPoint("LEFT", widget, "LEFT", Z.readoutPad + words + gap, 0)
+            words = words + gap + (widget.tail:GetStringWidth() or 0)
         end
         widget.words = words
         -- Rounded up to whole screen pixels, so edges stay sharp.

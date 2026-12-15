@@ -125,6 +125,9 @@ end
 
 Readouts.Register({
     key = "tradeskills.gold", group = "tradeskills", order = 1, big = true,
+    -- The coin sits 2 units off the number (below); what was made today
+    -- moves on by as much, so the coin stays with the number.
+    tailRoom = 2,
     label = L["Goblin Gold:"],
     read = function()
         local v = TS:Values()
