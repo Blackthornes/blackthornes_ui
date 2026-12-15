@@ -119,6 +119,10 @@ class Preview:
         self.lua.execute("lfs_cwd = [[%s]]" % root)
         self.env = self.lua.execute("return dofile(lfs_cwd .. '/tools/testenv.lua')")
         self.k = self.env.PHYSICAL_H / self.env.SCREEN_H   # pixels per unit
+        # The UI scale this screen size means (768 units tall at scale 1),
+        # so Glass.Pixel is one pixel of the picture and tiled art (grain,
+        # stripes) lands one texel to a pixel, as in game.
+        self.env.defaultUiScale = 768 / self.env.SCREEN_H
         k = self.k
 
         def measure(text, size):
@@ -457,6 +461,23 @@ class Preview:
                 a = int(255 * (color[3] if len(color) > 3 else 1))
                 draw.text((cx, cy), ch, font=f2, fill=(color[0], color[1], color[2], a))
                 cx += f2.getlength(ch)
+        shadow = o._shadow
+        if shadow:
+            # The words' shadow: the same letters in the shadow color, moved
+            # by the offset and softened a little, under the words.
+            sc = o._shadowColor
+            scol = (int(sc[1] * 255), int(sc[2] * 255), int(sc[3] * 255)) if sc else (0, 0, 0)
+            sa = float(sc[4]) if sc and sc[4] is not None else 1.0
+            dx = int(round(float(shadow[1] or 0) * self.k))
+            dy = int(round(-float(shadow[2] or 0) * self.k))
+            mask = np.asarray(layer)[..., 3].astype(np.float32) * sa
+            shade = Image.new("RGBA", layer.size, scol + (0,))
+            shade.putalpha(Image.fromarray(mask.astype(np.uint8)))
+            moved = Image.new("RGBA", layer.size, (0, 0, 0, 0))
+            moved.paste(shade, (dx, dy))
+            moved = moved.filter(ImageFilter.GaussianBlur(0.6))
+            moved.alpha_composite(layer)
+            layer = moved
         arr = np.asarray(layer).astype(np.float32) / 255.0
         arr[..., 3] *= alpha
         self.paste(canvas, arr, lx0, ly0, clip)

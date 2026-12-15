@@ -28,6 +28,7 @@ suite.check("the menu starts closed", not (Menu.frame and Menu.frame:IsVisible()
 local emblem = Bar.emblem
 emblem:GetScript("OnClick")(emblem, "LeftButton")
 suite.check("a click on the emblem opens the menu", Menu.frame and Menu.frame:IsVisible())
+suite.check("the emblem is lit while its menu is open", emblem.glow:IsShown())
 
 local function Labels(rows)
     local out = {}
@@ -101,6 +102,8 @@ ns.Settings.Open = realOpen
 local found = false
 for _, name in ipairs(_G.UISpecialFrames) do if name == Menu.frame:GetName() then found = true end end
 suite.check("Escape closes the menu", found)
+Menu:Close()
+suite.check("closed, the emblem's light goes", not emblem.glow:IsShown())
 
 -- With no shared list, only Settings.
 local ns2 = env.Load()

@@ -129,7 +129,8 @@ Readouts.Register({
     read = function()
         local v = TS:Values()
         if not (v and v.total) then return nil end
-        local gold = Glass.Gold(v.total)
+        -- The coin kept a little off the big number, as the game does.
+        local gold = Glass.Gold(v.total, 2)
         if not gold then return nil end
         local today = v.today and v.today ~= 0 and math.abs(v.today) >= 1 and Today(v.today)
         return gold, today or nil

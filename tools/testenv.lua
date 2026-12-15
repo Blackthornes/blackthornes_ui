@@ -601,7 +601,9 @@ function env.InstallClient()
     env.chat = {}
     env.timers = {}
     env.time = 1000
-    env.uiScale = 1
+    -- The previews set defaultUiScale to the scale the screen size implies,
+    -- so one screen pixel there is one pixel in the picture.
+    env.uiScale = env.defaultUiScale or 1
     env.unknownEvents = nil
 
     local root = New("Frame", nil, "UIParent")

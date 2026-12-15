@@ -120,6 +120,7 @@ Theme.colors = {
     barSheen = White(0.07),
     barBase = Black(0.75),      -- the dark line between the glass and the XP line
     barWords = Hex("#A39D92"),  -- a readout's words; its numbers are white
+    textShadow = Black(0.8),    -- the soft shadow under the bar's words
     barUnlocked = Hex("#E6BC5C", 0.06),  -- the faint gold wash over the unlocked bar
     xpBack = White(0.06),
     xpTrack = Black(0.62),
@@ -134,6 +135,9 @@ Theme.colors = {
     rested = RGB(40, 110, 235, 0.62),   -- the game's own rested blue
     xpTick = Black(0.70),
     xpTip = Hex("#FFF6DC"),     -- where earned XP ends
+    -- The B emblem: a crisp pale gold diamond on a dark fill.
+    emblemFill = Hex("#12141A"),
+    emblemRimLow = Hex("#E7CD92"),
 
     -- Lists. Rows lie on the glass: every other one a touch lighter, a
     -- dark line under each; the one under the mouse only lighter; the

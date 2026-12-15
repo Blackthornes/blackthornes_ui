@@ -12,7 +12,7 @@
 -- A readout's words are the bar's muted color; its numbers are painted
 -- white (Readouts.Format, Readouts.Number). Groups run farmer, tradeskills,
 -- equipment, pets, butler, each after the first behind a line cut into the
--- glass. A readout whose read gives nil or raises is hidden and the rest
+-- glass; a big readout stands apart, with a line on both sides. A readout whose read gives nil or raises is hidden and the rest
 -- close up. When they don't all fit, they drop from the right. Each one is
 -- read again on its events, a burst folded into one read, and the strip is
 -- laid out again only when a readout's width or shown state moved.
@@ -108,6 +108,13 @@ local function HideTip(widget)
     if tip and tip:IsOwned(widget) then tip:Hide() end
 end
 
+--- How far a big readout's words are lifted: the difference in where the
+--- two sizes' letters sit when each is centered (the line the letters
+--- stand on lies about 0.29 of a size below the middle).
+function Readouts.Lift()
+    return (Z.fontBig - Z.font) * 0.29
+end
+
 local function Widget(key)
     local widget = Readouts.widgets[key]
     if widget then return widget end
@@ -125,14 +132,21 @@ local function Widget(key)
     Glass.Fill(hover, "rowHover")
     hover:Hide()
     widget.hover = hover
+    -- A big readout's words are lifted to sit on the same line as the
+    -- rest: centered alone, the bigger letters would sit lower.
     local text = Glass.Text(widget, def.big and Z.fontBig or Z.font, "barWords")
-    text:SetPoint("LEFT", widget, "LEFT", Z.readoutPad, 0)
+    text:SetPoint("LEFT", widget, "LEFT", Z.readoutPad, def.big and Readouts.Lift() or 0)
     widget.text = text
-    -- The rest of a big readout's words, at the bar's size.
+    -- The rest of a big readout's words, at the bar's size (placed in Read,
+    -- after the big words' width is known).
     local tail = Glass.Text(widget, Z.font, "barWords")
-    tail:SetPoint("LEFT", text, "RIGHT", Z.readoutGap, 0)
     tail:Hide()
     widget.tail = tail
+    -- A soft dark shadow under the words, as the mockups draw them.
+    for _, fs in ipairs({ text, tail }) do
+        fs:SetShadowColor(Glass.Color("textShadow"))
+        fs:SetShadowOffset(0, -Glass.Px(widget, 2))
+    end
     widget:SetScript("OnEnter", function(self)
         self.hover:Show()
         ShowTip(self)
@@ -167,11 +181,13 @@ function Readouts:Relayout()
     local strip = ns.Bar and ns.Bar.strip
     if not strip then return end
     self.layouts = self.layouts + 1
+    -- A big readout (gold today) stands apart: a line on both sides.
     local items = {}
     for _, def in ipairs(self.list) do
         local s = state[def.key]
         if s and s.wanted then
-            items[#items + 1] = { key = def.key, group = def.group, width = s.width }
+            local group = def.big and (def.group .. ":" .. def.key) or def.group
+            items[#items + 1] = { key = def.key, group = group, width = s.width }
         end
     end
     local kept = Readouts.Layout(items, Room(), Z.groupPad, Z.stripLead)
@@ -227,7 +243,11 @@ local function Read(def)
         local words = widget.text:GetStringWidth() or 0
         widget.tail:SetText(tail or "")
         widget.tail:SetShown(tail ~= nil)
-        if tail then words = words + Z.readoutGap + (widget.tail:GetStringWidth() or 0) end
+        if tail then
+            widget.tail:ClearAllPoints()
+            widget.tail:SetPoint("LEFT", widget, "LEFT", Z.readoutPad + words + Z.readoutGap, 0)
+            words = words + Z.readoutGap + (widget.tail:GetStringWidth() or 0)
+        end
         widget.words = words
         -- Rounded up to whole screen pixels, so edges stay sharp.
         local px = Glass.Pixel(widget)

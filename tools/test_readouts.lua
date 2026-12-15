@@ -84,15 +84,15 @@ suite.check("a readout with no words is hidden", not Shown("pet"))
 suite.check("readouts run in group order", Left("hour") < Left("level") and Left("level") < Left("gold"))
 local sl = env.Rect(Bar.strip)
 suite.near("the first group starts a little in from the emblem, with no line", Left("hour") - sl, Z.stripLead, 0.01)
-suite.near("the next readout starts where one ends", Left("level"), Right("hour"), 0.01)
+suite.near("a big readout stands apart: a line after it", Left("level") - Right("hour"), Z.groupPad, 0.01)
 suite.near("a new group starts after its line", Left("gold") - Right("level"), Z.groupPad, 0.01)
 local function Lines()
     local n = 0
     for _, line in ipairs(Readouts.dividers) do if line:IsVisible() then n = n + 1 end end
     return n
 end
-suite.check("one line between two shown groups", Lines() == 1, Lines())
-local line = Readouts.dividers[1]
+suite.check("a line after the big readout, one between groups", Lines() == 2, Lines())
+local line = Readouts.dividers[2]
 local ll, lb, lw, lh = env.Rect(line)
 suite.check("the line is cut into the glass, dark over light", line.dark and line.light and line.dark._color
     and line.dark._color[4] == Theme.colors.etchDark[4])
@@ -118,7 +118,7 @@ Readouts:Refresh("level")
 -- A group with nothing shown has no line.
 values.gold = nil
 Readouts:Refresh("gold")
-suite.check("one group alone has no line", Lines() == 0, Lines())
+suite.check("an empty group takes its line with it", Lines() == 1, Lines())
 values.gold = "159g"
 Readouts:Refresh("gold")
 
@@ -142,7 +142,7 @@ suite.check("a new width lays out again", Readouts.layouts == before + 1, Readou
 -- Long words (German) push the last readout off instead of overlapping.
 local _, _, stripW = env.Rect(Bar.strip)
 local _, _, hourW = env.Rect(Widget("hour"))
-local fits = stripW - hourW - Z.stripLead - 2 * Z.readoutPad - 2
+local fits = stripW - hourW - Z.stripLead - Z.groupPad - 2 * Z.readoutPad - 2
 values.level = string.rep("Stufe", 200):sub(1, math.floor(fits / (Z.font * 0.5)))
 Readouts:Refresh("level")
 suite.check("long words drop the last readout", not Shown("gold"))

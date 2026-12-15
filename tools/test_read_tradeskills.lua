@@ -66,6 +66,11 @@ local goldW = Readouts.widgets["tradeskills.gold"]
 suite.check("gold today leads, one size up", Readouts.defs["tradeskills.gold"].big == true
     and goldW.text._fontSize == ns.Theme.sizes.fontBig, goldW.text._fontSize)
 suite.check("what you made today stays the bar's size", goldW.tail._fontSize == ns.Theme.sizes.font, goldW.tail._fontSize)
+local _, textB, _, textH = env.Rect(goldW.text)
+local _, tailB, _, tailH = env.Rect(goldW.tail)
+suite.near("the big number is lifted onto the rest's line", (textB + textH / 2) - (tailB + tailH / 2), ns.Readouts.Lift(), 0.01)
+suite.check("the coin sits a little off the big number", goldW.text._text:find(":0:0:2:0|t", 1, true) ~= nil, goldW.text._text)
+suite.check("the words have a soft shadow", goldW.text._shadow and goldW.text._shadow[2] < 0 and goldW.tail._shadow ~= nil)
 today = 4500
 Refresh()
 suite.check("under a gold today shows silver", Text("tradeskills.gold") == "159g +45s today", Text("tradeskills.gold"))
