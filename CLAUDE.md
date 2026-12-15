@@ -124,7 +124,10 @@ a panel: the game can't draw it. No animation on rows or hovers.
 `BlackthornesUIDB` (account wide). Never rename a saved variable or a key
 in it; a new key gets a default in `ns.DEFAULTS` (`Core/Init.lua`). A key
 written for a character is its GUID (`ns.PlayerKey()`); when the GUID can't
-be read, nothing is written. Window spots are kept in `windowSpots`.
+be read, nothing is written. Window spots are kept in `windowSpots`. The
+five's "Window Locations: Set Default" clears them and puts our windows
+back (`ns.ResetSpots`): `UI/Settings.lua` signs it up through
+`SharedWindow.AddSpotReset` on their shared `_G.BlackthornesWindow`.
 
 ## Standing rules (from the five addons' CLAUDE.md)
 

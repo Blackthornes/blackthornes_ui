@@ -18,6 +18,11 @@
 --
 -- Its own window's spot is kept as db.windowSpots.settings. Never rename
 -- these keys.
+--
+-- "Window Locations: Set Default" on the five's All Addons page puts every
+-- addon's windows back: each signs up with SharedWindow.AddSpotReset on the
+-- shared _G.BlackthornesWindow (their UI/SharedWindow.lua). Ours signs up
+-- as "Blackthornes UI" with ns.ResetSpots.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -302,6 +307,26 @@ function Settings:Refresh()
     if api and type(api.Refresh) == "function" then pcall(api.Refresh, api) end
 end
 
+--- Signs up our windows for the five's "Window Locations: Set Default".
+--- Nothing to do with none of them loaded.
+function Settings:JoinSpotReset()
+    local hub = rawget(_G, "BlackthornesWindow")
+    if type(hub) ~= "table" or type(hub.copies) ~= "table" then return false end
+    for _, copy in ipairs(hub.copies) do
+        local api = type(copy) == "table" and copy.api
+        if type(api) == "table" and type(api.AddSpotReset) == "function"
+            and pcall(api.AddSpotReset, "Blackthornes UI", function() ns.ResetSpots() end) then
+            return true
+        end
+    end
+    return false
+end
+
 function Settings:OnLoad()
     self:Join()
+end
+
+-- Every addon is loaded by now, so their shared window hub is there.
+function Settings:OnLogin()
+    self:JoinSpotReset()
 end

@@ -14,6 +14,7 @@
 --   AuctionWindow:On(event, fn)   -- fn(event, ...) while the window shows,
 --                                    guarded: an error brings back the game's
 --   AuctionWindow:SelectTab(key)
+--   AuctionWindow:OnShown(key, fn) -- fn() each time the tab comes into view
 --
 -- Sizes are the mockups' 4K pixels through Theme.S. Its spot is kept as
 -- db.windowSpots.auctionHouse.
@@ -59,6 +60,19 @@ end
 --- Is the tab `key` the one in view?
 function Window:Showing(key)
     return self.frame ~= nil and self.frame:IsShown() and self.current == key and not self.folded
+end
+
+--- fn() each time the tab `key` comes into view: picked, or unfolded on
+--- it. For work its tab put off while out of sight.
+Window.shownHooks = {}
+function Window:OnShown(key, fn)
+    local list = self.shownHooks[key] or {}
+    list[#list + 1] = fn
+    self.shownHooks[key] = list
+end
+
+local function TellShown(key)
+    for _, fn in ipairs(Window.shownHooks[key] or {}) do ns.Try(fn) end
 end
 
 -- A tab (the new look, 2026-12-15): its word, bright gold when picked
@@ -560,6 +574,7 @@ function Window:SelectTab(key)
     if not self.folded then
         page:Show()
         if def.show then def.show(page) end
+        TellShown(key)
     end
     self:WheelSoon()
 end
@@ -618,6 +633,7 @@ function Window:SetFolded(folded)
         else
             page:Show()
             if def.show then def.show(page) end
+            TellShown(self.current)
         end
     end
     self:UpdateScan()

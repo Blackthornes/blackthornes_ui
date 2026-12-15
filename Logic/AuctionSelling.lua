@@ -9,6 +9,8 @@
 -- only partly the player's counts as a rival's. A listings search that gets
 -- no answer is asked once more. After a listing goes up the form keeps its
 -- price and amount (no more than what is left), and it follows the bags.
+-- With the Sell tab out of sight nothing is searched; its listings are
+-- asked when it shows again.
 --
 -- Post goes straight from the player's click. PostCommodity and PostItem
 -- answer whether the game wants a confirm; when it does, the matching
@@ -48,6 +50,11 @@ Selling.WAIT = 3
 -- and asked once more (the game says nothing when one is lost).
 Selling.ANSWER_WAIT = 6
 
+-- How long a listing sent from the form may take to go up and still be
+-- counted as ours. One that goes up later is someone else's: the game
+-- refused ours, or lost it without a word.
+Selling.POSTED_WAIT = 10
+
 local function Api() return rawget(_G, "C_AuctionHouse") end
 
 local function After(seconds, fn)
@@ -80,6 +87,12 @@ end
 
 local function TS() return ns.Read and ns.Read.Tradeskills end
 local function Bags() return ns.SellBags end
+
+-- Is the Sell tab in view in our window?
+local function InView()
+    local window = ns.AuctionWindow
+    return window ~= nil and window:Showing("sell") == true
+end
 
 local function Priority(kind)
     local gate = ns.Gate()
@@ -140,6 +153,7 @@ function Selling:Available()
 end
 
 function Selling:Pick(row)
+    self.behind = nil
     self.token = self.token + 1
     local token = self.token
     self.item = row
@@ -205,9 +219,14 @@ end
 
 --- The listings search went out and no answer came, or the game dropped a
 --- request while it was out: asked once more, never twice.
+--- Out of sight, it is asked when the Sell tab shows again.
 function Selling:AskAgain()
     if not self.item or self.state ~= "waiting" or self.retried or self.sentToken ~= self.token then
         return false
+    end
+    if not InView() then
+        self.behind = true
+        return true
     end
     self.retried = true
     self:AskListings(true)
@@ -359,7 +378,7 @@ function Selling:Post()
         ns.Debug("the game refused the listing:", tostring(needs))
         return false
     end
-    self.posted = { key = item.key, itemID = item.itemID, quantity = quantity, price = price }
+    self.posted = { key = item.key, itemID = item.itemID, quantity = quantity, price = price, at = Now() }
     self.sentAt = Now()
     Tell("posted")
     return true
@@ -412,8 +431,8 @@ function Selling:OnCreated()
     local posted = self.posted
     self.posted = nil
     -- Ours went up: Tradeskills' Potential Sale Total counts it, as it
-    -- counts its own listings.
-    if posted then
+    -- counts its own listings. A listing sent too long ago never went up.
+    if posted and Now() - (posted.at or 0) < self.POSTED_WAIT then
         local ts = TS()
         if ts and ts.NoteListed then ts:NoteListed(posted.itemID, posted.quantity, posted.price) end
     end
@@ -428,13 +447,31 @@ function Selling:OnCreated()
     self.item = still
     local most = self:Available()
     if (self.quantity or 0) > most then self.quantity = most end
-    self:AskListings()
+    -- Out of sight (another tab, folded, or the game's window in use),
+    -- nothing is searched: the listings are asked when Sell shows again.
+    if InView() then self:AskListings() else self.behind = true end
     Tell("form")
     Tell("bags")
 end
 
+--- The Sell tab came into view: listings that went stale meanwhile are
+--- asked again.
+function Selling:CatchUp()
+    if not self.behind then return end
+    self.behind = nil
+    if self.item then self:AskListings() end
+end
+
+--- The game refused something: a listing of ours on its way is not
+--- counted when the next one goes up. The wheel still waits it out.
+function Selling:OnRefused()
+    self.posted = nil
+end
+
 function Selling:Reset()
     self.sentAt = nil
+    self.posted = nil
+    self.behind = nil
     self.token = self.token + 1
     self.item = nil
     self.listings = {}
@@ -454,6 +491,7 @@ function Selling:OnLoad()
         end
     end)
     ns.RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED", function() Selling:OnCreated() end)
+    ns.RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", function() Selling:OnRefused() end)
     ns.RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function() Selling:AskAgain() end)
     ns.RegisterEvent("BAG_UPDATE_DELAYED", function()
         if Selling.item then
@@ -461,4 +499,5 @@ function Selling:OnLoad()
         end
     end)
     ns.OnAuctionHouseClosed(function() Selling:Reset() end)
+    if ns.AuctionWindow then ns.AuctionWindow:OnShown("sell", function() Selling:CatchUp() end) end
 end
