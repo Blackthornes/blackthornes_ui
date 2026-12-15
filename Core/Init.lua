@@ -504,10 +504,16 @@ end)
 -- Window spots
 --------------------------------------------------------------------------------
 
+-- Each window kept, with the spot it was first given.
+local keptWindows = {}
+
 --- Lets the player drag `frame` and keeps where it was left, as
 --- db.windowSpots[key] = { point, relativePoint, x, y } (never rename).
 --- Puts it back there now when a spot is kept.
 function ns.KeepSpot(frame, key)
+    local first = { pcall(frame.GetPoint, frame, 1) }
+    keptWindows[key] = { frame = frame, first = first[1] and first[2] and
+        { first[2], first[3], first[4], first[5], first[6] } or nil }
     frame:SetMovable(true)
     frame:SetClampedToScreen(true)
     frame:EnableMouse(true)
@@ -529,6 +535,26 @@ function ns.KeepSpot(frame, key)
         return true
     end
     return false
+end
+
+--- Every window of ours back in its first spot, and every kept spot gone,
+--- those of windows not built yet too ("Window Locations: Set Default"
+--- in the five addons' Settings). Nothing else changes.
+function ns.ResetSpots()
+    local db = ns.DB()
+    local spots = db and db.windowSpots
+    if type(spots) == "table" then
+        for key in pairs(spots) do spots[key] = nil end
+    end
+    for _, kept in pairs(keptWindows) do
+        local first = kept.first
+        if first then
+            pcall(function()
+                kept.frame:ClearAllPoints()
+                kept.frame:SetPoint(first[1], first[2], first[3], first[4], first[5])
+            end)
+        end
+    end
 end
 
 --- Has PLAYER_LOGIN run the modules yet?
