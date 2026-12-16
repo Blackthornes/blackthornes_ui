@@ -1,15 +1,19 @@
 --------------------------------------------------------------------------------
--- UI/AuctionBuyPane.lua: the Buy tab's right side (mockup 11's pane).
+-- UI/AuctionBuyPane.lua: the Buy tab's right side (the new look,
+-- 2026-12-15: bui-look-ideas 3-ah-buy-nobars).
 --
--- The item picked, big, with its icon. For a commodity: its prices (Price
--- Each, Available, the player's own marked Yours), Quantity:, Total:,
--- Value: (Tradeskills' value each, only when Tradeskills is loaded) and Buy
--- Now. For an item: each auction (Buyout, Bid, Time Left), Bid: and the Bid
--- and Buy Now buttons. Each buy or bid is two clicks; the second reads
--- Confirm. Logic/AuctionBuying.lua does the asking and the buying. Over
--- Buy Now, Tradeskills' warning when a shopping list item costs well over
--- what the list said. With Tradeskills' "Show Percent of Value:" on, each
--- price level and listing shows its percent of the Auction Value.
+-- The item picked, big, with its icon framed in its quality, and
+-- Tradeskills' value each at the right (only when Tradeskills is loaded).
+-- Under it the same Listed Now list as Sell. For a commodity: its prices
+-- (Price Each, Available, the player's own marked Yours); a buy of N lights
+-- the rows it takes from. The strip: Quantity: with Max, Total: and Buy
+-- Now. For an item: each auction (Buyout, Bid, Time Left), and the strip's
+-- Bid: with its Bid button and Buy Now. Each buy or bid is two clicks; the
+-- second reads Confirm. Logic/AuctionBuying.lua does the asking and the
+-- buying. Over the strip, Tradeskills' warning when a shopping list item
+-- costs well over what the list said. With Tradeskills' "Show Percent of
+-- Value:" on, each price level and listing shows its percent of the
+-- Auction Value.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -25,8 +29,16 @@ local function Buy() return ns.AuctionBuy end
 local function Window() return ns.AuctionWindow end
 local function TS() return ns.Read and ns.Read.Tradeskills end
 
-local LABEL_WIDTH = S(210)
 local PCT_WIDTH = S(110)
+
+-- Where things sit, in the mockup's pixels from the pane's top left (the
+-- line before it); the strip from the window's foot, as on Sell.
+local INNER = S(20)             -- the list and the strip start here
+local ICON, ICON_LEFT, ICON_TOP = S(76), S(30), S(18)
+local NAME_LEFT, NAME_TOP = S(128), S(34)
+local VALUE_MID = S(56)         -- Tradeskills' value each, by the name
+local BID_WIDTH, TIME_WIDTH = S(240), S(190)
+local WARN_GAP = S(18)
 
 --------------------------------------------------------------------------------
 -- Tradeskills' "Show Percent of Value:" on each price level and listing:
@@ -66,9 +78,6 @@ local function PercentLeave(row)
     local tip = rawget(_G, "GameTooltip")
     if tip and row.valueEach then tip:Hide() end
 end
-local FORM_TOP = S(470)
-local FORM_STEP = S(78)
-
 local function Big(n)
     local fn = rawget(_G, "BreakUpLargeNumbers")
     if type(fn) == "function" then
@@ -84,50 +93,114 @@ local function TimeLeft(band)
     return type(words) == "string" and words or ""
 end
 
--- A form row: its label on the left, its value from LABEL_WIDTH on. Its
--- height is its value's (a box, or a line of words), as the mockup lays
--- each row out from its top.
-local function FormRow(parent, y, label, height)
-    local row = CreateFrame("Frame", nil, parent)
-    row:SetHeight(height or Z.input)
-    row:SetPoint("TOPLEFT", parent, "TOPLEFT", S(28), -y)
-    row:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -S(28), -y)
-    local text = Glass.Text(row, Z.fontRow, "label")
-    text:SetPoint("LEFT", row, "LEFT", 0, 0)
-    text:SetWidth(LABEL_WIDTH - S(12))
-    text:SetWordWrap(true)
-    text:SetText(label)
-    row.label = text
-    return row
-end
-
 --------------------------------------------------------------------------------
 -- Building
 --------------------------------------------------------------------------------
+
+local function Strip() return ns.AuctionSell.STRIP end
+
+-- The strip along the pane's foot: a line over it, its blocks' middles
+-- at the Sell strip's.
+local function NewStrip(view)
+    local Sell = ns.AuctionSell
+    local strip = CreateFrame("Frame", nil, view)
+    strip:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", INNER, -ns.AuctionBuy.SPLIT_FOOT)
+    strip:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", 0, -ns.AuctionBuy.SPLIT_FOOT)
+    strip:SetHeight(Sell.FOOT_LINE)
+    local line = Sell.HLine(strip)
+    line:SetPoint("TOPLEFT", strip, "TOPLEFT", 0, 0)
+    line:SetPoint("TOPRIGHT", strip, "TOPRIGHT", 0, 0)
+    return strip
+end
+
+-- A block of the strip: its label over it, `x` in from the strip's left.
+local function Place(strip, block, x)
+    block:SetPoint("LEFT", strip, "BOTTOMLEFT", x, ns.AuctionSell.MIDDLE)
+end
+
+-- Buy Now at the strip's right end, as Post is on Sell.
+local function MainButton(strip, label, onClick)
+    local k = Strip()
+    local button = Glass.Button(strip, label, {
+        main = true, width = k.POST_WIDTH, height = k.POST_HEIGHT, size = S(27), onClick = onClick,
+    })
+    button:SetPoint("RIGHT", strip, "BOTTOMRIGHT", -k.STRIP_PAD, ns.AuctionSell.MIDDLE)
+    return button
+end
+
+-- The rows of Listed Now under the name, down to the strip's line (or to
+-- the warning over it).
+local function PlaceList(list, view, warn)
+    local Sell = ns.AuctionSell
+    list:ClearAllPoints()
+    list:SetPoint("TOPLEFT", view, "TOPLEFT", INNER, -Sell.LISTED_TOP)
+    if warn and warn:IsShown() then
+        list:SetPoint("BOTTOMRIGHT", warn, "TOPRIGHT", 0, WARN_GAP)
+    else
+        list:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", 0,
+            Sell.FOOT_LINE - ns.AuctionBuy.SPLIT_FOOT + Glass.Px(view, 2))
+    end
+end
+
+-- Searching, or Nothing found., under the rows as on Sell.
+local function NewNote(list)
+    local note = Glass.Text(list.body, Z.fontTab, "muted")
+    note:SetJustifyH("CENTER")
+    note:Hide()
+    return note
+end
+
+local function DrawNote(note, list, text)
+    note:SetText(text or "")
+    note:SetShown((text or "") ~= "")
+    local drop = #list.data * ns.AuctionSell.LISTED_ROW + ns.AuctionSell.NOTE_DROP
+    note:ClearAllPoints()
+    note:SetPoint("TOPLEFT", list.body, "TOPLEFT", 0, -drop)
+    note:SetPoint("TOPRIGHT", list.body, "TOPRIGHT", 0, -drop)
+end
 
 function Pane:Build(pane)
     self.pane = pane
 
     local holder = CreateFrame("Frame", nil, pane)
-    holder:SetSize(S(80), S(80))
-    holder:SetPoint("TOPLEFT", pane, "TOPLEFT", S(28), -S(26))
+    holder:SetSize(ICON, ICON)
+    holder:SetPoint("TOPLEFT", pane, "TOPLEFT", ICON_LEFT, -ICON_TOP)
     local icon = holder:CreateTexture(nil, "ARTWORK")
     icon:SetPoint("TOPLEFT", holder, "TOPLEFT", Glass.Pixel(holder), -Glass.Pixel(holder))
     icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -Glass.Pixel(holder), Glass.Pixel(holder))
     icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
-        Glass.Line(holder, side, "iconEdge", "OVERLAY")
-    end
+    self.iconEdge = Glass.IconEdges(holder)
     self.holder, self.icon = holder, icon
     local name = Glass.Text(pane, Z.fontItem, "text")
-    name:SetPoint("LEFT", holder, "RIGHT", S(20), 0)
-    name:SetWidth(S(930) - S(28) - S(80) - S(20) - S(28))
+    name:SetPoint("TOPLEFT", pane, "TOPLEFT", NAME_LEFT, -NAME_TOP)
+    name:SetJustifyH("LEFT")
     name:SetWordWrap(true)
     self.name = name
+
+    -- Tradeskills' value each, at the right of the name.
+    local value = CreateFrame("Frame", nil, pane)
+    value:SetSize(1, Z.fontRow)
+    value:SetPoint("RIGHT", pane, "TOPRIGHT", -Strip().STRIP_PAD, -VALUE_MID)
+    local valueText = Glass.Text(value, Z.fontRow, "text")
+    valueText:SetPoint("RIGHT", value, "RIGHT", 0, 0)
+    valueText:SetJustifyH("RIGHT")
+    local valueLabel = Glass.Text(value, Z.fontHeading, "label")
+    valueLabel:SetPoint("RIGHT", valueText, "LEFT", -S(14), 0)
+    valueLabel:SetText(L["Value:"])
+    value:Hide()
+    self.valueRow, self.value, self.valueLabel = value, valueText, valueLabel
 
     self:BuildCommodity(pane)
     self:BuildItem(pane)
     self:Draw()
+end
+
+-- Price Each in coin columns, the percent, Available in gold on a row the
+-- quantity takes from, and Yours.
+local function FillPrice(row, data)
+    ns.AuctionSell.FillListed(row, data)
+    FillPercent(row, data.price, Pane.valueEach)
+    if row.isPicked then row.cells.count:SetTextColor(Theme.Unpack("accentHi")) end
 end
 
 function Pane:BuildCommodity(pane)
@@ -135,22 +208,11 @@ function Pane:BuildCommodity(pane)
     view:SetAllPoints(pane)
     self.commodity = view
 
-    local list = Glass.List(view, {
-        columns = {
-            { key = "price", label = L["Price Each"], width = S(300) },
-            { key = "pct", label = "", width = PCT_WIDTH },
-            { key = "mine", label = "", align = "RIGHT" },
-            { key = "count", label = L["Available"], width = S(200), align = "RIGHT" },
-        },
+    local list = ns.AuctionSell.NewListed(view, {
+        extra = { { key = "pct", label = "", width = PCT_WIDTH, align = "RIGHT" } },
         onEnter = PercentEnter,
         onLeave = PercentLeave,
-        fill = function(row, data)
-            row.cells.price:SetText(Glass.Coins(data.price) or "")
-            FillPercent(row, data.price, Pane.valueEach)
-            row.cells.mine:SetText((data.mine or (data.mineCount or 0) > 0) and L["Yours"] or "")
-            row.cells.mine:SetTextColor(Theme.Unpack("accentHi"))
-            row.cells.count:SetText(Big(data.count or 0))
-        end,
+        fill = FillPrice,
         onClick = function(row, data)
             if data.mine then return end
             local index
@@ -161,9 +223,6 @@ function Pane:BuildCommodity(pane)
         end,
         onScrollEnd = function() Buying:More() end,
     })
-    list:SetPoint("TOPLEFT", view, "TOPLEFT", S(16), -S(130))
-    list:SetPoint("TOPRIGHT", view, "TOPRIGHT", -S(16), -S(130))
-    list:SetHeight(S(320))
     list:SetPicked(function(data)
         -- The rows the quantity takes from.
         local left = Buying.quantity
@@ -175,10 +234,16 @@ function Pane:BuildCommodity(pane)
         return false
     end)
     self.prices = list
+    self.pricesNote = NewNote(list)
 
-    local quantity = FormRow(view, FORM_TOP, L["Quantity:"])
-    local box = Glass.Input(quantity, { numeric = true, width = S(170) })
-    box:SetPoint("LEFT", quantity, "LEFT", LABEL_WIDTH, 0)
+    local k = Strip()
+    local strip = NewStrip(view)
+    self.commodityStrip = strip
+
+    -- Quantity: with Max.
+    local quantity = ns.AuctionSell.Block(strip, L["Quantity:"])
+    local box = Glass.Input(quantity, { numeric = true, width = k.QUANTITY_BOX, height = k.BOX_HEIGHT, size = Z.fontRow })
+    box:SetPoint("LEFT", quantity, "LEFT", 0, 0)
     box:SetMaxLetters(6)
     box:SetScript("OnTextChanged", function(self, byPlayer)
         if byPlayer then
@@ -188,35 +253,38 @@ function Pane:BuildCommodity(pane)
         end
     end)
     box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    self.quantityBox = box
-
-    local total = FormRow(view, FORM_TOP + FORM_STEP, L["Total:"], S(36))
-    local totalText = Glass.Text(total, S(30), "text")
-    totalText:SetPoint("LEFT", total, "LEFT", LABEL_WIDTH, 0)
-    self.total = totalText
-
-    local value = FormRow(view, FORM_TOP + 2 * FORM_STEP, L["Value:"], S(30))
-    local valueText = Glass.Text(value, Z.fontRow, "muted")
-    valueText:SetPoint("LEFT", value, "LEFT", LABEL_WIDTH, 0)
-    self.valueRow, self.value = value, valueText
-
-    local buy = Glass.Button(view, L["Buy Now"], {
-        main = true, height = S(64), size = S(27),
-        onClick = function() Buying:BuyNow() end,
+    local max = Glass.Button(quantity, L["Max"], {
+        width = k.MAX_WIDTH, height = k.MAX_HEIGHT,
+        onClick = function()
+            Pane:SetQuantity(Buying:MostFor(tonumber(ns.CallGlobal("GetMoney")) or 0))
+        end,
     })
-    buy:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", S(28), S(28))
-    buy:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", -S(28), S(28))
+    max:SetPoint("LEFT", box, "RIGHT", k.MAX_GAP, 0)
+    quantity:SetWidth(k.QUANTITY_BOX + k.MAX_GAP + k.MAX_WIDTH)
+    Place(strip, quantity, k.STRIP_PAD)
+    self.quantityRow, self.quantityBox, self.maxButton = quantity, box, max
+
+    local buy = MainButton(strip, L["Buy Now"], function() Buying:BuyNow() end)
     self.buyButton = buy
 
+    -- Total: by Buy Now, large.
+    local total = ns.AuctionSell.Block(strip, L["Total:"])
+    total:SetWidth(k.TOTAL_LEFT - S(20))
+    total:SetPoint("LEFT", buy, "LEFT", -k.TOTAL_LEFT, 0)
+    local totalText = Glass.Text(total, k.TOTAL_SIZE, "text")
+    totalText:SetPoint("LEFT", total, "LEFT", 0, 0)
+    self.totalRow, self.total = total, totalText
+
     -- Tradeskills' warning when a shopping list item costs well over what
-    -- the list said, over Buy Now.
+    -- the list said, over the strip.
     local warn = Glass.Text(view, Z.fontSmall, "warn")
-    warn:SetPoint("BOTTOMLEFT", buy, "TOPLEFT", 0, S(20))
-    warn:SetWidth(S(930) - 2 * S(28))
+    warn:SetPoint("BOTTOMLEFT", strip, "TOPLEFT", 0, WARN_GAP)
+    warn:SetPoint("BOTTOMRIGHT", strip, "TOPRIGHT", -k.STRIP_PAD, WARN_GAP)
     warn:SetJustifyH("LEFT")
     warn:SetWordWrap(true)
     warn:Hide()
     self.warn = warn
+    PlaceList(list, view, warn)
 end
 
 --- Tradeskills' words for a costly buy, the sums in coin colors.
@@ -239,35 +307,44 @@ function Pane.WarnText(quantity, warning)
     return table.concat(out)
 end
 
+-- One listing: its buyout in coin columns (per item when it holds a
+-- stack; a listing with its own link, a random suffix, has its own value),
+-- the percent, the bid, the time left and Yours or Your Bid.
+local function FillAuction(row, data)
+    row.cells.price:SetText("")
+    ns.AuctionSell.FillCoins(row, data.buyout)
+    for _, tex in ipairs(row.glow) do tex:Hide() end
+    row.before:Hide()
+    local each = data.buyout and data.buyout > 0 and data.buyout / math.max(1, data.count or 1) or nil
+    local value = Pane.percentOn and Buying.item
+        and (data.link and TS():AuctionValue(Buying.item.itemID, data.link) or Pane.valueEach) or nil
+    FillPercent(row, each, value)
+    row.cells.bid:SetText(Glass.Coins(data.bid or data.minBid) or "")
+    row.cells.time:SetText(TimeLeft(data.timeLeft))
+    row.cells.time:SetTextColor(Theme.Unpack("muted"))
+    local words = row.cells.words
+    words:SetWordWrap(false)
+    words:SetText(data.mine and L["Yours"] or (data.mineBid and L["Your Bid"] or ""))
+    words:SetTextColor(Theme.Unpack("muted"))
+end
+
 function Pane:BuildItem(pane)
     local view = CreateFrame("Frame", nil, pane)
     view:SetAllPoints(pane)
     self.item = view
 
-    local list = Glass.List(view, {
+    local list = ns.AuctionSell.NewListed(view, {
+        priceLabel = L["Buyout"],
+        extra = { { key = "pct", label = "", width = PCT_WIDTH, align = "RIGHT" } },
         columns = {
-            { key = "buyout", label = L["Buyout"], width = S(280) },
-            { key = "pct", label = "", width = PCT_WIDTH },
-            { key = "bid", label = L["Bid"], align = "RIGHT" },
-            { key = "time", label = L["Time Left"], width = S(190), align = "RIGHT" },
-            { key = "mine", label = "", width = S(150), align = "RIGHT" },
+            { key = "bid", label = L["Bid"], width = BID_WIDTH, align = "RIGHT" },
+            { key = "time", label = L["Time Left"], width = TIME_WIDTH, align = "RIGHT" },
+            { key = "gap", label = "", width = S(20) },
+            { key = "words", label = "" },
         },
         onEnter = PercentEnter,
         onLeave = PercentLeave,
-        fill = function(row, data)
-            row.cells.buyout:SetText(Glass.Coins(data.buyout) or "")
-            -- One listing: its buyout, per item when it holds a stack; a
-            -- listing with its own link (a random suffix) has its own value.
-            local each = data.buyout and data.buyout > 0 and data.buyout / math.max(1, data.count or 1) or nil
-            local value = Pane.percentOn and Buying.item
-                and (data.link and TS():AuctionValue(Buying.item.itemID, data.link) or Pane.valueEach) or nil
-            FillPercent(row, each, value)
-            row.cells.bid:SetText(Glass.Coins(data.bid or data.minBid) or "")
-            row.cells.time:SetText(TimeLeft(data.timeLeft))
-            local mark = data.mine and L["Yours"] or (data.mineBid and L["Your Bid"] or "")
-            row.cells.mine:SetText(mark)
-            row.cells.mine:SetTextColor(Theme.Unpack("accentHi"))
-        end,
+        fill = FillAuction,
         onClick = function(row, data)
             if data.mine then return end
             Buying:Pick(data.auctionID)
@@ -275,37 +352,46 @@ function Pane:BuildItem(pane)
         end,
         onScrollEnd = function() Buying:More() end,
     })
-    list:SetPoint("TOPLEFT", view, "TOPLEFT", S(16), -S(130))
-    list:SetPoint("TOPRIGHT", view, "TOPRIGHT", -S(16), -S(130))
-    list:SetHeight(S(320))
     list:SetPicked(function(data) return data.auctionID == Buying.picked end)
     self.auctions = list
+    self.auctionsNote = NewNote(list)
 
-    local bidRow = FormRow(view, FORM_TOP, L["Bid:"])
-    local money = Glass.MoneyInput(bidRow)
-    money:SetPoint("LEFT", bidRow, "LEFT", LABEL_WIDTH, 0)
-    money:SetWidth(S(400))
+    local k = Strip()
+    local strip = NewStrip(view)
+    self.itemStrip = strip
+
+    -- Bid: in gold, silver and copper, then its Bid button.
+    local bidRow = ns.AuctionSell.Block(strip, L["Bid:"])
+    local money = Glass.MoneyInput(bidRow, k.MONEY)
+    money:SetPoint("LEFT", bidRow, "LEFT", 0, 0)
     money.OnChange = function()
         if Buying.armed == "bid" then Buying:Cancel() end
         Pane:DrawItem()
     end
     self.bidMoney = money
-
-    local gap = S(16)
-    local bid = Glass.Button(view, L["Bid"], {
-        height = S(64), size = S(27),
+    local bid = Glass.Button(bidRow, L["Bid"], {
+        height = k.MAX_HEIGHT,
         onClick = function() Buying:Bid("bid", Pane.bidMoney:GetCopper()) end,
     })
-    bid:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", S(28), S(28))
-    bid:SetPoint("BOTTOMRIGHT", view, "BOTTOM", -gap / 2, S(28))
-    self.bidButton = bid
-    local buyout = Glass.Button(view, L["Buy Now"], {
-        main = true, height = S(64), size = S(27),
-        onClick = function() Buying:Bid("buyout") end,
-    })
-    buyout:SetPoint("BOTTOMLEFT", view, "BOTTOM", gap / 2, S(28))
-    buyout:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", -S(28), S(28))
-    self.buyoutButton = buyout
+    bid:SetPoint("LEFT", money, "RIGHT", k.MAX_GAP, 0)
+    -- As wide as its longer word, so Confirm doesn't move it.
+    bid.fixedWidth = math.max(bid:GetWidth() or 0, Pane.ButtonWidth(bid, L["Confirm"]))
+    bid:SetLabel(L["Bid"])
+    bidRow:SetWidth(money:GetWidth() + k.MAX_GAP + bid:GetWidth())
+    Place(strip, bidRow, k.STRIP_PAD)
+    self.bidRow, self.bidButton = bidRow, bid
+
+    self.buyoutButton = MainButton(strip, L["Buy Now"], function() Buying:Bid("buyout") end)
+    PlaceList(list, view)
+end
+
+--- How wide a button is with `words` on it.
+function Pane.ButtonWidth(button, words)
+    local old = button.label:GetText()
+    button.label:SetText(words)
+    local width = (button.label:GetStringWidth() or 0) + 2 * Z.buttonPad
+    button.label:SetText(old)
+    return math.max(width, Z.button)
 end
 
 --------------------------------------------------------------------------------
@@ -359,11 +445,11 @@ function Pane:DrawCommodity()
         and ts:BuyWarning(Buying.item.itemID, Buying.quantity, total) or nil
     local words = warning and Pane.WarnText(Buying.quantity, warning)
     self.warn:SetText(words or "")
-    self.warn:SetShown(words ~= nil)
-
-    local each = ts and ts:Present() and Buying.item and ts:Price(Buying.item.itemID) or nil
-    self.valueRow:SetShown(each ~= nil)
-    if each then self.value:SetText((Glass.Coins(each) or "") .. " " .. Theme.Paint("muted", L["each"])) end
+    if self.warn:IsShown() ~= (words ~= nil) then
+        self.warn:SetShown(words ~= nil)
+        PlaceList(self.prices, self.commodity, self.warn)
+    end
+    DrawNote(self.pricesNote, self.prices, self:ListNote())
 
     local button = self.buyButton
     local armed = Buying.armed
@@ -376,6 +462,7 @@ function Pane:DrawItem()
     if not self.auctions then return end
     self:UpdatePercent(self.auctions)
     self.auctions:SetData(Buying:Rows())
+    DrawNote(self.auctionsNote, self.auctions, self:ListNote())
     local row = Buying:PickedRow()
     local armed = Buying.armed
     self.bidButton:SetLabel(armed == "bid" and L["Confirm"] or L["Bid"])
@@ -386,20 +473,50 @@ function Pane:DrawItem()
     if canBuy then self.buyoutButton:Enable() else self.buyoutButton:Disable() end
 end
 
+--- Searching while the auctions are asked for, Nothing found. when none
+--- came back.
+function Pane:ListNote()
+    if Buying.state == "waiting" then return L["Searching"] end
+    if Buying.state == "done" and #(Buying:Rows() or {}) == 0 then return L["Nothing found."] end
+    return nil
+end
+
+--- Tradeskills' value each, at the right of the name; the name wraps
+--- short of it.
+function Pane:DrawValue()
+    local ts = TS()
+    local item = Buying.item
+    local each = ts and ts:Present() and item and ts:Price(item.itemID) or nil
+    self.valueRow:SetShown(each ~= nil)
+    local room = (self.pane:GetWidth() or 0) - NAME_LEFT - Strip().STRIP_PAD
+    if each then
+        self.value:SetText((Glass.Coins(each) or "") .. " " .. Theme.Paint("muted", L["each"]))
+        room = room - (self.value:GetStringWidth() or 0) - S(14)
+            - (self.valueLabel:GetStringWidth() or 0) - S(40)
+    end
+    self.name:SetWidth(math.max(S(200), room))
+end
+
 function Pane:Draw()
     if not self.pane then return end
     local item = Buying.item
     local shown = item ~= nil
+    -- Nothing picked: the pane and its line stand back, and the results'
+    -- words have the room (Buy:DrawNote).
+    self.pane:SetShown(shown)
     self.holder:SetShown(shown)
     self.name:SetShown(shown)
     self.commodity:SetShown(shown and item.commodity == true)
     self.item:SetShown(shown and item.commodity ~= true)
+    if Buy().DrawNote then Buy():DrawNote() end
     if not shown then return end
     self.icon:SetTexture(item.icon)
+    self.iconEdge:SetQuality(item.quality)
     self.name:SetText(item.name or "")
     local colors = rawget(_G, "ITEM_QUALITY_COLORS")
     local c = type(colors) == "table" and colors[item.quality or 1]
     if type(c) == "table" and c.r then self.name:SetTextColor(c.r, c.g, c.b) else self.name:SetTextColor(Theme.Unpack("text")) end
+    self:DrawValue()
     if item.commodity then self:DrawCommodity() else self:DrawItem() end
 end
 

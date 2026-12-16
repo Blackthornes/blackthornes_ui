@@ -1,11 +1,13 @@
 --------------------------------------------------------------------------------
--- UI/AuctionBuy.lua: the Buy tab (mockup 11).
+-- UI/AuctionBuy.lua: the Buy tab (the new look, 2026-12-15: bui-look-ideas
+-- 3-ah-buy-nobars).
 --
 -- Top: the star (searches favorites), the search box, Filter and Search.
 -- Left: the game's categories, Favorites first; a click picks one, opens
--- its children and searches in it. Middle: the results, with Item,
--- Available, Price and Value (price over Tradeskills' value, only when
--- Tradeskills is loaded). Right: the item pane (UI/AuctionBuyPane.lua).
+-- its children and searches in it. Middle: the results, tall rows with
+-- Item, Available, Price in coin columns and Value (price over
+-- Tradeskills' value, only when Tradeskills is loaded). Right, once an
+-- item is picked: the item pane (UI/AuctionBuyPane.lua).
 --
 -- Price and Item sort on the server (a new search); Available and Value
 -- sort the rows here. A right-click marks a favorite; a modified click hands
@@ -22,6 +24,38 @@ local Theme, Glass = ns.Theme, ns.Glass
 local Z = Theme.sizes
 local S = Theme.S
 local Search = ns.AuctionSearch
+
+-- Where things sit, in the mockup's pixels from the window's top left
+-- (bui-look-ideas 3-ah-buy-nobars); the line over your gold and the
+-- strip count from the window's foot, as on Sell.
+local HEADER_LINE, EDGE = S(100), S(6)
+local SEARCH_MID = S(148)       -- the middle of the search row
+local STAR_LEFT, STAR_SIZE = S(322), S(56)
+local BOX_LEFT, BOX_WIDTH, BOX_HEIGHT = S(392), S(1050), S(56)
+local FILTER_LEFT, FILTER_WIDTH = S(1458), S(130)
+local SEARCH_LEFT, SEARCH_WIDTH = S(1600), S(190)
+local BUTTON_HEIGHT = S(52)
+Buy.BODY_LINE = S(196)          -- the line under the search row
+Buy.SPLIT_FOOT = S(21)          -- the lines down stop this far from the foot
+
+-- The categories.
+local CATS_LEFT, CATS_WIDTH, CATS_TOP = S(20), S(270), S(206)
+local CAT_ROW, SUB_ROW = S(50), S(44)
+local CAT_PAD, SUB_PAD, SUB_STEP = S(24), S(46), S(22)
+local FAV_STAR, FAV_STAR_LEFT, FAV_TEXT = S(22), S(20), S(52)
+local CATS_SPLIT = S(300)
+
+-- The results.
+local RESULTS_LEFT, RESULTS_RIGHT, RESULTS_TOP = S(316), S(1700), S(202)
+local RESULT_ROW = S(72)
+local RESULT_ICON, RESULT_ICON_LEFT, RESULT_ICON_GAP = S(52), S(16), S(16)
+local RESULT_NAME = S(27)
+local AVAILABLE_WIDTH, PRICE_WIDTH, VALUE_WIDTH = S(200), S(360), S(182)
+local COIN_COLUMN = S(78)
+local NOTE_TOP = S(560)         -- Searching and Nothing found.
+local GLINT_WIDTH, GLINT_DROP = S(320), S(50)
+local RIGHT_PAD = S(20)
+Buy.PANE_LEFT = S(1716)         -- the line before the item picked
 
 Buy.sort = { key = "price", reverse = false }
 Buy.localSort = nil
@@ -167,6 +201,7 @@ function Buy:Redraw()
         list.emptyText = nil
     end
     list:SetData(state == "waiting" and {} or rows)
+    self:DrawNote()
     if pickedGone then self:Pick(nil) end
     -- A shopping list's Search: its item opens in the pane once it is found.
     if self.autoPick and state == "done" then
@@ -228,22 +263,54 @@ function Buy:ShowTaken(claim)
     self:Redraw()
 end
 
-local function FillResult(row, data)
-    if not row.star then
-        local star = row:CreateTexture(nil, "OVERLAY", nil, 2)
-        star:SetSize(S(20), S(20))
-        star:SetPoint("CENTER", row.iconHolder, "TOPLEFT", S(2), -S(2))
-        Glass.Art(star, "star_fill", "accentHi")
-        row.star = star
+--- Where Searching and Nothing found. sit: across the room the results
+--- have (all the way right while no item is picked), with a faint gold
+--- line under Searching. The headings show only over rows.
+function Buy:DrawNote()
+    local list = self.results
+    if not (list and self.page) then return end
+    list.heading:SetShown(#list.data > 0)
+    local note = list.empty
+    local wide = not (ns.AuctionBuying and ns.AuctionBuying.item)
+    note:ClearAllPoints()
+    note:SetPoint("TOPLEFT", self.page, "TOPLEFT", RESULTS_LEFT, -NOTE_TOP)
+    if wide then
+        note:SetPoint("TOPRIGHT", self.page, "TOPRIGHT", -RIGHT_PAD, -NOTE_TOP)
+    else
+        note:SetPoint("TOPRIGHT", self.page, "TOPLEFT", RESULTS_RIGHT, -NOTE_TOP)
     end
+    local searching = note:IsShown() and Search:State() == "waiting"
+    self.glint:SetShown(searching)
+    if searching then
+        self.glint:ClearAllPoints()
+        self.glint:SetPoint("TOP", note, "TOP", 0, -GLINT_DROP)
+    end
+end
+
+local function MakeResult(row)
+    Theme.Font(row.cells.name, RESULT_NAME, "text")
+    Theme.Font(row.cells.count, Z.fontRow, "muted")
+    ns.AuctionSell.MakeCoins(row)
+    row.coinInset, row.coinColumn = 0, COIN_COLUMN
+    local star = row:CreateTexture(nil, "OVERLAY", nil, 2)
+    star:SetSize(S(20), S(20))
+    star:SetPoint("CENTER", row.iconHolder, "TOPLEFT", S(2), -S(2))
+    Glass.Art(star, "star_fill", "accentHi")
+    row.star = star
+end
+
+local function FillResult(row, data)
     row.star:SetShown(data.favorite == true)
     row.icon:SetTexture(data.icon)
+    row.iconEdge:SetQuality(data.quality)
     local cells = row.cells
     cells.name:SetText(data.name or "")
     cells.name:SetTextColor(QualityColor(data.quality))
     local big = rawget(_G, "BreakUpLargeNumbers")
     cells.count:SetText(type(big) == "function" and big(data.count or 0) or tostring(data.count or 0))
-    cells.price:SetText(Glass.Coins(data.price) or "")
+    -- The price in coin columns, so prices line up down the list.
+    cells.price:SetText("")
+    ns.AuctionSell.FillCoins(row, data.price)
     if data.percent then
         cells.value:SetText(data.percent .. "%")
         local key = data.percent < 90 and "good" or (data.percent > 110 and "bad" or "muted")
@@ -322,23 +389,29 @@ function Buy:DrawCategories()
     self.cats:SetData(CategoryRows())
 end
 
+-- A category's row: the top ones taller, their children smaller and
+-- muted, the one picked in bright gold on the bronze.
+local function CategoryHeight(data)
+    return (data.depth or 1) > 1 and SUB_ROW or CAT_ROW
+end
+
 local function FillCategory(row, data)
     local cell = row.cells.name
     local picked = (data.favorites and Buy.favoritesPicked) or (data.node ~= nil and data.node == Buy.category)
     local depth = data.depth or 1
-    local size = depth > 1 and S(23) or Z.fontRow
-    local color = picked and "text" or (depth > 1 and "subLabel" or "label")
+    local size = depth > 1 and Z.fontHeading or Z.fontRow
+    local color = picked and "accentHi" or (depth > 1 and "muted" or "label")
     Theme.Font(cell, size, color)
-    local pad = Z.rowPad + (depth - 1) * S(24)
+    local pad = depth > 1 and (SUB_PAD + (depth - 2) * SUB_STEP) or CAT_PAD
     if not row.star then
         local star = row:CreateTexture(nil, "ARTWORK")
-        star:SetSize(S(24), S(24))
-        star:SetPoint("LEFT", row, "LEFT", Z.rowPad, 0)
+        star:SetSize(FAV_STAR, FAV_STAR)
+        star:SetPoint("LEFT", row, "LEFT", FAV_STAR_LEFT, 0)
         Glass.Art(star, "star_fill", "accentHi")
         row.star = star
     end
     row.star:SetShown(data.favorites == true)
-    if data.favorites then pad = Z.rowPad + S(24) + S(10) end
+    if data.favorites then pad = FAV_TEXT end
     cell:ClearAllPoints()
     cell:SetPoint("LEFT", row, "LEFT", pad, 0)
     cell:SetPoint("RIGHT", row, "RIGHT", -S(10), 0)
@@ -470,81 +543,134 @@ function Buy:DrawStar()
     Glass.Art(self.star.mark, self.favoritesPicked and "star_fill" or "star", "accentHi")
 end
 
+-- A line cut into the glass across the page, `y` down from its top.
+local function Across(page, y, left, right)
+    local line = Glass.Etch(page)
+    line:SetPoint("TOPLEFT", page, "TOPLEFT", left, -y)
+    if right then
+        line:SetPoint("TOPRIGHT", page, "TOPLEFT", right, -y)
+    else
+        line:SetPoint("TOPRIGHT", page, "TOPRIGHT", -EDGE, -y)
+    end
+    return line
+end
+
 function Buy:Build(page)
     self.page = page
     self.filters = Search:DefaultFilters()
+    local Sell = ns.AuctionSell
+
+    Across(page, HEADER_LINE, EDGE)
 
     -- The search row.
-    local star = Glass.Button(page, "", { width = S(56), onClick = function() Buy:SearchFavorites() end })
-    star:SetPoint("TOPLEFT", page, "TOPLEFT", S(420), -S(88))
+    local star = Glass.Button(page, "", {
+        width = STAR_SIZE, height = STAR_SIZE,
+        onClick = function() Buy:SearchFavorites() end,
+    })
+    star:SetPoint("LEFT", page, "TOPLEFT", STAR_LEFT, -SEARCH_MID)
     local mark = star:CreateTexture(nil, "ARTWORK")
-    mark:SetSize(S(28), S(28))
+    mark:SetSize(S(26), S(26))
     mark:SetPoint("CENTER", star, "CENTER", 0, 0)
     star.mark = mark
     self.star = star
     self:DrawStar()
 
-    local box = Glass.Input(page, { icon = "magnifier", width = S(1000) })
-    box:SetPoint("LEFT", star, "RIGHT", S(14), 0)
+    local box = Glass.Input(page, { icon = "magnifier", width = BOX_WIDTH, height = BOX_HEIGHT, size = Z.fontRow })
+    box:SetPoint("LEFT", page, "TOPLEFT", BOX_LEFT, -SEARCH_MID)
     box:SetScript("OnEnterPressed", function() Buy:Search() end)
     self.box = box
 
-    local filter = Glass.Button(page, L["Filter"], { onClick = function() Buy:ToggleMenu() end })
-    filter:SetPoint("LEFT", box, "RIGHT", S(14), 0)
+    local filter = Glass.Button(page, L["Filter"], {
+        width = FILTER_WIDTH, height = BUTTON_HEIGHT,
+        onClick = function() Buy:ToggleMenu() end,
+    })
+    filter:SetPoint("LEFT", page, "TOPLEFT", FILTER_LEFT, -SEARCH_MID)
     self.filterButton = filter
 
-    local search = Glass.Button(page, L["Search"], { main = true, width = S(190), onClick = function() Buy:Search() end })
-    search:SetPoint("LEFT", filter, "RIGHT", S(14), 0)
+    local search = Glass.Button(page, L["Search"], {
+        main = true, width = SEARCH_WIDTH, height = BUTTON_HEIGHT,
+        onClick = function() Buy:Search() end,
+    })
+    search:SetPoint("LEFT", page, "TOPLEFT", SEARCH_LEFT, -SEARCH_MID)
     self.searchButton = search
+    Across(page, Buy.BODY_LINE, EDGE)
 
-    -- The categories, and a faint line beside them.
+    -- The categories, a line down beside them, and a line over your gold.
     local cats = Glass.List(page, {
         noHeading = true,
         columns = { { key = "name" } },
-        rowHeight = S(52),
-        rowInset = S(10),
+        rowHeight = SUB_ROW,
+        heightOf = CategoryHeight,
+        clip = true,
+        thinBar = true,
         rowOpts = { noBand = true, noLine = true },
         fill = FillCategory,
         onClick = CategoryClick,
     })
-    cats:SetPoint("TOPLEFT", page, "TOPLEFT", S(14), -S(160))
-    cats:SetSize(S(370), S(950))
+    cats:SetPoint("TOPLEFT", page, "TOPLEFT", CATS_LEFT, -CATS_TOP)
+    cats:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", CATS_LEFT, Sell.FOOT_LINE + Glass.Px(page, 2))
+    cats:SetWidth(CATS_WIDTH)
     cats:SetPicked(function(data)
         if data.favorites then return Buy.favoritesPicked end
         return data.node ~= nil and data.node == Buy.category
     end)
     self.cats = cats
-    local divider = page:CreateTexture(nil, "BORDER")
-    Glass.Fill(divider, "paneEdge")
-    divider:SetPoint("TOPLEFT", page, "TOPLEFT", S(396), -S(160))
-    divider:SetSize(Glass.Pixel(page), S(950))
+    local split = Glass.Etch(page, true)
+    split:SetPoint("TOPLEFT", page, "TOPLEFT", CATS_SPLIT, -Buy.BODY_LINE)
+    split:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", CATS_SPLIT, Buy.SPLIT_FOOT)
+    local goldLine = Glass.Etch(page)
+    goldLine:SetPoint("TOPLEFT", page, "BOTTOMLEFT", CATS_LEFT, Sell.FOOT_LINE)
+    goldLine:SetPoint("TOPRIGHT", page, "BOTTOMLEFT", CATS_SPLIT, Sell.FOOT_LINE)
 
-    -- The results.
+    -- The results: taller rows, each item's icon framed in its quality.
     local results = Glass.List(page, {
         icon = true,
+        iconSize = RESULT_ICON,
+        iconLeft = RESULT_ICON_LEFT,
+        iconGap = RESULT_ICON_GAP,
+        rowHeight = RESULT_ROW,
+        thinBar = true,
         columns = {
             { key = "name", label = L["Item"], sort = true },
-            { key = "count", label = L["Available"], width = S(170), align = "RIGHT", sort = true },
-            { key = "price", label = L["Price"], width = S(250), align = "RIGHT", sort = true },
-            { key = "value", label = L["Value"], width = S(150), align = "RIGHT", sort = true },
+            { key = "count", label = L["Available"], width = AVAILABLE_WIDTH, align = "RIGHT", sort = true },
+            { key = "price", label = L["Price"], width = PRICE_WIDTH, align = "RIGHT", sort = true },
+            { key = "value", label = L["Value"], width = VALUE_WIDTH, align = "RIGHT", sort = true },
         },
+        make = MakeResult,
         fill = FillResult,
         onClick = ResultClick,
         onEnter = ResultEnter,
         onLeave = ResultLeave,
         onScrollEnd = function() Search:More() end,
     })
-    results:SetPoint("TOPLEFT", page, "TOPLEFT", S(410), -S(160))
-    results:SetSize(S(1490), S(950))
+    results:SetPoint("TOPLEFT", page, "TOPLEFT", RESULTS_LEFT, -RESULTS_TOP)
+    results:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", RESULTS_RIGHT, Buy.SPLIT_FOOT)
     results:SetSort(self.sort.key, self.sort.reverse)
     results.OnSort = function(key, reverse) Buy:OnSort(key, reverse) end
     results:SetPicked(function(data) return Buy.picked ~= nil and Buy.SameKey(Buy.picked.itemKey, data.itemKey) end)
     self.results = results
+    -- Searching and Nothing found., larger and centred (DrawNote).
+    local note = results.empty
+    Theme.Font(note, Z.fontTab, "muted")
+    note:SetJustifyH("CENTER")
+    local glint = CreateFrame("Frame", nil, page)
+    glint:SetSize(GLINT_WIDTH, Glass.Px(page, 3))
+    -- Bright in the middle, fading to nothing at both ends.
+    local left = glint:CreateTexture(nil, "ARTWORK")
+    left:SetPoint("TOPLEFT", glint, "TOPLEFT")
+    left:SetPoint("BOTTOMRIGHT", glint, "BOTTOM")
+    Glass.Horizontal(left, "accent", "accentHi", 0, 1)
+    local right = glint:CreateTexture(nil, "ARTWORK")
+    right:SetPoint("TOPRIGHT", glint, "TOPRIGHT")
+    right:SetPoint("BOTTOMLEFT", glint, "BOTTOM")
+    Glass.Horizontal(right, "accentHi", "accent", 1, 0)
+    glint:Hide()
+    self.glint = glint
 
-    -- The item pane.
+    -- The item picked (UI/AuctionBuyPane.lua), right of a line down.
     local pane = Glass.Pane(page)
-    pane:SetPoint("TOPLEFT", page, "TOPLEFT", S(1924), -S(160))
-    pane:SetSize(S(930), S(950))
+    pane:SetPoint("TOPLEFT", page, "TOPLEFT", Buy.PANE_LEFT, -Buy.BODY_LINE)
+    pane:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -RIGHT_PAD, Buy.SPLIT_FOOT)
     self.pane = pane
 
     self:BuildMenu(page)
@@ -553,6 +679,7 @@ function Buy:Build(page)
 end
 
 function Buy:Show()
+    ns.AuctionWindow:PlaceGold(ns.AuctionSell.MIDDLE)
     self:DrawCategories()
     self:Redraw()
     -- The right side from what is picked now: nothing after the auction
@@ -565,6 +692,7 @@ function Buy:Show()
 end
 
 function Buy:Hide()
+    ns.AuctionWindow:PlaceGold(nil)
     if self.menu then self.menu:Hide() end
     ResultLeave()
     if self.OnHidden then pcall(self.OnHidden) end

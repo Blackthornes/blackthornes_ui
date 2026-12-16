@@ -263,14 +263,18 @@ function Sell.ListedRows(listings, price, quantity, searching)
     return rows, yours
 end
 
-local function MakeListed(row)
-    -- Money in three columns, each lined up on its right edge.
+-- Money in three columns, each lined up on its right edge.
+local function MakeCoins(row, size)
     row.coins = {}
     for i = 1, 3 do
-        local text = Glass.Text(row, Z.fontRow, "text")
+        local text = Glass.Text(row, size or Z.fontRow, "text")
         text:SetJustifyH("RIGHT")
         row.coins[i] = text
     end
+end
+
+local function MakeListed(row)
+    MakeCoins(row)
     local before = Glass.Text(row, Z.fontRow, "accentHi")
     before:SetJustifyH("LEFT")
     row.before = before
@@ -297,15 +301,16 @@ local function MakeListed(row)
     end
     row:HookScript("OnSizeChanged", Split)
     Split(row)
-    row:SetScript("OnReceiveDrag", function() Sell:Drop() end)
 end
 
+-- A row may set its own coinInset and coinColumn (the Buy tab's results).
 local function PlaceCoins(row)
     local cell = row.cells.price
+    local inset, column = row.coinInset or COIN_INSET, row.coinColumn or COIN_COLUMN
     for i, text in ipairs(row.coins) do
         text:ClearAllPoints()
         -- Copper first from the right, then silver, then gold.
-        text:SetPoint("RIGHT", cell, "RIGHT", -(COIN_INSET + (3 - i) * COIN_COLUMN), 0)
+        text:SetPoint("RIGHT", cell, "RIGHT", -(inset + (3 - i) * column), 0)
     end
 end
 
@@ -335,6 +340,55 @@ local function FillListed(row, data)
         words:SetTextColor(Theme.Unpack("muted"))
         row.before:Hide()
     end
+end
+
+--- Price Each in its three columns: `copper` in gold, silver and copper.
+function Sell.FillCoins(row, copper)
+    PlaceCoins(row)
+    local g, s, c = Glass.CoinColumns(copper)
+    row.coins[1]:SetText(g or "")
+    row.coins[2]:SetText(s or "")
+    row.coins[3]:SetText(c or "")
+end
+
+Sell.MakeCoins, Sell.MakeListed, Sell.FillListed = MakeCoins, MakeListed, FillListed
+Sell.LISTED_ROW, Sell.LISTED_TOP, Sell.NOTE_DROP = ROW, LISTED_TOP, NOTE_DROP
+
+--- Listed Now, the same table on Sell and Buy: Price Each in coin columns
+--- (the sorted heading), Available, then words. opts: onClick, fill (in
+--- place of the Sell rows' own), make (more parts on each row), extra
+--- (columns after Price Each, such as the percent), columns (in place of
+--- Available and the words), priceLabel (in place of Price Each).
+function Sell.NewListed(parent, opts)
+    opts = opts or {}
+    local columns = {
+        { key = "price", label = opts.priceLabel or L["Price Each"], width = PRICE_RIGHT - Z.rowPad, align = "RIGHT" },
+    }
+    for _, column in ipairs(opts.extra or {}) do columns[#columns + 1] = column end
+    for _, column in ipairs(opts.columns or {
+        { key = "count", label = L["Available"], width = COUNT_WIDTH, align = "RIGHT" },
+        { key = "gap", label = "", width = WORDS_GAP },
+        { key = "words", label = "" },
+    }) do
+        columns[#columns + 1] = column
+    end
+    local list = Glass.List(parent, {
+        columns = columns,
+        rowHeight = ROW,
+        clip = true,
+        thinBar = true,
+        make = function(row, list)
+            MakeListed(row)
+            if opts.make then opts.make(row, list) end
+        end,
+        fill = opts.fill or FillListed,
+        onClick = opts.onClick,
+        onEnter = opts.onEnter,
+        onLeave = opts.onLeave,
+        onScrollEnd = opts.onScrollEnd,
+    })
+    list:SetSort("price", false)
+    return list
 end
 
 --- Where Nothing found. or Searching sits: centred under the rows.
@@ -384,6 +438,16 @@ local function Block(parent, label)
     block:SetScript("OnHide", function(self) self.label:Hide() end)
     return block
 end
+
+Sell.Block, Sell.HLine = Block, HLine
+-- The strip's sizes, for the Buy tab's strip.
+Sell.STRIP = {
+    BOX_HEIGHT = BOX_HEIGHT, QUANTITY_BOX = QUANTITY_BOX, MAX_GAP = MAX_GAP, MAX_WIDTH = MAX_WIDTH,
+    MAX_HEIGHT = MAX_HEIGHT, BLOCK_GAP = BLOCK_GAP, POST_WIDTH = POST_WIDTH, POST_HEIGHT = POST_HEIGHT,
+    TOTAL_LEFT = TOTAL_LEFT, TOTAL_SIZE = TOTAL_SIZE, STRIP_PAD = STRIP_PAD,
+    MONEY = { box = MONEY_BOX, height = BOX_HEIGHT, coin = MONEY_COIN, coinGap = MONEY_GAP,
+        step = MONEY_STEP, size = Z.fontRow },
+}
 
 function Sell:BuildStrip(page)
     local strip = CreateFrame("Frame", nil, page)
@@ -776,18 +840,8 @@ function Sell:Build(page)
     ns.SellGraph.frame:SetPoint("TOPLEFT", body, "TOPLEFT", MAIN_LEFT + GRAPH_LEFT, -GRAPH_TOP)
 
     -- Listed Now.
-    local listed = Glass.List(body, {
-        columns = {
-            { key = "price", label = L["Price Each"], width = PRICE_RIGHT - Z.rowPad, align = "RIGHT" },
-            { key = "count", label = L["Available"], width = COUNT_WIDTH, align = "RIGHT" },
-            { key = "gap", label = "", width = WORDS_GAP },
-            { key = "words", label = "" },
-        },
-        rowHeight = ROW,
-        clip = true,
-        thinBar = true,
-        make = MakeListed,
-        fill = FillListed,
+    local listed = Sell.NewListed(body, {
+        make = function(row) row:SetScript("OnReceiveDrag", Drop) end,
         onClick = function(row, data)
             -- Your own row, or a bid-only listing (its price is a bid):
             -- never a price to take.
@@ -798,7 +852,6 @@ function Sell:Build(page)
     })
     listed:SetPoint("TOPLEFT", body, "TOPLEFT", MAIN_LEFT, -LISTED_TOP)
     listed:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -MAIN_RIGHT, Sell.FOOT_LINE + Glass.Px(page, 2))
-    listed:SetSort("price", false)
     self.listed = listed
     local note = Glass.Text(listed.body, Z.fontTab, "muted")
     note:SetJustifyH("CENTER")

@@ -41,8 +41,12 @@ for _, locale in ipairs({ "deDE", "ruRU", "frFR", "esES", "zhCN" }) do
     Fits(Pane.buyButton, "Buy Now")
     Fits(Pane.bidButton, "the pane's Bid")
     Fits(Pane.buyoutButton, "the pane's Buy Now")
+    Fits(Pane.maxButton, "the pane's Max")
     Pane.buyButton:SetLabel(L["Confirm"])
     Fits(Pane.buyButton, "Confirm")
+    Pane.bidButton:SetLabel(L["Confirm"])
+    Fits(Pane.bidButton, "the pane's Bid as Confirm")
+    Pane.bidButton:SetLabel(L["Bid"])
 
     -- Tabs fit their words.
     for key, tab in pairs(Window.tabButtons) do
@@ -50,14 +54,17 @@ for _, locale in ipairs({ "deDE", "ruRU", "frFR", "esES", "zhCN" }) do
         suite.check(locale .. ": tab " .. key .. " fits", tab:GetWidth() >= need)
     end
 
-    -- Form labels stay in their column: they wrap, never run under the boxes.
-    local function Stays(label, name)
-        local width = label:GetWidth() or 0
+    -- The Buy strip: Quantity ends before Total, Total before Buy Now, and
+    -- Bid's label over its boxes.
+    local function Before(label, nextFrame, name)
         local words = env.TextWidth(label._text, label._fontSize)
-        suite.check(locale .. ": " .. name .. " stays in its column (" .. Words(label._text) .. ")",
-            words <= width or label._wordWrap == true, words .. " > " .. width)
+        local left = env.Rect(label)
+        suite.check(locale .. ": Buy " .. name .. " (" .. Words(label._text) .. ") ends before the next",
+            left + words <= env.Rect(nextFrame), (left + words) .. " > " .. env.Rect(nextFrame))
     end
-    Stays(Pane.quantityBox:GetParent().label, "the pane's Quantity")
+    Before(Pane.quantityRow.label, Pane.totalRow, "Quantity")
+    Before(Pane.totalRow.label, Pane.buyButton, "Total")
+    Before(Pane.bidRow.label, Pane.buyoutButton, "Bid")
 
     -- The Sell strip: each label sits over its own block and ends before
     -- the next block starts, with an item picked so Starting Bid shows too.

@@ -891,6 +891,16 @@ function env.Plain(text)
     return text
 end
 
+--- A row's money in coin columns (row.coins), as plain words: "3s 49c".
+function env.CoinsText(row)
+    local out = {}
+    for _, text in ipairs(row.coins or {}) do
+        local plain = env.Plain(text._text or "")
+        if plain ~= "" and text:IsShown() then out[#out + 1] = plain end
+    end
+    return table.concat(out, " ")
+end
+
 function env.ChatText() return table.concat(env.chat, "\n") end
 
 --- Every object under `frame` (frames and regions), depth first.

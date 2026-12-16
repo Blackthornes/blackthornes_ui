@@ -56,11 +56,14 @@ env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2840)
 env.RunTimers(0.1)
 local list = Pane.prices
 suite.check("four price rows", #list.data == 4)
-suite.check("price each in coins", env.Plain(list.rows[1].cells.price._text) == "3s 49c")
+suite.check("price each in coins", env.CoinsText(list.rows[1]) == "3s 49c", env.CoinsText(list.rows[1]))
 suite.check("available counted", env.Plain(list.rows[4].cells.count._text) == "2,000")
-suite.check("the player's own are marked Yours", env.Plain(list.rows[3].cells.mine._text) == "Yours")
+suite.check("the player's own are marked Yours", env.Plain(list.rows[3].cells.words._text) == "Yours")
 suite.check("quantity starts at the first price", Pane.quantityBox:GetText() == "20")
 suite.check("the first row is marked", list.rows[1].isPicked and not list.rows[2].isPicked)
+suite.check("its count in gold", ({ list.rows[1].cells.count:GetTextColor() })[3] < 0.7
+    and ({ list.rows[2].cells.count:GetTextColor() })[3] > 0.8,
+    table.concat({ list.rows[1].cells.count:GetTextColor() }, ",") .. " / " .. table.concat({ list.rows[2].cells.count:GetTextColor() }, ","))
 suite.check("total for 20", env.Plain(Pane.total._text) == "69s 80c", env.Plain(Pane.total._text))
 suite.check("value each from Tradeskills", env.Plain(Pane.value._text) == "3s 92c each", env.Plain(Pane.value._text))
 suite.check("Buy Now ready", Pane.buyButton:IsEnabled() and Label(Pane.buyButton) == "Buy Now")
@@ -72,6 +75,14 @@ local total = Buying:Total()
 suite.check("total adds each row", total == 20 * 349 + 200 * 350 + 2000 * 360, total)
 Click(list.rows[3])
 suite.check("own row does nothing", Pane.quantityBox:GetText() == "2220")
+
+-- Max: as many as your gold pays for, cheapest first, never your own.
+env.money = 20 * 349 + 100 * 350 + 349
+Click(Pane.maxButton)
+suite.check("Max buys what your gold pays for", Pane.quantityBox:GetText() == "120", Pane.quantityBox:GetText())
+env.money = 10 ^ 9
+Click(Pane.maxButton)
+suite.check("Max with plenty of gold takes all but your own", Buying.quantity == 2220, Buying.quantity)
 env.Type(Pane.quantityBox, "5000")
 suite.check("more than there are: Buy Now waits", not Pane.buyButton:IsEnabled())
 env.Type(Pane.quantityBox, "30")
@@ -148,10 +159,11 @@ env.RunTimers(0.1)
 local auctions = Pane.auctions
 suite.check("the item side shows", Pane.item:IsShown() and not Pane.commodity:IsShown())
 suite.check("three auctions", #auctions.data == 3)
-suite.check("buyout in coins", env.Plain(auctions.rows[1].cells.buyout._text) == "1g 90s", env.Plain(auctions.rows[1].cells.buyout._text))
+suite.check("buyout in coins", env.CoinsText(auctions.rows[1]) == "1g 90s", env.CoinsText(auctions.rows[1]))
+suite.check("headed Buyout", env.Plain(auctions.headings.price.text._text) == "Buyout")
 suite.check("time left in the game's words", env.Plain(auctions.rows[1].cells.time._text) == "Very Long")
-suite.check("your bid marked", env.Plain(auctions.rows[2].cells.mine._text) == "Your Bid")
-suite.check("yours marked", env.Plain(auctions.rows[3].cells.mine._text) == "Yours")
+suite.check("your bid marked", env.Plain(auctions.rows[2].cells.words._text) == "Your Bid")
+suite.check("yours marked", env.Plain(auctions.rows[3].cells.words._text) == "Yours")
 suite.check("nothing picked: no buying", not Pane.bidButton:IsEnabled() and not Pane.buyoutButton:IsEnabled())
 
 Click(auctions.rows[3])
