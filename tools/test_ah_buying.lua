@@ -53,8 +53,10 @@ local labelLeft = env.Rect(Pane.valueLabel)
 suite.check("a long name stops before Value", nameLeft + nameWidth <= labelLeft - ns.Theme.S(20),
     (nameLeft + nameWidth) .. " > " .. labelLeft)
 suite.check("and wraps", Pane.name._wordWrap ~= false)
+suite.check("a name on two lines is a size smaller", Pane.name._fontSize < ns.Theme.sizes.fontItem, Pane.name._fontSize)
 Buying.item.name = "Copper Bar"
 Pane:Draw()
+suite.check("a short name is full size again", Pane.name._fontSize == ns.Theme.sizes.fontItem, Pane.name._fontSize)
 
 fake.commodities[2840] = {
     { unitPrice = 349, quantity = 20, auctionID = 1 },

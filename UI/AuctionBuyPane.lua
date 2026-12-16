@@ -554,7 +554,14 @@ function Pane:DrawValue()
         room = room - (self.value:GetStringWidth() or 0) - S(14)
             - (self.valueLabel:GetStringWidth() or 0) - S(40)
     end
-    self.name:SetWidth(math.max(S(200), room))
+    local width = math.max(S(200), room)
+    self.name:SetWidth(width)
+    -- A name too long for one line wraps a size smaller, so its two lines
+    -- stay clear of the headings under it.
+    Theme.Font(self.name, Z.fontItem)
+    local measure = self.name.GetUnboundedStringWidth or self.name.GetStringWidth
+    local ok, full = pcall(measure, self.name)
+    if ok and (tonumber(full) or 0) > width then Theme.Font(self.name, Z.fontTab) end
 end
 
 function Pane:Draw()

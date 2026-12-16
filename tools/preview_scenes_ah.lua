@@ -908,7 +908,9 @@ local GEAR_AUCTIONS = {
 }
 local BUY_DE = { ["Potential Sale Total:"] = "Möglicher Verkaufswert:", ["Lists"] = "Listen", ["Snipe"] = "Schnappen" }
 
-local function BuyLookScene(state, german, locale)
+-- `opts.name`: the gear's name; `opts.total`: a Total to draw in copper.
+local function BuyLookScene(state, german, locale, opts)
+    opts = opts or {}
     local mockup = state == "list" and "3-ah-buy-nobars.png" or ("states/s-ah-buy-" .. state .. ".png")
     if state == "gear" or german or locale then mockup = "3-ah-buy-nobars.png" end
     return {
@@ -928,7 +930,7 @@ local function BuyLookScene(state, german, locale)
                 fake.info[id] = { name = item[1], quality = item[2], icon = "Interface\\Icons\\INV_Misc_Bag_10",
                     commodity = true, vendor = 5 }
             end
-            fake.info[9209] = { name = GEAR[1], quality = GEAR[2], icon = "Interface\\Icons\\INV_Misc_Bag_10",
+            fake.info[9209] = { name = opts.name or GEAR[1], quality = GEAR[2], icon = "Interface\\Icons\\INV_Misc_Bag_10",
                 commodity = false, vendor = 5 }
             _G.BlackthornesTS_API.GetPrice = function(id)
                 local item = id == 9209 and GEAR or BUY_LOOK[id - 9200]
@@ -989,6 +991,10 @@ local function BuyLookScene(state, german, locale)
                 local Pane = ns.AuctionBuyPane
                 Pane:SetQuantity(state == "ruby" and 1 or 20)
                 Pane.quantityBox:GetScript("OnEditFocusGained")(Pane.quantityBox)
+                if opts.total then
+                    ns.AuctionBuying.Total = function() return opts.total, true end
+                    Pane:DrawCommodity()
+                end
             end
             env.Layout()
             env.RunTimers(0.1)
@@ -1010,5 +1016,9 @@ scenes["ah-buy-look-gear-ru"] = BuyLookScene("gear", false, "ruRU")
 scenes["ah-buy-look-fr"] = BuyLookScene("ruby", false, "frFR")
 scenes["ah-buy-look-gear-es"] = BuyLookScene("gear", false, "esES")
 scenes["ah-buy-look-zh"] = BuyLookScene("ruby", false, "zhCN")
+-- A long gear name beside Value, and a Total in the thousands of gold.
+scenes["ah-buy-look-longname-ru"] = BuyLookScene("gear", false, "ruRU",
+    { name = "Сапоги заклинателя Каналов из древних Пещер Приливов" })
+scenes["ah-buy-look-bigtotal-de"] = BuyLookScene("list", true, nil, { total = 123456789 })
 
 return scenes
