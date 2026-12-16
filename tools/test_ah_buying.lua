@@ -43,6 +43,20 @@ suite.check("picking asks for its auctions", fake.Called("SendSearchQuery") and 
 suite.check("the item shows big", env.Plain(Pane.name._text) == "Copper Bar" and Pane.holder:IsShown())
 suite.check("the picked row is marked", ResultRow("Copper Bar").isPicked)
 suite.check("the commodity side shows", Pane.commodity:IsShown() and not Pane.item:IsShown())
+suite.check("Tradeskills' value by the name", Pane.valueRow:IsShown())
+-- A long name wraps before the value words, never under them.
+Buying.item.name = "Beschwörerstiefel des Kanalisierers der uralten Gezeitenhöhlen"
+Pane:Draw()
+env.Layout()
+local nameLeft, _, nameWidth = env.Rect(Pane.name)
+local labelLeft = env.Rect(Pane.valueLabel)
+suite.check("a long name stops before Value", nameLeft + nameWidth <= labelLeft - ns.Theme.S(20),
+    (nameLeft + nameWidth) .. " > " .. labelLeft)
+suite.check("and wraps", Pane.name._wordWrap ~= false)
+suite.check("a name on two lines is a size smaller", Pane.name._fontSize < ns.Theme.sizes.fontItem, Pane.name._fontSize)
+Buying.item.name = "Copper Bar"
+Pane:Draw()
+suite.check("a short name is full size again", Pane.name._fontSize == ns.Theme.sizes.fontItem, Pane.name._fontSize)
 
 fake.commodities[2840] = {
     { unitPrice = 349, quantity = 20, auctionID = 1 },
@@ -57,6 +71,24 @@ env.RunTimers(0.1)
 local list = Pane.prices
 suite.check("four price rows", #list.data == 4)
 suite.check("price each in coins", env.CoinsText(list.rows[1]) == "3s 49c", env.CoinsText(list.rows[1]))
+-- A Total in the thousands of gold moves left, never under Buy Now.
+do
+    local total, quantity = Buying.Total, Buying.quantity
+    Buying.Total = function() return 123456789, true end
+    Buying.quantity = 5
+    Pane:DrawCommodity()
+    env.Layout()
+    local wide = env.TextWidth(Pane.total._text, Pane.total._fontSize)
+    suite.check("a big Total ends before Buy Now", env.Rect(Pane.total) + wide + ns.Theme.S(8) <= env.Rect(Pane.buyButton),
+        (env.Rect(Pane.total) + wide) .. " > " .. env.Rect(Pane.buyButton))
+    suite.check("and after the Quantity block", env.Rect(Pane.totalRow) >= env.Rect(Pane.maxButton) + Pane.maxButton:GetWidth())
+    Buying.Total, Buying.quantity = total, quantity
+    Pane:DrawCommodity()
+    env.Layout()
+    local back = env.Rect(Pane.totalRow)
+    suite.check("a small Total goes back to its column",
+        math.abs(env.Rect(Pane.buyButton) - back - ns.AuctionSell.STRIP.TOTAL_LEFT) < 0.5)
+end
 suite.check("available counted", env.Plain(list.rows[4].cells.count._text) == "2,000")
 suite.check("the player's own are marked Yours", env.Plain(list.rows[3].cells.words._text) == "Yours")
 suite.check("quantity starts at the first price", Pane.quantityBox:GetText() == "20")

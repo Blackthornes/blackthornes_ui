@@ -770,10 +770,14 @@ local LOOK_DE = { ["Ready to Sell"] = "Bereit zum Verkauf", ["List"] = "Einstell
     ["14 Day"] = "14 Tage", ["30 Day"] = "30 Tage", ["List Next (2 left)"] = "Nächste einstellen",
     ["Potential Sale Total:"] = "Möglicher Verkaufswert:", ["Lists"] = "Listen", ["Snipe"] = "Schnappen" }
 
-local function LookScene(state, german)
+-- `locale` draws another client's words (BUI's own; Tradeskills' stay English).
+local function LookScene(state, german, locale)
+    -- "deposit": gear nobody else sells, with a deposit in gold.
+    local deposit = state == "deposit"
+    if deposit then state = "nobody" end
     return {
-        mockup = state == "list" and not german and "2-ah-sell-nobars.png"
-            or ("states/s-ah-sell-" .. (german and "de" or state) .. ".png"),
+        mockup = state == "list" and not german and not locale and "2-ah-sell-nobars.png"
+            or ("states/s-ah-sell-" .. ((german or locale) and "de" or state) .. ".png"),
         crop = { 0, 50, 2890, 1240 },
         clear = { { 2, 60, 2879, 1231 } },
         stack = true,
@@ -786,7 +790,7 @@ local function LookScene(state, german)
                     _G.AUCTION_DURATION_ONE, _G.AUCTION_DURATION_TWO, _G.AUCTION_DURATION_THREE =
                         "2 Stunden", "8 Stunden", "24 Stunden"
                 end
-            end, german and "deDE" or nil)
+            end, german and "deDE" or locale)
             local lines, waiting = {}, {}
             if state ~= "empty" then
                 for i, r in ipairs(LOOK_RAIL) do
@@ -848,6 +852,7 @@ local function LookScene(state, german)
                     ns.AuctionSelling:OnListings({})
                     ns.AuctionSelling:SetPrice(12500, true)
                 end
+                if deposit then ns.AuctionSelling.Deposit = function() return 123456 end end
                 ns.AuctionSell:FillForm()
                 env.RunTimers(0.2)
                 local box = ns.AuctionSell.price.boxes[3]
@@ -873,6 +878,13 @@ scenes["ah-sell-look-empty"] = LookScene("empty")
 scenes["ah-sell-look-de"] = LookScene("list", true)
 -- German with gear picked: Starting Bid in the strip with the long words.
 scenes["ah-sell-look-nobody-de"] = LookScene("nobody", true)
+-- The same with a deposit in gold, silver and copper.
+scenes["ah-sell-look-deposit-de"] = LookScene("deposit", true)
+-- The longest words of the other languages.
+scenes["ah-sell-look-ru"] = LookScene("lowest", false, "ruRU")
+scenes["ah-sell-look-empty-ru"] = LookScene("empty", false, "ruRU")
+scenes["ah-sell-look-fr"] = LookScene("list", false, "frFR")
+scenes["ah-sell-look-zh"] = LookScene("list", false, "zhCN")
 
 -- The new Buy tab (the new look, 2026-12-15) over the mockup's own
 -- picture: bui-look-ideas 3-ah-buy-nobars and its states.
@@ -896,9 +908,11 @@ local GEAR_AUCTIONS = {
 }
 local BUY_DE = { ["Potential Sale Total:"] = "Möglicher Verkaufswert:", ["Lists"] = "Listen", ["Snipe"] = "Schnappen" }
 
-local function BuyLookScene(state, german)
+-- `opts.name`: the gear's name; `opts.total`: a Total to draw in copper.
+local function BuyLookScene(state, german, locale, opts)
+    opts = opts or {}
     local mockup = state == "list" and "3-ah-buy-nobars.png" or ("states/s-ah-buy-" .. state .. ".png")
-    if state == "gear" or german then mockup = "3-ah-buy-nobars.png" end
+    if state == "gear" or german or locale then mockup = "3-ah-buy-nobars.png" end
     return {
         mockup = mockup,
         crop = { 0, 50, 2890, 1240 },
@@ -908,7 +922,7 @@ local function BuyLookScene(state, german)
             env.money = 1195892
             local ns, fake = Load(env, function(ts)
                 if german then ts.L = setmetatable(BUY_DE, { __index = function(_, key) return key end }) end
-            end, german and "deDE" or nil)
+            end, german and "deDE" or locale)
             _G.BlackthornesTS.UI.OpenFullHere = function() end
             _G.BlackthornesTS.SaleTotal = { listed = 0, listings = 0, Left = function() return 431009, 6 end }
             for i, item in ipairs(BUY_LOOK) do
@@ -916,7 +930,7 @@ local function BuyLookScene(state, german)
                 fake.info[id] = { name = item[1], quality = item[2], icon = "Interface\\Icons\\INV_Misc_Bag_10",
                     commodity = true, vendor = 5 }
             end
-            fake.info[9209] = { name = GEAR[1], quality = GEAR[2], icon = "Interface\\Icons\\INV_Misc_Bag_10",
+            fake.info[9209] = { name = opts.name or GEAR[1], quality = GEAR[2], icon = "Interface\\Icons\\INV_Misc_Bag_10",
                 commodity = false, vendor = 5 }
             _G.BlackthornesTS_API.GetPrice = function(id)
                 local item = id == 9209 and GEAR or BUY_LOOK[id - 9200]
@@ -977,6 +991,10 @@ local function BuyLookScene(state, german)
                 local Pane = ns.AuctionBuyPane
                 Pane:SetQuantity(state == "ruby" and 1 or 20)
                 Pane.quantityBox:GetScript("OnEditFocusGained")(Pane.quantityBox)
+                if opts.total then
+                    ns.AuctionBuying.Total = function() return opts.total, true end
+                    Pane:DrawCommodity()
+                end
             end
             env.Layout()
             env.RunTimers(0.1)
@@ -992,5 +1010,15 @@ scenes["ah-buy-look-empty"] = BuyLookScene("empty")
 scenes["ah-buy-look-gear"] = BuyLookScene("gear")
 scenes["ah-buy-look-de"] = BuyLookScene("list", true)
 scenes["ah-buy-look-gear-de"] = BuyLookScene("gear", true)
+-- The longest words of the other languages.
+scenes["ah-buy-look-ru"] = BuyLookScene("ruby", false, "ruRU")
+scenes["ah-buy-look-gear-ru"] = BuyLookScene("gear", false, "ruRU")
+scenes["ah-buy-look-fr"] = BuyLookScene("ruby", false, "frFR")
+scenes["ah-buy-look-gear-es"] = BuyLookScene("gear", false, "esES")
+scenes["ah-buy-look-zh"] = BuyLookScene("ruby", false, "zhCN")
+-- A long gear name beside Value, and a Total in the thousands of gold.
+scenes["ah-buy-look-longname-ru"] = BuyLookScene("gear", false, "ruRU",
+    { name = "Сапоги заклинателя Каналов из древних Пещер Приливов" })
+scenes["ah-buy-look-bigtotal-de"] = BuyLookScene("list", true, nil, { total = 123456789 })
 
 return scenes

@@ -84,6 +84,7 @@ suite.check("the default filters", (function()
     return on[F.CommonQuality] and on[F.EpicQuality] and not on[F.UsableOnly]
 end)())
 suite.check("waiting says so", Results().empty:IsShown() and env.Plain(Results().empty._text) == "Searching")
+suite.check("a gold line under Searching", Buy.glint:IsShown())
 
 -- Two more before the gate is ready: the last replaces the one waiting.
 env.Type(Buy.box, "linen")
@@ -115,6 +116,7 @@ local pants = RowWith(Results(), "Copper Chain Pants")
 suite.check("no value, no percent", env.Plain(pants.cells.value._text) == "")
 suite.check("quality colours the name", ({ pants.cells.name:GetTextColor() })[1] < 0.5)
 suite.check("the searching words go", not Results().empty:IsShown())
+suite.check("and the gold line", not Buy.glint:IsShown())
 
 -- Someone else's search does not fill our list.
 C_AuctionHouse.SendBrowseQuery({ searchString = "scan", sorts = {}, filters = {}, itemClassFilters = {} })
@@ -299,6 +301,25 @@ suite.check("Tab goes to the other box", Buy.maxLevel:HasFocus() and not Buy.min
 Buy.maxLevel:ClearFocus()
 Click(Buy.resetButton)
 Click(Buy.filterButton)
+
+-- Nothing found: the words in the middle of the whole width, no line,
+-- no headings and no pane while nothing is picked.
+env.Type(Buy.box, "mithril spurs")
+Click(Buy.searchButton)
+env.RunTimers(2.5)
+fake.browse = {}
+env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+env.RunTimers(0.1)
+local note = Results().empty
+suite.check("Nothing found.", note:IsShown() and env.Plain(note._text) == "Nothing found.", note._text)
+suite.check("no gold line under Nothing found.", not Buy.glint:IsShown())
+suite.check("no headings over nothing", not Results().heading:IsShown())
+suite.check("no pane while nothing is picked", not ns.AuctionBuyPane.pane:IsShown())
+env.Layout()
+local noteLeft, _, noteWidth = env.Rect(note)
+local pageLeft, _, pageWidth = env.Rect(page)
+suite.check("the words take the whole width", noteLeft + noteWidth > pageLeft + pageWidth * 0.95,
+    (noteLeft + noteWidth) .. " vs " .. (pageLeft + pageWidth))
 
 -- Without Tradeskills the Value column takes no room.
 _G.BlackthornesTS, _G.BlackthornesTS_API = nil, nil

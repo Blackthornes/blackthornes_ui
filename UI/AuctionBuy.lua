@@ -685,11 +685,11 @@ function Buy:Build(page)
     local left = glint:CreateTexture(nil, "ARTWORK")
     left:SetPoint("TOPLEFT", glint, "TOPLEFT")
     left:SetPoint("BOTTOMRIGHT", glint, "BOTTOM")
-    Glass.Horizontal(left, "accent", "accentHi", 0, 1)
+    Glass.Horizontal(left, "accent", "accentHi", 0, 0.92)
     local right = glint:CreateTexture(nil, "ARTWORK")
     right:SetPoint("TOPRIGHT", glint, "TOPRIGHT")
     right:SetPoint("BOTTOMLEFT", glint, "BOTTOM")
-    Glass.Horizontal(right, "accentHi", "accent", 1, 0)
+    Glass.Horizontal(right, "accentHi", "accent", 0.92, 0)
     glint:Hide()
     self.glint = glint
 

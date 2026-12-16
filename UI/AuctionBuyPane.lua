@@ -270,8 +270,9 @@ function Pane:BuildCommodity(pane)
 
     -- Total: by Buy Now, large.
     local total = ns.AuctionSell.Block(strip, L["Total:"])
-    total:SetWidth(k.TOTAL_LEFT - S(20))
+    total:SetWidth(k.TOTAL_LEFT - k.TOTAL_GAP)
     total:SetPoint("LEFT", buy, "LEFT", -k.TOTAL_LEFT, 0)
+    self.totalLeft = k.TOTAL_LEFT
     local totalText = Glass.Text(total, k.TOTAL_SIZE, "text")
     totalText:SetPoint("LEFT", total, "LEFT", 0, 0)
     self.totalRow, self.total = total, totalText
@@ -480,6 +481,7 @@ function Pane:DrawCommodity()
     local quote = Buying.quote
     if Buying.armed == "confirm" and quote and quote.total then total = quote.total end
     self.total:SetText(Buying.quantity > 0 and (Glass.Coins(total, ns.AuctionSell.TOTAL_COIN) or "") or "")
+    self:PlaceTotal()
 
     local ts = TS()
     local warning = ts and Buying.item and Buying.quantity > 0 and total and total > 0
@@ -526,6 +528,21 @@ end
 
 --- Tradeskills' value each, at the right of the name; the name wraps
 --- short of it.
+--- Total sits in its column by Buy Now; money wider than the column (a
+--- Total in the thousands of gold) moves it left instead of under Buy Now.
+function Pane:PlaceTotal()
+    local k = Strip()
+    local gap = k.TOTAL_GAP
+    local need = math.ceil(math.max(self.totalRow.label:GetStringWidth() or 0,
+        self.total:GetStringWidth() or 0)) + gap
+    local left = math.max(k.TOTAL_LEFT, need)
+    if left == self.totalLeft then return end
+    self.totalLeft = left
+    self.totalRow:ClearAllPoints()
+    self.totalRow:SetPoint("LEFT", self.buyButton, "LEFT", -left, 0)
+    self.totalRow:SetWidth(left - gap)
+end
+
 function Pane:DrawValue()
     local ts = TS()
     local item = Buying.item
@@ -537,7 +554,14 @@ function Pane:DrawValue()
         room = room - (self.value:GetStringWidth() or 0) - S(14)
             - (self.valueLabel:GetStringWidth() or 0) - S(40)
     end
-    self.name:SetWidth(math.max(S(200), room))
+    local width = math.max(S(200), room)
+    self.name:SetWidth(width)
+    -- A name too long for one line wraps a size smaller, so its two lines
+    -- stay clear of the headings under it.
+    Theme.Font(self.name, Z.fontItem)
+    local measure = self.name.GetUnboundedStringWidth or self.name.GetStringWidth
+    local ok, full = pcall(measure, self.name)
+    if ok and (tonumber(full) or 0) > width then Theme.Font(self.name, Z.fontTab) end
 end
 
 function Pane:Draw()

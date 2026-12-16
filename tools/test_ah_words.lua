@@ -84,6 +84,45 @@ for _, locale in ipairs({ "deDE", "ruRU", "frFR", "esES", "zhCN" }) do
     local totalWords = env.TextWidth(Sell.totalRow.label._text, Sell.totalRow.label._fontSize)
     suite.check(locale .. ": Total ends before Post", env.Rect(Sell.totalRow) + totalWords <= env.Rect(Sell.postButton))
 
+    -- A deposit in gold, silver and copper (a 24 hour post of good gear)
+    -- still ends before Total, with Starting Bid in the strip too.
+    local Selling = ns.AuctionSelling
+    local deposit = Selling.Deposit
+    Selling.Deposit = function() return 123456 end
+    Sell:DrawForm()
+    env.Layout()
+    local money = env.TextWidth(Sell.deposit._text, Sell.deposit._fontSize)
+    suite.check(locale .. ": a gold deposit ends before Total",
+        env.Rect(Sell.deposit) + money + ns.Theme.S(8) <= env.Rect(Sell.totalRow),
+        (env.Rect(Sell.deposit) + money) .. " > " .. env.Rect(Sell.totalRow))
+    -- A Total laid out at 1g 25s that grows a digit while a price is typed
+    -- leaves the boxes where they are.
+    local total0 = Selling.Total
+    Selling.Total = function() return 12500 end
+    Sell:DrawForm()
+    env.Layout()
+    Sell:LayoutForm()
+    env.Layout()
+    local boxAt = env.Rect(Sell.price.boxes[1])
+    Selling.Total = function() return 125000 end
+    Sell:DrawForm()
+    env.Layout()
+    suite.check(locale .. ": a Total a digit longer leaves the price boxes be",
+        math.abs(env.Rect(Sell.price.boxes[1]) - boxAt) < 0.01, env.Rect(Sell.price.boxes[1]) .. " vs " .. boxAt)
+    Selling.Total = total0
+    Selling.Deposit = deposit
+    -- A big Total (a stack of costly goods) ends before Post.
+    local total = Selling.Total
+    Selling.Total = function() return 123456789 end
+    Sell:DrawForm()
+    env.Layout()
+    local wide = env.TextWidth(Sell.total._text, Sell.total._fontSize)
+    suite.check(locale .. ": a big Total ends before Post",
+        env.Rect(Sell.total) + wide + ns.Theme.S(8) <= env.Rect(Sell.postButton),
+        (env.Rect(Sell.total) + wide) .. " > " .. env.Rect(Sell.postButton))
+    Selling.Total = total
+    Sell:DrawForm()
+
     -- Never "..." in place of words.
     for _, text in ipairs(env.Texts(Window.frame)) do
         suite.check(locale .. ": no cut words", not text:find("%.%.%.$"), text)
