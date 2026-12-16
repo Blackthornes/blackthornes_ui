@@ -41,7 +41,8 @@ local LINE, UNDER = S(2.5), S(6)            -- the line, and the dark edge under
 local DASH, DASH_STEP, DASH_THICK = S(3), S(10), S(2)
 local DOT, DOT_RING = S(10), S(15)
 local HOVER_DOT = S(9)
-local PRICE_LEFT = S(8)         -- from the line's end to the prices
+local PRICE_LEFT = S(8)         -- from the line's room to the prices
+local END_ROOM = S(48)          -- the newest price's dot stops this far short, so the dots run on to the prices
 local PRICE_ROOM = S(26)        -- the two prices keep this far apart
 local VIEWS_LEFT = S(150)       -- from the line's end to the views
 local VIEW_STEP = S(30)
@@ -182,7 +183,7 @@ Graph.Y = Y
 
 local function X(geo, t)
     local share = (t - geo.from) / geo.seconds
-    return math.max(0, math.min(1, share)) * Graph.WIDTH
+    return math.max(0, math.min(1, share)) * (Graph.WIDTH - END_ROOM)
 end
 Graph.X = X
 
@@ -498,25 +499,25 @@ function Graph:PlaceYour()
     if self.your then
         if geo.yourIn then
             yourY = Y(geo, self.your)
-            local x = 0
-            while x < Graph.WIDTH do
-                count = count + 1
-                local dash = self.dashes[count]
-                if not dash then
-                    dash = plot:CreateTexture(nil, "ARTWORK", nil, 0)
-                    Glass.Fill(dash, "priceYours")
-                    dash:SetHeight(DASH_THICK)
-                    self.dashes[count] = dash
-                end
-                dash:ClearAllPoints()
-                dash:SetPoint("LEFT", plot, "BOTTOMLEFT", x, yourY)
-                dash:SetWidth(math.min(DASH, Graph.WIDTH - x))
-                dash:Show()
-                x = x + DASH_STEP
-            end
         else
             -- Off the scale: your price waits at the top or the bottom.
             yourY = self.your > geo.hi and Graph.HEIGHT - ROOM_TOP or ROOM_BOTTOM
+        end
+        local x = 0
+        while x < Graph.WIDTH do
+            count = count + 1
+            local dash = self.dashes[count]
+            if not dash then
+                dash = plot:CreateTexture(nil, "ARTWORK", nil, 0)
+                Glass.Fill(dash, "priceYours")
+                dash:SetHeight(DASH_THICK)
+                self.dashes[count] = dash
+            end
+            dash:ClearAllPoints()
+            dash:SetPoint("LEFT", plot, "BOTTOMLEFT", x, yourY)
+            dash:SetWidth(math.min(DASH, Graph.WIDTH - x))
+            dash:Show()
+            x = x + DASH_STEP
         end
     end
     HideFrom(self.dashes, count + 1)

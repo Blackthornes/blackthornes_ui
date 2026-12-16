@@ -312,6 +312,7 @@ env.RunTimers(0.2)
 suite.check("empty says Tradeskills' words, in the middle of the rail",
     Text(Sell.railEmpty) == "Nothing in your bags with a known price." and Sell.railEmpty:IsShown())
 suite.check("and no count", Text(Sell.railCount) == "")
+suite.check("no List Next under an empty list", not Ready.listNext:IsShown())
 tsfake.emptyText = nil
 tsfake.SetLines({})
 env.RunTimers(0.2)

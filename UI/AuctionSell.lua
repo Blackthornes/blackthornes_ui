@@ -206,7 +206,7 @@ end
 local function FillBag(row, data)
     local list = row.owner
     row.icon:SetTexture(data.icon)
-    row.name:SetWidth(BagNameWidth((list:GetWidth() or 0) - (list.barRoom or 0)))
+    row.name:SetWidth(BagNameWidth(list:RowWidth()))
     row.name:SetText(data.name or "")
     row.name:SetTextColor(QualityColor(data.quality))
     row.count:SetText(Big(data.count or 0))

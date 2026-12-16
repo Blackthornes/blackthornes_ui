@@ -232,7 +232,7 @@ end
 local function FillRow(row, line)
     local ts = TS()
     local list = row.owner
-    local shape = Ready:Shape(line, (list:GetWidth() or 0) - (list.barRoom or 0))
+    local shape = Ready:Shape(line, list:RowWidth())
     row.icon:SetTexture(ns.ItemIcon(line.itemID))
     row.name:SetWidth(shape.nameWidth)
     row.name:SetText(ItemName(line))
@@ -534,6 +534,8 @@ function Ready:Draw()
     local label, can = ts:ListNextButton()
     self.listNext:SetLabel(label)
     self.listNext:SetEnabled(can)
+    -- Nothing to list: no List Next under the empty list.
+    self.listNext:SetShown(#lines > 0)
     Window():UpdateWorth()
 end
 

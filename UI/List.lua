@@ -551,6 +551,9 @@ function Glass.List(parent, opts)
         self.visible = whole
     end
 
+    --- The width a row has now, the one heightOf is asked with.
+    function list:RowWidth() return RowWidth(self) end
+
     --- Redraws the rows in view, from the data.
     function list:Refresh()
         local data = self.data

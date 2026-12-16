@@ -767,7 +767,8 @@ local LOOK_DE = { ["Ready to Sell"] = "Bereit zum Verkauf", ["List"] = "Einstell
     ["Hide Losses:"] = "Verluste ausblenden:", ["Overcutting:"] = "Überbieten:",
     ["Crafted Only:"] = "Nur Hergestelltes:", ["Show Waiting:"] = "Wartende zeigen:",
     ["Waiting: %d"] = "Wartet: %d", ["Hidden (%d)"] = "Ausgeblendet (%d)", ["7 Day"] = "7 Tage",
-    ["14 Day"] = "14 Tage", ["List Next (2 left)"] = "Nächste einstellen" }
+    ["14 Day"] = "14 Tage", ["30 Day"] = "30 Tage", ["List Next (2 left)"] = "Nächste einstellen",
+    ["Potential Sale Total:"] = "Möglicher Verkaufswert:", ["Lists"] = "Listen", ["Snipe"] = "Schnappen" }
 
 local function LookScene(state, german)
     return {
@@ -781,6 +782,9 @@ local function LookScene(state, german)
             local ns, fake, tsfake = Load(env, function(ts)
                 if german then
                     ts.L = setmetatable(LOOK_DE, { __index = function(_, key) return key end })
+                    -- The game's own words in a German client.
+                    _G.AUCTION_DURATION_ONE, _G.AUCTION_DURATION_TWO, _G.AUCTION_DURATION_THREE =
+                        "2 Stunden", "8 Stunden", "24 Stunden"
                 end
             end, german and "deDE" or nil)
             local lines, waiting = {}, {}
@@ -807,7 +811,11 @@ local function LookScene(state, german)
             _G.BlackthornesTS.UI.OpenFullHere = function() end
             _G.BlackthornesTS.SaleTotal = { listed = 0, listings = 0,
                 Left = function() return 431009, 6 end }
-            tsfake.priceWindow = function() return LookWeek() end
+            -- Gear nobody else sells has no price history, as in the mockup.
+            tsfake.priceWindow = function(itemID)
+                if state == "nobody" and itemID == 9105 then return nil end
+                return LookWeek()
+            end
             if state == "empty" then fake.emptyText = nil end
             tsfake.SetLines(lines, state == "empty" and {} or waiting)
             local Window = ns.AuctionWindow

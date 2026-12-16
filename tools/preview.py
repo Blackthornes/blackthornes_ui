@@ -112,6 +112,41 @@ def piece_width(kind, value, px):
     return width
 
 
+def wrap_pieces(pieces, px, width):
+    """Pieces cut into lines no wider than `width`, a word at a time, as the
+    game wraps a font string that has a width. One line when it fits."""
+    words = []          # each word: a list of pieces, then the space after it
+    word = []
+    for kind, value, color in pieces:
+        if kind != "text":
+            word.append((kind, value, color))
+            continue
+        for i, part in enumerate(re.split(r"( )", value)):
+            if part == " ":
+                words.append((word, True))
+                word = []
+            elif part:
+                word.append(("text", part, color))
+    if word:
+        words.append((word, False))
+    space = piece_width("text", " ", px)
+    lines, line, used = [], [], 0.0
+    for word, _ in words:
+        w = sum(piece_width(k, v, px) for k, v, _ in word)
+        if line and used + space + w > width + 0.5:
+            lines.append(line)
+            line, used = list(word), w
+        else:
+            if line:
+                line.append(("text", " ", word[0][2] if word else (255, 255, 255, 1)))
+                used += space
+            line.extend(word)
+            used += w
+    if line:
+        lines.append(line)
+    return lines or [pieces]
+
+
 class Preview:
     def __init__(self):
         self.lua = luamod.LuaRuntime(unpack_returned_tuples=True)
@@ -404,14 +439,26 @@ class Preview:
         a = np.clip(part[..., 3:4], 0, 1)
         dst[..., :3] = part[..., :3] * a + dst[..., :3] * (1 - a)
 
-    def draw_text(self, canvas, o, box, alpha, clip):
-        text = o._text
-        if not text:
-            return
+    def draw_text(self, canvas, o, box, alpha, clip, pieces=None):
         size = (o._fontSize or 12) * self.k
-        tc = o._textColor
-        base = (int(tc[1] * 255), int(tc[2] * 255), int(tc[3] * 255), tc[4]) if tc else (255, 255, 255, 1)
-        pieces = parse(str(text), base)
+        if pieces is None:
+            text = o._text
+            if not text:
+                return
+            tc = o._textColor
+            base = (int(tc[1] * 255), int(tc[2] * 255), int(tc[3] * 255), tc[4]) if tc else (255, 255, 255, 1)
+            pieces = parse(str(text), base)
+            # Words wrap at the font string's width, as in game.
+            width = o._width
+            if width and width > 0 and o._wordWrap is not False:
+                lines = wrap_pieces(pieces, size, width * self.k)
+                if len(lines) > 1:
+                    x0, y0, x1, y1 = box
+                    step = (y1 - y0) / len(lines)
+                    for i, line in enumerate(lines):
+                        self.draw_text(canvas, o, (x0, y0 + i * step, x1, y0 + (i + 1) * step),
+                                       alpha, clip, line)
+                    return
         total = sum(piece_width(kind, value, size) for kind, value, _ in pieces)
         x0, y0, x1, y1 = box
         justify = o._justifyH or "CENTER"

@@ -108,8 +108,9 @@ suite.check("typing moves your line", Height(Graph.dashes[1]) > dashY)
 suite.check("and only your line", places == 0 and Graph.segments[10].line._lineStart[4] == lineStart)
 env.Type(Sell.price.boxes[2], "9")
 env.Type(Sell.price.boxes[3], "0")
-suite.check("a price far off the scale: no dots, its price at the top", Shown(Graph.dashes) == 0
-    and Graph.yours:IsShown() and Height(Graph.yours) > Height(Graph.now) and places >= 1)
+suite.check("a price far off the scale: dots along the top, its price there too", Shown(Graph.dashes) > 20
+    and Height(Graph.dashes[1]) > Graph.HEIGHT * 0.8 and Graph.yours:IsShown()
+    and Height(Graph.yours) > Height(Graph.now) and places >= 1)
 Graph.Place = place
 
 -- The two prices keep apart, the higher above.

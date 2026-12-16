@@ -587,7 +587,11 @@ end
 
 function Object:GetStringWidth() return env.TextWidth(self._text, self._fontSize or 12) end
 function Object:GetUnboundedStringWidth() return self:GetStringWidth() end
-function Object:GetStringHeight() return (self._fontSize or 12) * 1.2 end
+function Object:GetStringHeight()
+    -- Every line a wrapped text takes, as the game measures it.
+    local ok, lines = pcall(self.GetNumLines, self)
+    return (self._fontSize or 12) * 1.2 * math.max(1, ok and lines or 1)
+end
 -- Lines the text takes at its width, filled a word at a time (one line when
 -- it has no width or does not wrap).
 function Object:GetNumLines()
