@@ -21,6 +21,20 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.4.0
+
+- Windows have a thin gold rim with cut corners over smoked glass, with new buttons, gems and switches.
+- Gold today leads. A readout whose window is open gets a short gold line under it. The XP line shows the XP from quests ready to hand in.
+- The price list leads, with your price shown where it lands. One strip to post. Ready to Sell is a narrow list on the left. A small price line beside the item's name shows 7, 14 and 30 days.
+- Categories on the left, prices in columns, and the item's listings under it. A buy lights the rows it takes, with how many of how many on a row it takes only part of.
+
+Fixes and changes:
+- A post the game refused no longer counts in Tradeskills' Sale Total.
+- The Sell tab sends no search while you can't see it.
+- Window Locations: Set Default puts our auction house and Settings window back.
+- The Buy pane keeps the number you typed after a buy made somewhere else.
+- A Confirm on Bids or Auctions stays when the other list loads.
+
 ## 1.3.1
 
 Fixes and changes:
