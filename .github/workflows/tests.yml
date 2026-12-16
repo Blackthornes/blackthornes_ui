@@ -7,6 +7,10 @@ on:
   push:
   pull_request:
 
+# A fork's run gets a read-only token and no secrets.
+permissions:
+  contents: read
+
 jobs:
   lua:
     name: Lua syntax, logic tests and house checks
