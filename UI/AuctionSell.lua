@@ -81,8 +81,8 @@ local BLOCK_GAP, MIN_GAP, LEAST_GAP = S(62), S(20), S(8)
 local SMALL_BOX = S(56)         -- silver and copper boxes when room is short
 local POST_WIDTH, POST_HEIGHT = S(300), S(68)
 local TOTAL_LEFT = S(340)       -- Total's column, from Post's left
-local TOTAL_GAP = S(34)         -- the least room between Total and Post
-local TOTAL_SPARE = S(44)       -- room Total keeps to grow a digit in place
+local TOTAL_GAP = S(60)         -- the least room between Total and Post
+local TOTAL_SPARE = S(30)       -- room Total keeps to grow a digit in place
 local TOTAL_SIZE = S(45)
 -- Total's coins: smaller than its numbers and set off them (the mockup's).
 Sell.TOTAL_COIN = { size = TOTAL_SIZE * 0.68, room = TOTAL_SIZE * 0.1 }
