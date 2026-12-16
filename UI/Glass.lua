@@ -148,6 +148,30 @@ function Glass.Line(frame, side, key, layer, inset, sublevel)
     return line
 end
 
+--- The edge round an item icon: a faint 1 px line, or a 2 px line in the
+--- item's quality color for Uncommon and better, as the game frames them.
+--- Returns the edge; call edge:SetQuality(quality) when the item changes.
+function Glass.IconEdges(holder)
+    local edge = { lines = {} }
+    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+        edge.lines[side] = Glass.Line(holder, side, "iconEdge", "OVERLAY")
+    end
+    function edge:SetQuality(quality)
+        local colors = rawget(_G, "ITEM_QUALITY_COLORS")
+        local c = type(quality) == "number" and quality >= 2 and type(colors) == "table" and colors[quality]
+        local thick = Glass.Px(holder, (type(c) == "table" and c.r) and 2 or 1)
+        for side, line in pairs(self.lines) do
+            if type(c) == "table" and c.r then
+                line:SetColorTexture(c.r, c.g, c.b, 0.75)
+            else
+                Glass.Fill(line, "iconEdge")
+            end
+            if side == "TOP" or side == "BOTTOM" then line:SetHeight(thick) else line:SetWidth(thick) end
+        end
+    end
+    return edge
+end
+
 --------------------------------------------------------------------------------
 -- Rounded rectangles
 --------------------------------------------------------------------------------
@@ -1375,17 +1399,6 @@ end
 -- Money
 --------------------------------------------------------------------------------
 
-local COIN_ICONS = {
-    gold = "Interface\\MoneyFrame\\UI-GoldIcon",
-    silver = "Interface\\MoneyFrame\\UI-SilverIcon",
-    copper = "Interface\\MoneyFrame\\UI-CopperIcon",
-}
-
---- The game's own coin picture for "gold", "silver" or "copper".
-function Glass.CoinTexture(kind)
-    return COIN_ICONS[kind]
-end
-
 -- Coins inside words are our own, drawn as the mockups draw them: the
 -- game's coin pictures came out small and muddy beside them in game.
 local TEXT_COINS = {
@@ -1396,6 +1409,12 @@ local TEXT_COINS = {
 
 local function Coin(kind, offset)
     return "|T" .. TEXT_COINS[kind] .. ":0:0:" .. (offset or 0) .. ":0|t"
+end
+
+--- Our own coin picture for "gold", "silver" or "copper", the one money
+--- words use, for a coin standing on its own (beside a price box).
+function Glass.CoinArt(kind)
+    return TEXT_COINS[kind]
 end
 
 local function Big(n)
@@ -1432,6 +1451,23 @@ function Glass.Coins(copper)
     local text = table.concat(parts, " ")
     if negative then text = "-" .. text end
     return text
+end
+
+--- Copper for money in columns, as a list of prices lines up: the gold,
+--- silver and copper words, each beside its coin, or nil where that coin
+--- is 0 (nothing at all shows 0 copper). nil for no plain number.
+function Glass.CoinColumns(copper)
+    if type(copper) ~= "number" then return nil end
+    local ok = pcall(function() return copper + 0 end)
+    if not ok then return nil end
+    copper = math.floor(math.abs(copper) + 0.5)
+    local gold = math.floor(copper / 10000)
+    local silver = math.floor((copper % 10000) / 100)
+    local rest = copper % 100
+    local function Part(kind, n) return Theme.Paint(kind, Big(n)) .. Coin(kind) end
+    return gold > 0 and Part("gold", gold) or nil,
+        silver > 0 and Part("silver", silver) or nil,
+        (rest > 0 or copper == 0) and Part("copper", rest) or nil
 end
 
 --- Copper as whole gold beside its coin once there is a gold ("159g"),

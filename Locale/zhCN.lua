@@ -92,7 +92,6 @@ L["Duration:"] = "时限："
 L["%dh"] = "%d小时"
 L["Deposit:"] = "保管费："
 L["Post"] = "上架"
-L["Listed Now"] = "当前在售"
 L["Sold"] = "已卖出"
 L["Cancel"] = "取消"
 L["Cost:"] = "花费："
@@ -105,3 +104,9 @@ L["Cost"] = "花费"
 -- The price graph on the Sell tab
 L["30 Day"] = "30 天"
 L["Available:"] = "可购买："
+
+-- Listed Now on the Sell tab: your price where it lands
+L["Your Price"] = "你的价格"
+L["%d sell before yours"] = "你的之前会先卖出 %d 个"
+L["Yours sells first"] = "你的会最先卖出"
+L["Nothing in your bags worth listing right now."] = "你的背包里现在没有值得上架的东西。"

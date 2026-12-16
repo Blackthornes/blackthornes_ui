@@ -1,20 +1,26 @@
 --------------------------------------------------------------------------------
--- UI/AuctionReady.lua: Tradeskills' Ready to Sell on our Sell tab.
+-- UI/AuctionReady.lua: Tradeskills' Ready to Sell on our Sell tab (the new
+-- look, 2026-12-15).
 --
--- When Tradeskills is loaded, the Sell tab's left column shows its Ready to
--- Sell list in place of In Your Bags: each row with List (Tradeskills' own
--- words for what the click does: List, Check Price, List It, Sell Anyway)
--- and the x that hides an item, then List Next at the foot, with Queue All
--- when Queue From Sell List has crafts to queue. Above it, Tradeskills'
--- switches (Hide Losses, Overcutting, Crafted Only), Hidden (n) and, while
--- something waits, Butler's waiting strip.
+-- When Tradeskills is loaded, the Sell tab's narrow list on the left is its
+-- Ready to Sell: each row an icon, the name, one note under it (Tradeskills'
+-- price line or its note) and the count at the right. A click picks a row.
+-- List (Tradeskills' own words for what the click does: List, Check Price,
+-- List It, Sell Anyway) and a quiet x that hides the item show only under
+-- the mouse, on the name line, in the count's place; a name always leaves
+-- room for them, so no row grows under the mouse. List Next sits at the
+-- foot, beside your gold.
+--
+-- Tradeskills' switches (Hide Losses, Overcutting, Crafted Only, Show
+-- Waiting) run in one row across the top, with Waiting: n, Sell All
+-- Waiting, Queue All (n) when Queue From Sell List has crafts to queue, and
+-- Hidden (n) at the right end.
 --
 -- Tradeskills' own code works it all out (Read/Tradeskills.lua); this file
 -- only draws it. A click on a row puts the item in our post form at
 -- Tradeskills' price; a right-click opens Tradeskills' Keep on This
--- Character box. The hover is Tradeskills' own card, the price line ends
--- with its trend, and Shift held over List on a row it holds back reads
--- List Anyway.
+-- Character box. The hover is Tradeskills' own card, and Shift held over
+-- List on a row it holds back reads List Anyway.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -27,17 +33,32 @@ local S = Theme.S
 local function TS() return ns.Read and ns.Read.Tradeskills end
 local function Window() return ns.AuctionWindow end
 local function Selling() return ns.AuctionSelling end
+local function Sell() return ns.AuctionSell end
 
-local LEFT, TOP = S(16), S(90)
-local WIDTH, HEIGHT = S(1000), S(1020)
-local GAP = S(18)
-local ROW = S(88)
-local FOOT = S(84)
-local BUTTON = S(46)
-local HIDE = S(42)
+-- A row, in the mockup's pixels from the rail's left edge.
+Ready.ROW = S(80)               -- a row with one line of name and one of note
+local NAME_LINE, NOTE_LINE = S(30), S(26)
+local ICON, ICON_LEFT, ICON_TOP = S(52), S(12), S(14)
+local TEXT_LEFT, NAME_TOP, NOTE_TOP = S(80), S(12), S(48)
+local SIDE = S(14)              -- from the rail's right edge to the count
+local COUNT_TOP = S(14)
+local LIST_HEIGHT, LIST_TOP = S(40), S(8)
+local LIST_RIGHT = S(64)        -- from the rail's right edge to List's right
+local NAME_GAP = S(14)          -- between the name and List
+local CROSS, CROSS_HIT = S(18), S(36)
+local CROSS_RIGHT, CROSS_MID = S(35), S(28)
+local SKIP_GAP = S(10)
+-- The top row.
+local ROW_LEFT = S(34)
+local SWITCH_GAP = S(48)
+local SPLIT_GAP = S(40)         -- each side of the line before Waiting:
+local WAIT_GAP = S(22)
+local BUTTON_GAP = S(16)
+local TOP_BUTTON = S(50)
+local HIDDEN_RIGHT = S(30)
 
 -- Tradeskills' color names in ours.
-local COLORS = { profit = "good", loss = "bad", warn = "warn", muted = "muted", accent = "accent", dim = "muted" }
+local COLORS = { profit = "good", loss = "bad", warn = "waiting", muted = "muted", accent = "accent", dim = "muted" }
 local function Color(key) return COLORS[key] or key or "muted" end
 
 --- Is Tradeskills here with what Ready to Sell needs?
@@ -54,10 +75,6 @@ local function QualityColor(itemID)
     return Theme.Unpack("text")
 end
 
-local function Icon(itemID)
-    return ns.ItemIcon(itemID)
-end
-
 local function ItemName(line)
     if type(line.label) == "string" and line.label ~= "" then return line.label end
     local name = ns.ItemInfo(line.itemID)
@@ -66,25 +83,126 @@ local function ItemName(line)
 end
 
 --------------------------------------------------------------------------------
+-- Measuring a row
+--------------------------------------------------------------------------------
+
+--- How many lines `text` takes at `width` in the measuring words `fs`.
+local function Lines(fs, text, width)
+    if text == nil or text == "" then return 0 end
+    fs:SetWidth(width)
+    fs:SetText(text)
+    local ok, lines = pcall(fs.GetNumLines, fs)
+    if ok and type(lines) == "number" and lines >= 1 then return lines end
+    local words = fs:GetStringWidth() or 0
+    return math.max(1, math.ceil(words / math.max(1, width) - 0.001))
+end
+
+--- The row's note: Tradeskills' note when it has one (in place of the
+--- price line, or after it), else its price line. Text and color key.
+function Ready:NoteFor(line)
+    local ts = TS()
+    local text, color = ts:LineDetail(line)
+    local note, noteColor, replaces = ts:LineNote(line)
+    if note and replaces then return tostring(note), Color(noteColor) end
+    if note then return text .. "   " .. Theme.Paint(Color(noteColor), tostring(note)), Color(color) end
+    return text, Color(color)
+end
+
+--- The List button's words for a row, and the widest they get (List
+--- Anyway while Shift is held on a row Tradeskills holds back).
+function Ready:ListWords(line)
+    local ts = TS()
+    local words = ts:LineButton(line)
+    local widest = words
+    if ts:HoldsBack(line) then
+        local anyway = ts:Words("List Anyway")
+        self.measureButton:SetText(anyway)
+        local a = self.measureButton:GetStringWidth() or 0
+        self.measureButton:SetText(words)
+        if a > (self.measureButton:GetStringWidth() or 0) then widest = anyway end
+    end
+    return words, widest
+end
+
+--- A row's shape at `width`: the name's width, its lines and the note's,
+--- the row's height, and the note.
+function Ready:Shape(line, width)
+    local railText = width - TEXT_LEFT - SIDE
+    local _, widest = self:ListWords(line)
+    self.measureButton:SetText(widest)
+    local button = math.max(Z.button, (self.measureButton:GetStringWidth() or 0) + 2 * Z.buttonPad)
+    local nameWidth = math.max(S(80), width - LIST_RIGHT - button - NAME_GAP - TEXT_LEFT)
+    local nameLines = math.max(1, Lines(self.measureName, ItemName(line), nameWidth))
+    local note, color = self:NoteFor(line)
+    local noteLines = Lines(self.measureNote, note, railText)
+    local height = Ready.ROW + (nameLines - 1) * NAME_LINE + math.max(0, noteLines - 1) * NOTE_LINE
+    return {
+        nameWidth = nameWidth, nameLines = nameLines, noteWidth = railText,
+        note = note, color = color, height = height,
+    }
+end
+
+--------------------------------------------------------------------------------
 -- Rows
 --------------------------------------------------------------------------------
 
+--- Shows List and the x (in the count's place) while the mouse is on the
+--- row or on either of them; the Skip question stays up on its own.
+function Ready:ShowActions(row)
+    local over = row.data ~= nil and (row:IsMouseOver() or row.list:IsMouseOver() or row.hide:IsMouseOver())
+    local asking = row.data ~= nil and TS():LineState(row.data) == "asking"
+    local shown = over or asking
+    row.list:SetShown(shown)
+    row.hide:SetShown(shown)
+    row.skip:SetShown(asking)
+    row.count:SetShown(not shown)
+    row:SetHover(over)
+end
+
 local function MakeRow(row)
-    local name = row.cells.name
+    local holder = CreateFrame("Frame", nil, row)
+    holder:SetSize(ICON, ICON)
+    holder:SetPoint("TOPLEFT", row, "TOPLEFT", ICON_LEFT, -ICON_TOP)
+    local icon = holder:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT", holder, "TOPLEFT", Glass.Pixel(holder), -Glass.Pixel(holder))
+    icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -Glass.Pixel(holder), Glass.Pixel(holder))
+    icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    row.edge = Glass.IconEdges(holder)
+    row.icon = icon
+
+    local name = Glass.Text(row, Z.fontRow, "text")
+    name:SetPoint("TOPLEFT", row, "TOPLEFT", TEXT_LEFT, -NAME_TOP)
+    name:SetJustifyH("LEFT")
+    name:SetWordWrap(true)
+    row.name = name
+
     local detail = Glass.Text(row, Z.fontSmall, "muted")
-    detail:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -S(6))
-    detail:SetPoint("TOPRIGHT", name, "BOTTOMRIGHT", 0, -S(6))
     detail:SetJustifyH("LEFT")
     detail:SetWordWrap(true)
     row.detail = detail
 
-    local hide = Glass.Button(row, "x", { width = HIDE, height = HIDE, size = Z.fontSmall })
-    hide:SetPoint("RIGHT", row, "RIGHT", -Z.rowPad, 0)
+    local count = Glass.Text(row, Z.fontHeading, "muted")
+    count:SetPoint("TOPRIGHT", row, "TOPRIGHT", -SIDE, -COUNT_TOP)
+    count:SetJustifyH("RIGHT")
+    row.count = count
+
+    -- The quiet x: hides the item from Ready to Sell.
+    local hide = CreateFrame("Button", nil, row)
+    hide:SetSize(CROSS_HIT, CROSS_HIT)
+    hide:SetPoint("CENTER", row, "TOPRIGHT", -CROSS_RIGHT, -CROSS_MID)
+    local cross = hide:CreateTexture(nil, "ARTWORK")
+    cross:SetSize(CROSS, CROSS)
+    cross:SetPoint("CENTER", hide, "CENTER", 0, 0)
+    Glass.Art(cross, "cross", "text", 0.55)
+    hide.cross = cross
     hide:SetScript("OnClick", function() if row.data then TS():HideLine(row.data) end end)
+    hide:SetScript("OnEnter", function(self) Glass.Art(self.cross, "cross", "text", 0.95) Ready:ShowActions(row) end)
+    hide:SetScript("OnLeave", function(self) Glass.Art(self.cross, "cross", "text", 0.55) Ready:ShowActions(row) end)
+    hide:Hide()
     row.hide = hide
 
-    local list = Glass.Button(row, TS():Words("List"), { height = BUTTON, size = Z.fontSmall })
-    list:SetPoint("RIGHT", hide, "LEFT", -S(12), 0)
+    local list = Glass.Button(row, TS():Words("List"), { height = LIST_HEIGHT, size = Z.fontSmall })
+    list:SetPoint("TOPRIGHT", row, "TOPRIGHT", -LIST_RIGHT, -LIST_TOP)
     list:SetScript("OnClick", function()
         if not row.data then return end
         local shift = ns.CallGlobal("IsShiftKeyDown") and true or false
@@ -93,42 +211,50 @@ local function MakeRow(row)
     end)
     -- Shift held over List on a row Tradeskills holds back: it reads List
     -- Anyway and its hover says what a click does then.
-    list:HookScript("OnEnter", function() Ready:ShiftOver(row, true) end)
-    list:HookScript("OnLeave", function() Ready:ShiftOver(row, false) end)
+    list:HookScript("OnEnter", function() Ready:ShiftOver(row, true) Ready:ShowActions(row) end)
+    list:HookScript("OnLeave", function() Ready:ShiftOver(row, false) Ready:ShowActions(row) end)
+    list:Hide()
     row.list = list
 
-    local skip = Glass.Button(row, TS():Words("Skip"), { height = BUTTON, size = Z.fontSmall })
-    skip:SetPoint("RIGHT", list, "LEFT", -S(10), 0)
+    local skip = Glass.Button(row, TS():Words("Skip"), { height = LIST_HEIGHT, size = Z.fontSmall })
+    skip:SetPoint("RIGHT", list, "LEFT", -SKIP_GAP, 0)
     skip:SetScript("OnClick", function() if row.data then TS():SkipLine(row.data) end end)
     skip:Hide()
     row.skip = skip
+
+    -- List and the x stay while the mouse is on them.
+    row:HookScript("OnEnter", function(self) Ready:ShowActions(self) end)
+    row:HookScript("OnLeave", function(self) Ready:ShowActions(self) end)
 end
 
 local function FillRow(row, line)
     local ts = TS()
-    row.icon:SetTexture(Icon(line.itemID))
-    row.cells.name:SetText(ItemName(line))
+    local list = row.owner
+    local shape = Ready:Shape(line, list:RowWidth())
+    row.icon:SetTexture(ns.ItemIcon(line.itemID))
+    row.edge:SetQuality(select(3, ns.ItemInfo(line.itemID)))
+    row.name:SetWidth(shape.nameWidth)
+    row.name:SetText(ItemName(line))
     if line.held then
-        row.cells.name:SetTextColor(Theme.Unpack("muted"))
+        row.name:SetTextColor(Theme.Unpack("muted"))
     elseif line.atALoss then
-        row.cells.name:SetTextColor(Theme.Unpack("bad"))
+        row.name:SetTextColor(Theme.Unpack("bad"))
     else
-        row.cells.name:SetTextColor(QualityColor(line.itemID))
+        row.name:SetTextColor(QualityColor(line.itemID))
     end
 
-    local text, color = ts:LineDetail(line)
-    local note, noteColor, replaces = ts:LineNote(line)
-    if note and replaces then
-        text, color = tostring(note), Color(noteColor)
-    elseif note then
-        text = text .. "   " .. Theme.Paint(Color(noteColor), tostring(note))
-    end
-    row.detail:SetText(text)
-    row.detail:SetTextColor(Theme.Unpack(Color(color)))
+    row.detail:ClearAllPoints()
+    row.detail:SetPoint("TOPLEFT", row, "TOPLEFT", TEXT_LEFT, -(NOTE_TOP + (shape.nameLines - 1) * NAME_LINE))
+    row.detail:SetWidth(shape.noteWidth)
+    row.detail:SetText(shape.note or "")
+    row.detail:SetTextColor(Theme.Unpack(shape.color))
+
+    row.count:SetText(tostring(line.count or line.maxQuantity or ""))
+    row.count:SetTextColor(Theme.Unpack(row.isPicked and "accentHi" or "muted"))
 
     row.list:SetLabel(Ready:ShiftOn(row) and ts:Words("List Anyway") or ts:LineButton(line))
     row.list:SetEnabled(line.unitPrice ~= nil)
-    row.skip:SetShown(ts:LineState(line) == "asking")
+    Ready:ShowActions(row)
 end
 
 local function RowEnter(row, line)
@@ -189,14 +315,7 @@ function Ready:DrawShift(row)
     row.list:SetLabel(on and ts:Words("List Anyway") or ts:LineButton(row.data))
     local tip = rawget(_G, "GameTooltip")
     if type(tip) ~= "table" then return end
-    if self.shiftRow ~= row then
-        if row.shiftTip then
-            row.shiftTip = nil
-            tip:Hide()
-        end
-        return
-    end
-    if not on then
+    if self.shiftRow ~= row or not on then
         if row.shiftTip then
             row.shiftTip = nil
             tip:Hide()
@@ -218,7 +337,7 @@ function Ready:ShiftChanged()
 end
 
 --------------------------------------------------------------------------------
--- The switches and the waiting strip
+-- The top row
 --------------------------------------------------------------------------------
 
 local function SwitchWidth(switch)
@@ -229,7 +348,7 @@ end
 local function MakeSwitch(parent, which)
     local ts = TS()
     local label, hover = ts:SwitchWords(which)
-    local switch = Glass.Switch(parent, label, { size = Z.fontSmall })
+    local switch = Glass.Switch(parent, label, { size = Z.fontHeading })
     switch.which = which
     switch.OnChange = function(on) TS():SetSwitch(which, on) Ready:DrawSoon() end
     if hover then
@@ -245,63 +364,103 @@ local function MakeSwitch(parent, which)
     return switch
 end
 
---- Lays `parts` left to right from (0, -top) in the column, wrapping when a
---- line is full. Gives the height used.
-local function Flow(parts, top)
-    local x, line, lines = 0, 0, 0
-    for _, part in ipairs(parts) do
-        if part:IsShown() then
-            local width = part:GetWidth() or 0
-            if x > 0 and x + width > WIDTH then
-                x, line = 0, line + 1
-            end
-            part:ClearAllPoints()
-            part:SetPoint("TOPLEFT", Ready.page, "TOPLEFT", LEFT + x, -(top + line * Z.switchRow))
-            x = x + width + GAP * 2
-            lines = line + 1
-        end
+--- Lays the top row out from the left: the switches, a line, Waiting:,
+--- Sell All Waiting and Queue All; Hidden (n) at the right end. When it
+--- would run into Hidden, the gaps close up.
+function Ready:LayTop()
+    local row = self.top
+    local parts = {}
+    local function Add(part, gap) parts[#parts + 1] = { part = part, gap = gap } end
+    for i, switch in ipairs(self.switches) do
+        switch:SetWidth(SwitchWidth(switch))
+        Add(switch, i == 1 and 0 or SWITCH_GAP)
     end
-    return lines * Z.switchRow
+    Add(self.split, SPLIT_GAP)
+    Add(self.waitCount, SPLIT_GAP)
+    Add(self.sellWaiting, WAIT_GAP)
+    if self.queueAll:IsShown() then Add(self.queueAll, BUTTON_GAP) end
+
+    local used, gaps = 0, 0
+    for _, p in ipairs(parts) do
+        used = used + (p.part:GetWidth() or 0)
+        gaps = gaps + p.gap
+    end
+    local right = (row:GetWidth() or 0) - HIDDEN_RIGHT
+    if self.hidden:IsShown() then right = right - (self.hidden:GetWidth() or 0) - SWITCH_GAP end
+    local room = right - ROW_LEFT - used
+    local squeeze = gaps > 0 and math.max(0.35, math.min(1, room / gaps)) or 1
+    local x = ROW_LEFT
+    for _, p in ipairs(parts) do
+        x = x + p.gap * squeeze
+        p.part:ClearAllPoints()
+        p.part:SetPoint("LEFT", row, "LEFT", x, 0)
+        x = x + (p.part:GetWidth() or 0)
+    end
+    self.hidden:ClearAllPoints()
+    self.hidden:SetPoint("RIGHT", row, "RIGHT", -HIDDEN_RIGHT, 0)
 end
 
 --------------------------------------------------------------------------------
 -- Building and drawing
 --------------------------------------------------------------------------------
 
+--- Builds Ready to Sell into the Sell tab's top row and its rail.
 function Ready:Build(page)
     if self.built or not self:Active() then return end
+    local sell = Sell()
+    if not (sell and sell.top and sell.rail) then return end
     self.built = true
     self.page = page
     local ts = TS()
+    local top, rail = sell.top, sell.rail
+    self.top, self.rail = top, rail
+
+    -- Words measured for a row's height (never seen).
+    self.measureName = Glass.Text(rail, Z.fontRow, "text")
+    self.measureNote = Glass.Text(rail, Z.fontSmall, "text")
+    self.measureButton = Glass.Text(rail, Z.fontSmall, "text")
+    for _, fs in ipairs({ self.measureName, self.measureNote, self.measureButton }) do
+        fs:SetAlpha(0)
+        fs:SetWordWrap(true)
+        fs:SetPoint("TOPLEFT", rail, "TOPLEFT", 0, 0)
+    end
+    self.measureButton:SetWordWrap(false)
 
     self.switches = {}
-    for _, which in ipairs({ "losses", "overcut", "crafted" }) do
-        local switch = MakeSwitch(page, which)
-        switch:SetWidth(SwitchWidth(switch))
-        self.switches[#self.switches + 1] = switch
+    for _, which in ipairs({ "losses", "overcut", "crafted", "waiting" }) do
+        self.switches[#self.switches + 1] = MakeSwitch(top, which)
     end
-    local hidden = Glass.Button(page, ts:Format("Hidden (%d)", 0), { height = BUTTON, size = Z.fontSmall })
-    hidden:SetScript("OnClick", function(button) TS():ToggleHidden(button) end)
-    self.hidden = hidden
+    self.showWaiting = self.switches[4]
 
-    local waitCount = CreateFrame("Frame", nil, page)
+    local split = Glass.Etch(top, true)
+    split:SetHeight(S(40))
+    self.split = split
+
+    local waitCount = CreateFrame("Frame", nil, top)
     waitCount:SetHeight(Z.switchRow)
-    waitCount.text = Glass.Text(waitCount, Z.fontSmall, "warn")
+    waitCount.text = Glass.Text(waitCount, Z.fontHeading, "accent")
     waitCount.text:SetPoint("LEFT", waitCount, "LEFT", 0, 0)
     self.waitCount = waitCount
-    local showWaiting = MakeSwitch(page, "waiting")
-    self.showWaiting = showWaiting
-    local sellWaiting = Glass.Button(page, ts:Words("Sell All Waiting"), { height = BUTTON, size = Z.fontSmall })
+
+    local sellWaiting = Glass.Button(top, ts:Words("Sell All Waiting"), { height = TOP_BUTTON })
     sellWaiting:SetScript("OnClick", function() TS():SellAllWaiting() Ready:DrawSoon() end)
     self.sellWaiting = sellWaiting
 
-    local list = Glass.List(page, {
-        icon = true,
-        rowHeight = ROW,
-        columns = {
-            { key = "name", label = ts:Words("Ready to Sell"), y = S(16) },
-            { key = "act", label = "", width = S(330) },
-        },
+    local queueAll = Glass.Button(top, ts:Format("Queue All (%d)", 0), { height = TOP_BUTTON })
+    queueAll:SetScript("OnClick", function() TS():QueueAll() Ready:DrawSoon() end)
+    queueAll:Hide()
+    self.queueAll = queueAll
+
+    local hidden = Glass.Button(top, ts:Format("Hidden (%d)", 0), { height = TOP_BUTTON })
+    hidden:SetScript("OnClick", function(button) TS():ToggleHidden(button) end)
+    self.hidden = hidden
+
+    local list = Glass.List(rail, {
+        noHeading = true,
+        columns = {},
+        rowHeight = Ready.ROW,
+        heightOf = function(line, width) return Ready:Shape(line, width).height end,
+        clip = true,
         make = MakeRow,
         fill = FillRow,
         onClick = function(row, line, mouse)
@@ -320,30 +479,25 @@ function Ready:Build(page)
         onEnter = RowEnter,
         onLeave = TipLeave,
     })
+    sell:PlaceRailList(list)
     list:SetPicked(function(line)
         local item = Selling().item
         return item ~= nil and item.itemID == line.itemID
     end)
     self.list = list
 
-    local listNext = Glass.Button(page, ts:Words("List Next"), { main = true, height = S(60) })
-    listNext:SetPoint("BOTTOMRIGHT", page, "TOPLEFT", LEFT + WIDTH, -(TOP + HEIGHT))
+    local listNext = Glass.Button(rail, ts:Words("List Next"), { height = S(60) })
+    sell:PlaceRailFoot(listNext)
     listNext:SetScript("OnClick", function() TS():ListNext() Ready:DrawSoon() end)
     self.listNext = listNext
 
-    local queueAll = Glass.Button(page, ts:Format("Queue All (%d)", 0), { height = S(60) })
-    queueAll:SetPoint("RIGHT", listNext, "LEFT", -S(14), 0)
-    queueAll:SetScript("OnClick", function() TS():QueueAll() Ready:DrawSoon() end)
-    queueAll:Hide()
-    self.queueAll = queueAll
-
-    self.parts = { list, listNext, queueAll, waitCount, showWaiting, sellWaiting, hidden }
+    self.parts = { list, listNext, waitCount, sellWaiting, queueAll, hidden, split }
     for _, switch in ipairs(self.switches) do self.parts[#self.parts + 1] = switch end
     self:Hide()
 end
 
---- Lays the strips and the list under them.
-function Ready:Lay()
+--- The switches, the waiting count and Hidden (n), then the row laid out.
+function Ready:DrawTop()
     local ts = TS()
     for _, switch in ipairs(self.switches) do
         switch:SetOn(ts:SwitchOn(switch.which))
@@ -355,43 +509,32 @@ function Ready:Lay()
     self.hidden:SetShown(hiddenCount > 0)
     if hiddenCount > 0 then self.hidden:SetLabel(ts:Format("Hidden (%d)", hiddenCount)) end
 
-    local strip = {}
-    for _, switch in ipairs(self.switches) do strip[#strip + 1] = switch end
-    strip[#strip + 1] = self.hidden
-    local used = Flow(strip, TOP)
-
     local waiting = ts:WaitingCount()
-    local waitShown = waiting > 0
-    for _, part in ipairs({ self.waitCount, self.showWaiting, self.sellWaiting }) do part:SetShown(waitShown) end
-    if waitShown then
-        self.waitCount.text:SetText(ts:Format("Waiting: %d", waiting))
-        self.waitCount:SetWidth(math.ceil((self.waitCount.text:GetStringWidth() or 0) + S(4)))
-        self.showWaiting:SetOn(ts:SwitchOn("waiting"))
-        self.showWaiting:SetWidth(SwitchWidth(self.showWaiting))
-        used = used + Flow({ self.waitCount, self.showWaiting, self.sellWaiting }, TOP + used)
-    end
+    self.waitCount.text:SetText(ts:Format("Waiting: %d", waiting))
+    self.waitCount:SetWidth(math.ceil((self.waitCount.text:GetStringWidth() or 0) + S(4)))
+    self.sellWaiting:SetEnabled(waiting > 0)
 
-    local listTop = TOP + used + S(10)
-    self.list:ClearAllPoints()
-    self.list:SetPoint("TOPLEFT", self.page, "TOPLEFT", LEFT, -listTop)
-    self.list:SetSize(WIDTH, HEIGHT - (listTop - TOP) - FOOT)
+    local queue = ts:QueueAllCount()
+    self.queueAll:SetShown(queue > 0)
+    if queue > 0 then self.queueAll:SetLabel(ts:Format("Queue All (%d)", queue)) end
+    self:LayTop()
 end
 
 function Ready:Draw()
     if not self.built or not self.shown then return end
     if not self:Active() then return end
     local ts = TS()
-    self:Lay()
+    self:DrawTop()
     local lines = ts:SellLines() or {}
     self.list:SetData(lines)
-    self.list:SetEmpty(#lines == 0 and (ts:SellEmptyText() or "") or nil)
+    Sell():RailWords(ts:Words("Ready to Sell"), #lines,
+        #lines == 0 and (ts:SellEmptyText() or ns.L["Nothing in your bags worth listing right now."]) or nil)
 
     local label, can = ts:ListNextButton()
     self.listNext:SetLabel(label)
     self.listNext:SetEnabled(can)
-    local queue = ts:QueueAllCount()
-    self.queueAll:SetShown(queue > 0)
-    if queue > 0 then self.queueAll:SetLabel(ts:Format("Queue All (%d)", queue)) end
+    -- Nothing to list: no List Next under the empty list.
+    self.listNext:SetShown(#lines > 0)
     Window():UpdateWorth()
 end
 
@@ -414,8 +557,6 @@ function Ready:Hide()
     for _, part in ipairs(self.parts or {}) do part:Hide() end
 end
 
---- Puts a Ready to Sell item in our post form, at Tradeskills' price and
---- amount.
 --- The bag row a line is for. Tradeskills prices one copy of an item with a
 --- random suffix ("of the Monkey") and says where it sits and its link:
 --- that copy, found by its place, else by its link; else the first of the
@@ -431,6 +572,8 @@ local function RowFor(bags, line)
     return bags:ByItem(line.itemID)
 end
 
+--- Puts a Ready to Sell item in our post form, at Tradeskills' price and
+--- amount.
 function Ready:Pick(line)
     local bags = ns.SellBags
     bags:Read()
@@ -440,7 +583,7 @@ function Ready:Pick(line)
     selling:Pick(row)
     if line.postQuantity then selling:SetQuantity(line.postQuantity) end
     if line.unitPrice then selling:SetPrice(line.unitPrice, true) end
-    ns.AuctionSell:FillForm()
+    Sell():FillForm()
     self.list:Refresh()
 end
 

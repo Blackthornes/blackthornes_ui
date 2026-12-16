@@ -43,15 +43,65 @@ suite.check("Ready to Sell stands in for In Your Bags", Ready.shown and not Sell
 suite.check("the drawer is kept on its Sell view", tsfake.ts.PostPanel.view == "sell")
 suite.check("its heading", env.HasText(page, "Ready to Sell"))
 suite.check("one row each, in Tradeskills' order", #Ready.list.data == 3
-    and Text(Ready.list.rows[1].cells.name) == "Copper Bar")
+    and Text(Ready.list.rows[1].name) == "Copper Bar")
 local first, second, third = Ready.list.rows[1], Ready.list.rows[2], Ready.list.rows[3]
 suite.check("the price line: how many at what", Text(first.detail):find("20 of 25 @ 3s 80c", 1, true) ~= nil,
     Text(first.detail))
 suite.check("and what it comes to", Text(first.detail):find("=  76s 0c", 1, true) ~= nil)
-local red = second.cells.name._textColor
+local red = second.name._textColor
 suite.check("a row at a loss is red", red and red[1] > 0.9 and red[2] < 0.5)
 suite.check("a held row says why", Text(third.detail) == "Keep on Hand: 20")
 suite.check("List reads Tradeskills' word", Text(first.list.label) == "List")
+
+-- The narrow list (the new look): the count at the right, List and the x
+-- only under the mouse, in the count's place, and no row grows then.
+suite.check("the rail's count of rows", Text(Sell.railCount) == "3")
+suite.check("the count shows, List and the x wait for the mouse", first.count:IsShown()
+    and Text(first.count) == "25" and not first.list:IsShown() and not first.hide:IsShown())
+local tall = first:GetHeight()
+first._mouseOver = true
+first:GetScript("OnEnter")(first)
+suite.check("under the mouse: List and the x in the count's place", first.list:IsShown()
+    and first.hide:IsShown() and not first.count:IsShown())
+first.list._mouseOver = true
+first._mouseOver = true
+first:GetScript("OnLeave")(first)
+suite.check("onto List itself: they stay", first.list:IsShown() and first.hide:IsShown())
+first.list._mouseOver, first._mouseOver = false, false
+first.list:GetScript("OnLeave")(first.list)
+suite.check("off the row: they go, the count is back", not first.list:IsShown() and first.count:IsShown())
+suite.check("no row grows under the mouse", first:GetHeight() == tall)
+local nameRight = select(1, env.Rect(first.name)) + select(3, env.Rect(first.name))
+suite.check("the name leaves room for List", nameRight <= select(1, env.Rect(first.list)) + 0.01)
+GameTooltip:Hide()
+
+-- A long name wraps and its row grows to hold it; the rest stay as they are.
+local long = { itemID = 2852, label = "Abjurer's Boots of the Channeler of the Long Name", count = 1,
+    postQuantity = 1, unitPrice = 21000, postTotal = 21000 }
+tsfake.SetLines({ lines[1], long, lines[3] })
+env.RunTimers(0.2)
+suite.check("a long name takes two lines and a taller row", second:GetHeight() > first:GetHeight() + 1,
+    second:GetHeight())
+suite.check("its note sits under both lines", select(2, env.Rect(second.detail)) < select(2, env.Rect(second.name)))
+tsfake.SetLines(lines)
+env.RunTimers(0.2)
+
+-- The switches, Waiting:, Sell All Waiting and Hidden in one row.
+local y = select(2, env.Rect(Ready.switches[1]))
+local oneRow = true
+for _, part in ipairs({ Ready.switches[2], Ready.switches[3], Ready.switches[4], Ready.waitCount, Ready.sellWaiting }) do
+    local l, b, w, h = env.Rect(part)
+    oneRow = oneRow and math.abs((b + h / 2) - (y + select(4, env.Rect(Ready.switches[1])) / 2)) < 0.5
+end
+suite.check("the switches and the waiting count run in one row", oneRow)
+local x = 0
+local inOrder = true
+for _, part in ipairs({ Ready.switches[1], Ready.switches[2], Ready.switches[3], Ready.switches[4], Ready.waitCount, Ready.sellWaiting }) do
+    local l = env.Rect(part)
+    inOrder = inOrder and l > x
+    x = l
+end
+suite.check("left to right, in order", inOrder)
 
 -- The top right: what it all brings, held rows left out.
 suite.check("the worth beside Scan", Window.frame.worth:IsShown()
@@ -109,7 +159,8 @@ suite.check("Sell All Waiting", tsfake.Called("SellAllWaiting") ~= nil)
 tsfake.labels[2852] = nil
 tsfake.SetLines(lines)
 env.RunTimers(0.2)
-suite.check("no wait, no strip", not Ready.waitCount:IsShown() and not Ready.sellWaiting:IsShown())
+suite.check("no wait: Waiting: 0, Sell All Waiting can't be pressed", Ready.waitCount:IsShown()
+    and Text(Ready.waitCount.text) == "Waiting: 0" and not Ready.sellWaiting:IsEnabled())
 
 -- The x hides the item, as the drawer's does.
 tsfake.Clear()
@@ -187,12 +238,8 @@ env.RunTimers(0.5)
 chosen = tsfake.Called("SetChosenPrice")
 suite.check("a price cleared goes back to Tradeskills'", chosen and chosen[2] == 2840 and chosen[3] == nil)
 
--- Price History: Tradeskills' Prices tab on the item.
-suite.check("Price History shows with an item picked", Sell.historyButton:IsShown()
-    and Text(Sell.historyButton.label) == "Price History")
-Click(Sell.historyButton)
-local shown = tsfake.Called("ShowItem")
-suite.check("it opens Tradeskills' Prices tab on that item", shown and shown[2] == 2840)
+-- No Price History button: the small price line stands by the name.
+suite.check("no Price History button", Sell.historyButton == nil and not env.HasText(page, "Price History"))
 
 -- The hover: Tradeskills' own card.
 tsfake.Clear()
@@ -262,7 +309,15 @@ suite.check("and reads it", Selling:Duration() == 1)
 tsfake.emptyText = "Nothing in your bags with a known price."
 tsfake.SetLines({})
 env.RunTimers(0.2)
-suite.check("empty says Tradeskills' words", Text(Ready.list.empty) == "Nothing in your bags with a known price.")
+suite.check("empty says Tradeskills' words, in the middle of the rail",
+    Text(Sell.railEmpty) == "Nothing in your bags with a known price." and Sell.railEmpty:IsShown())
+suite.check("and no count", Text(Sell.railCount) == "")
+suite.check("no List Next under an empty list", not Ready.listNext:IsShown())
+tsfake.emptyText = nil
+tsfake.SetLines({})
+env.RunTimers(0.2)
+suite.check("no words from Tradeskills: ours", Text(Sell.railEmpty) == "Nothing in your bags worth listing right now.")
+suite.check("Sell All Waiting can't be pressed", not Ready.sellWaiting:IsEnabled())
 
 -- A Tradeskills without these calls: In Your Bags, as before.
 Window.frame:Hide()
@@ -271,6 +326,10 @@ fake.Open()
 Window:SelectTab("sell")
 Wait()
 suite.check("no Ready to Sell without its calls", not Ready.shown and Sell.bags:IsShown())
+suite.check("In Your Bags heads the rail", Text(Sell.railTitle) == "In Your Bags")
+suite.check("no row of switches: the rest moves up", not Sell.top:IsShown()
+    and math.abs(select(2, env.Rect(Sell.rail)) + select(4, env.Rect(Sell.rail))
+        - (select(2, env.Rect(Window.frame)) + select(4, env.Rect(Window.frame)) - Sell.BODY_TOP_PLAIN)) < 0.01)
 suite.check("no worth either", not Window.frame.worth:IsShown())
 
 suite.done()

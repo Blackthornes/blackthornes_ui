@@ -161,18 +161,18 @@ Theme.colors = {
     scrollTrack = Black(0.45),
     iconEdge = White(0.18),     -- the 1 px edge round an item icon
 
-    -- The price graph on the Sell tab: a dark well like the price boxes,
-    -- faint lines for the bottom, the high and the low, faint bars for how
-    -- many were up, and a dark edge so the line reads over the world.
-    graphWell = Black(0.42),
-    graphBase = White(0.10),
-    graphGuide = White(0.06),
-    graphBar = White(0.075),
-    graphBarHot = White(0.16),
-    graphHover = White(0.27),
-    graphEdge = RGB(8, 10, 13, 0.59),
-    graphDot = RGB(8, 10, 13, 1),
-    graphDash = { 230 / 255, 188 / 255, 92 / 255, 0.84 },
+    -- The small price line on the Sell tab: a light line with a dark edge
+    -- under it, a dark ring round its end dot, and your price dotted gold.
+    priceLine = RGB(236, 231, 222, 0.92),
+    priceLineUnder = Black(0.55),
+    graphDot = RGB(10, 11, 12, 1),
+    priceYours = RGB(242, 212, 140, 0.9),
+
+    -- Listed Now: your price, where it lands, glows (a bronze wash fading
+    -- across, a gold left edge).
+    yoursFrom = RGB(122, 90, 46, 0.58),
+    yoursMid = RGB(122, 90, 46, 0.26),
+    yoursTo = RGB(122, 90, 46, 0),
 
     -- Buttons: square Bronze Plate with a bevel lit from above (the new
     -- look, 2026-12-15). A dark metal face in a thin gold edge with gold

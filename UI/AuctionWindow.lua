@@ -217,18 +217,19 @@ function Window:Build()
     end
 
     local gold = Glass.Text(frame, S(27), "text")
-    gold:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", S(30), S(20))
     frame.gold = gold
+    self:PlaceGold()
 
     -- What Ready to Sell would bring, left of Scan, when Tradeskills is loaded.
     local worth = CreateFrame("Frame", nil, frame)
     worth:SetSize(S(260), S(60))
-    local worthLabel = Glass.Text(worth, Z.fontSmall, "muted")
-    worthLabel:SetPoint("TOPRIGHT", worth, "TOPRIGHT", 0, 0)
-    worthLabel:SetJustifyH("RIGHT")
+    -- One line: the label, then the money.
     local worthCoins = Glass.Text(worth, Z.fontRow, "text")
-    worthCoins:SetPoint("TOPRIGHT", worthLabel, "BOTTOMRIGHT", 0, -S(4))
+    worthCoins:SetPoint("RIGHT", worth, "RIGHT", 0, 0)
     worthCoins:SetJustifyH("RIGHT")
+    local worthLabel = Glass.Text(worth, Z.fontHeading, "label")
+    worthLabel:SetPoint("RIGHT", worthCoins, "LEFT", -S(34), 0)
+    worthLabel:SetJustifyH("RIGHT")
     worth.label, worth.coins = worthLabel, worthCoins
     worth:EnableMouse(true)
     worth:SetScript("OnEnter", function(self) Window:ShowWorthCard(self) end)
@@ -241,6 +242,19 @@ function Window:Build()
 
     self:BuildTabs()
     return frame
+end
+
+--- Where your gold sits: its middle `middle` units up from the window's
+--- foot (a tab lines it up with its own bottom row), or in the corner.
+function Window:PlaceGold(middle)
+    local gold = self.frame and self.frame.gold
+    if not gold then return end
+    gold:ClearAllPoints()
+    if middle then
+        gold:SetPoint("LEFT", self.frame, "BOTTOMLEFT", S(34), middle)
+    else
+        gold:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT", S(30), S(20))
+    end
 end
 
 function Window:UpdateScan()
@@ -352,6 +366,8 @@ function Window:LayHeader()
             piece:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -HEADER_RIGHT, -S(12))
         end
     end
+    -- The worth's one line sits level with the buttons' words.
+    frame.worth:SetHeight(last and last:GetHeight() or S(60))
 end
 
 --------------------------------------------------------------------------------
@@ -507,6 +523,9 @@ function Window:UpdateWorth()
     if not shown then return end
     frame.worth.label:SetText(label)
     frame.worth.coins:SetText(Glass.Coins(copper) or "")
+    -- Wide enough that its card shows over the label too.
+    frame.worth:SetWidth(math.ceil((frame.worth.label:GetStringWidth() or 0) + S(34)
+        + (frame.worth.coins:GetStringWidth() or 0)))
 end
 
 --- The worth again a moment from now: a burst of drawer rows (one per
