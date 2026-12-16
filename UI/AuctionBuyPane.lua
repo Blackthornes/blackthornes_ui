@@ -210,6 +210,7 @@ function Pane:BuildCommodity(pane)
 
     local list = ns.AuctionSell.NewListed(view, {
         extra = { { key = "pct", label = "", width = PCT_WIDTH, align = "RIGHT" } },
+        clip = false,
         onEnter = PercentEnter,
         onLeave = PercentLeave,
         fill = FillPrice,
@@ -307,11 +308,48 @@ function Pane.WarnText(quantity, warning)
     return table.concat(out)
 end
 
--- One listing: its buyout in coin columns (per item when it holds a
--- stack; a listing with its own link, a random suffix, has its own value),
--- the percent, the bid, the time left and Yours or Your Bid.
+-- Buyout and Bid in coin columns, as Price Each is: the columns no row
+-- uses at the right (no copper anywhere, or whole gold everywhere) are
+-- left off, so the numbers end under their heading.
+local COIN_COLUMN = S(72)
+
+local function Trim(rows, field)
+    local trim = 2
+    for _, row in ipairs(rows) do
+        local copper = row[field] or (field == "bid" and row.minBid) or nil
+        if type(copper) == "number" and copper > 0 then
+            if copper % 100 ~= 0 then return 0 end
+            if copper % 10000 ~= 0 then trim = 1 end
+        end
+    end
+    return trim
+end
+
+local function MakeAuction(row)
+    row.bidCoins = {}
+    for i = 1, 3 do
+        local text = Glass.Text(row, Z.fontRow, "text")
+        text:SetJustifyH("RIGHT")
+        row.bidCoins[i] = text
+    end
+end
+
+local function FillBidCoins(row, copper)
+    local parts = { Glass.CoinColumns(copper) }
+    local shift = -(Pane.bidTrim or 0) * COIN_COLUMN
+    for i, text in ipairs(row.bidCoins) do
+        text:ClearAllPoints()
+        text:SetPoint("RIGHT", row.cells.bid, "RIGHT", -(shift + (3 - i) * COIN_COLUMN), 0)
+        text:SetText(parts[i] or "")
+    end
+end
+
+-- One listing: its buyout (per item when it holds a stack; a listing with
+-- its own link, a random suffix, has its own value), the percent, the
+-- bid, the time left and Yours or Your Bid.
 local function FillAuction(row, data)
     row.cells.price:SetText("")
+    row.coinInset, row.coinColumn = -(Pane.buyoutTrim or 0) * COIN_COLUMN, COIN_COLUMN
     ns.AuctionSell.FillCoins(row, data.buyout)
     for _, tex in ipairs(row.glow) do tex:Hide() end
     row.before:Hide()
@@ -319,7 +357,8 @@ local function FillAuction(row, data)
     local value = Pane.percentOn and Buying.item
         and (data.link and TS():AuctionValue(Buying.item.itemID, data.link) or Pane.valueEach) or nil
     FillPercent(row, each, value)
-    row.cells.bid:SetText(Glass.Coins(data.bid or data.minBid) or "")
+    row.cells.bid:SetText("")
+    FillBidCoins(row, data.bid or data.minBid)
     row.cells.time:SetText(TimeLeft(data.timeLeft))
     row.cells.time:SetTextColor(Theme.Unpack("muted"))
     local words = row.cells.words
@@ -342,6 +381,8 @@ function Pane:BuildItem(pane)
             { key = "gap", label = "", width = S(20) },
             { key = "words", label = "" },
         },
+        clip = false,
+        make = MakeAuction,
         onEnter = PercentEnter,
         onLeave = PercentLeave,
         fill = FillAuction,
@@ -438,7 +479,7 @@ function Pane:DrawCommodity()
     local total, enough = Buying:Total()
     local quote = Buying.quote
     if Buying.armed == "confirm" and quote and quote.total then total = quote.total end
-    self.total:SetText(Buying.quantity > 0 and (Glass.Coins(total) or "") or "")
+    self.total:SetText(Buying.quantity > 0 and (Glass.Coins(total, ns.AuctionSell.TOTAL_COIN) or "") or "")
 
     local ts = TS()
     local warning = ts and Buying.item and Buying.quantity > 0 and total and total > 0
@@ -461,7 +502,9 @@ end
 function Pane:DrawItem()
     if not self.auctions then return end
     self:UpdatePercent(self.auctions)
-    self.auctions:SetData(Buying:Rows())
+    local rows = Buying:Rows()
+    self.buyoutTrim, self.bidTrim = Trim(rows, "buyout"), Trim(rows, "bid")
+    self.auctions:SetData(rows)
     DrawNote(self.auctionsNote, self.auctions, self:ListNote())
     local row = Buying:PickedRow()
     local armed = Buying.armed

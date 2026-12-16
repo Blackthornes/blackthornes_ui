@@ -81,7 +81,9 @@ local BLOCK_GAP, MIN_GAP, LEAST_GAP = S(62), S(20), S(8)
 local SMALL_BOX = S(56)         -- silver and copper boxes when room is short
 local POST_WIDTH, POST_HEIGHT = S(300), S(68)
 local TOTAL_LEFT = S(340)       -- Total's column, from Post's left
-local TOTAL_SIZE = S(42)
+local TOTAL_SIZE = S(45)
+-- Total's coins: smaller than its numbers and set off them (the mockup's).
+Sell.TOTAL_COIN = { size = TOTAL_SIZE * 0.68, room = TOTAL_SIZE * 0.1 }
 local STRIP_PAD = S(14)
 
 local function Big(n)
@@ -358,7 +360,8 @@ Sell.LISTED_ROW, Sell.LISTED_TOP, Sell.NOTE_DROP = ROW, LISTED_TOP, NOTE_DROP
 --- (the sorted heading), Available, then words. opts: onClick, fill (in
 --- place of the Sell rows' own), make (more parts on each row), extra
 --- (columns after Price Each, such as the percent), columns (in place of
---- Available and the words), priceLabel (in place of Price Each).
+--- Available and the words), priceLabel (in place of Price Each), clip
+--- (false: only whole rows, none cut at the foot).
 function Sell.NewListed(parent, opts)
     opts = opts or {}
     local columns = {
@@ -375,7 +378,7 @@ function Sell.NewListed(parent, opts)
     local list = Glass.List(parent, {
         columns = columns,
         rowHeight = ROW,
-        clip = true,
+        clip = opts.clip ~= false,
         thinBar = true,
         make = function(row, list)
             MakeListed(row)
@@ -661,7 +664,7 @@ function Sell:DrawForm()
     local deposit = Selling.item and Selling:Deposit()
     self.deposit:SetText(deposit and (Glass.Coins(deposit) or "") or "")
     local total = Selling.item and Selling:Total()
-    self.total:SetText(total and (Glass.Coins(total) or "") or "")
+    self.total:SetText(total and (Glass.Coins(total, Sell.TOTAL_COIN) or "") or "")
     if Selling:CanPost() then self.postButton:Enable() else self.postButton:Disable() end
     if Selling.item then self.maxButton:Enable() else self.maxButton:Disable() end
     ns.SellGraph:SetYourPrice(Selling.item and Selling.price)

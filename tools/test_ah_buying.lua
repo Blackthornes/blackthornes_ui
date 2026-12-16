@@ -65,6 +65,9 @@ suite.check("its count in gold", ({ list.rows[1].cells.count:GetTextColor() })[3
     and ({ list.rows[2].cells.count:GetTextColor() })[3] > 0.8,
     table.concat({ list.rows[1].cells.count:GetTextColor() }, ",") .. " / " .. table.concat({ list.rows[2].cells.count:GetTextColor() }, ","))
 suite.check("total for 20", env.Plain(Pane.total._text) == "69s 80c", env.Plain(Pane.total._text))
+local coinSize = tonumber(Pane.total._text:match("coin_%a+:(%d+):"))
+suite.check("Total's coins smaller than its numbers", coinSize and coinSize > 0 and coinSize < Pane.total._fontSize,
+    tostring(coinSize) .. " vs " .. tostring(Pane.total._fontSize))
 suite.check("value each from Tradeskills", env.Plain(Pane.value._text) == "3s 92c each", env.Plain(Pane.value._text))
 suite.check("Buy Now ready", Pane.buyButton:IsEnabled() and Label(Pane.buyButton) == "Buy Now")
 
@@ -161,6 +164,19 @@ suite.check("the item side shows", Pane.item:IsShown() and not Pane.commodity:Is
 suite.check("three auctions", #auctions.data == 3)
 suite.check("buyout in coins", env.CoinsText(auctions.rows[1]) == "1g 90s", env.CoinsText(auctions.rows[1]))
 suite.check("headed Buyout", env.Plain(auctions.headings.price.text._text) == "Buyout")
+local function BidText(row)
+    local out = {}
+    for _, text in ipairs(row.bidCoins) do
+        if env.Plain(text._text or "") ~= "" then out[#out + 1] = env.Plain(text._text) end
+    end
+    return table.concat(out, " ")
+end
+suite.check("bid in coins, no zero coin", BidText(auctions.rows[1]) == "1g 50s" and BidText(auctions.rows[3]) == "2g",
+    BidText(auctions.rows[1]) .. " | " .. BidText(auctions.rows[3]))
+-- No listing has copper: the silver column ends under each heading.
+suite.check("buyout ends under its heading", select(4, auctions.rows[1].coins[2]:GetPoint(1)) == 0,
+    tostring(select(4, auctions.rows[1].coins[2]:GetPoint(1))))
+suite.check("bid ends under its heading", select(4, auctions.rows[1].bidCoins[2]:GetPoint(1)) == 0)
 suite.check("time left in the game's words", env.Plain(auctions.rows[1].cells.time._text) == "Very Long")
 suite.check("your bid marked", env.Plain(auctions.rows[2].cells.words._text) == "Your Bid")
 suite.check("yours marked", env.Plain(auctions.rows[3].cells.words._text) == "Yours")

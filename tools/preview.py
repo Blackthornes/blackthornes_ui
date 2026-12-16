@@ -100,10 +100,29 @@ def ours(value):
     return "Blackthornes_UI" in str(value)
 
 
+# Pixels per unit, set when the preview starts: an inline picture's own
+# size and offset are in units.
+K = 1.0
+
+
+def icon_spec(value, px):
+    """One of our inline pictures: its side and its offset right, in
+    pixels. A height of 0 means as tall as the line."""
+    bits = str(value).split(":")
+    def num(i):
+        try:
+            return float(bits[i]) if len(bits) > i and bits[i] else 0.0
+        except ValueError:
+            return 0.0
+    side = num(1) * K if num(1) > 0 else px
+    return side, num(3) * K
+
+
 def piece_width(kind, value, px):
     if kind == "icon":
         if ours(value):
-            return px
+            side, shift = icon_spec(value, px)
+            return side + shift
         return px * 0.72 + px * 0.27
     width = 0.0
     for ch in value:
@@ -154,6 +173,8 @@ class Preview:
         self.lua.execute("lfs_cwd = [[%s]]" % root)
         self.env = self.lua.execute("return dofile(lfs_cwd .. '/tools/testenv.lua')")
         self.k = self.env.PHYSICAL_H / self.env.SCREEN_H   # pixels per unit
+        global K
+        K = self.k
         # The UI scale this screen size means (768 units tall at scale 1),
         # so Glass.Pixel is one pixel of the picture and tiled art (grain,
         # stripes) lands one texel to a pixel, as in game.
@@ -482,12 +503,12 @@ class Preview:
             if kind == "icon" and ours(value):
                 bits = str(value).split(":")
                 img = self.texture(bits[0])
-                shift = float(bits[3]) if len(bits) > 3 and bits[3] else 0.0
-                side = max(1, int(round(size)))
+                side_px, shift = icon_spec(value, size)
+                side = max(1, int(round(side_px)))
                 if img is not None:
                     pic = img.resize((side, side), Image.BILINEAR)
                     top = int(round(cy + (ascent + descent) / 2 - side / 2 - descent * 0.25))
-                    layer.alpha_composite(pic, (int(round(cx + shift * self.k)), max(0, top)))
+                    layer.alpha_composite(pic, (int(round(cx + shift)), max(0, top)))
                 cx += piece_width(kind, value, size)
                 continue
             if kind == "icon":

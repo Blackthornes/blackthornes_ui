@@ -421,7 +421,10 @@ local function FillCategory(row, data)
         row.star = star
     end
     row.star:SetShown(data.favorites == true)
-    if data.favorites then pad = FAV_TEXT end
+    if data.favorites then
+        pad = FAV_TEXT
+        Glass.Art(row.star, "star_fill", picked and "accentHi" or "text", picked and 1 or 0.85)
+    end
     cell:ClearAllPoints()
     cell:SetPoint("LEFT", row, "LEFT", pad, 0)
     cell:SetPoint("RIGHT", row, "RIGHT", -S(10), 0)
@@ -550,7 +553,9 @@ end
 
 function Buy:DrawStar()
     if not self.star then return end
-    Glass.Art(self.star.mark, self.favoritesPicked and "star_fill" or "star", "accentHi")
+    -- Pale until the search is your favorites, then gold.
+    local picked = self.favoritesPicked
+    Glass.Art(self.star.mark, picked and "star_fill" or "star", picked and "accentHi" or "text", picked and 1 or 0.85)
 end
 
 -- A line cut into the glass across the page, `y` down from its top.
