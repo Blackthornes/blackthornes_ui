@@ -1,7 +1,7 @@
 -- Tradeskills' Auction House tab while ours is open. At the auction house
 -- Tradeskills' window wears a row of tabs that starts with Auction House,
 -- which holds its drawer. Ours stands in for the drawer, so that tab showed
--- empty (the owner, 2026-12-10: "Get rid of the Auction House tab there").
+-- empty (the owner, 2026-12-10).
 -- While ours is open the tab is off the row, the tabs after it close up, and
 -- the window opens on another tab. Nothing in Tradeskills changes: once ours
 -- steps aside, all is as it was.

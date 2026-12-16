@@ -111,7 +111,7 @@ side with its mockup and every place it falls short is fixed.
 
 This addon has its own look, apart from the five addons' brown and gold:
 dark see-through smoked glass, thin bright edges, a faint sheen at the top,
-a soft shadow and one gold accent ("think advanced HUD, not a flat brown").
+a soft shadow and one gold accent.
 Every color is a key in `UI/Theme.lua`; every piece is drawn by
 `UI/Glass.lua`; every texture is our own art written by
 `tools/make_glass_art.py`. Sizes in `UI/Theme.lua` are the mockups' 4K
