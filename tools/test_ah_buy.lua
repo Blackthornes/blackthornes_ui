@@ -59,8 +59,11 @@ suite.check("no favorites, so nothing is asked for on open", fake.Count("SendBro
     and fake.Count("SearchForFavorites") == 0)
 suite.check("the search row", Buy.box and Buy.star and Buy.filterButton and Buy.searchButton)
 suite.check("Search is the main button", Buy.searchButton.style == "main")
-suite.check("the results headings", env.HasText(page, "Item") and env.HasText(page, "Available")
-    and env.HasText(page, "Price") and env.HasText(page, "Value"))
+local heads = Results().headings
+suite.check("the results headings", env.Plain(heads.name.text._text) == "Item"
+    and env.Plain(heads.count.text._text) == "Available" and env.Plain(heads.price.text._text) == "Price"
+    and env.Plain(heads.value.text._text) == "Value")
+suite.check("no headings over an empty list", not Results().heading:IsShown())
 suite.check("Price sorts first", Results().sortKey == "price" and not Results().sortReverse)
 
 -- The category list: Favorites first, then the game's categories.
@@ -101,7 +104,7 @@ suite.check("three results", #Results().data == 3, #Results().data)
 local bar = RowWith(Results(), "Copper Bar")
 suite.check("names from the game", bar ~= nil, Names(Results()))
 suite.check("available counted", env.Plain(bar.cells.count._text) == "3,425", bar.cells.count._text)
-suite.check("price in coins", env.Plain(bar.cells.price._text) == "3s 49c", env.Plain(bar.cells.price._text))
+suite.check("price in coins", env.CoinsText(bar) == "3s 49c", env.CoinsText(bar))
 suite.check("an icon", bar.icon._texture == 133217, bar.icon._texture)
 suite.check("value as a percent of Tradeskills' value", env.Plain(bar.cells.value._text) == "87%", bar.cells.value._text)
 local good = { bar.cells.value:GetTextColor() }
@@ -201,6 +204,12 @@ suite.check("the words stay", query.searchString == "cloth")
 Click(RowWith(Buy.cats, "Metal & Stone"))
 env.RunTimers(2.5)
 suite.check("clicking the picked one again lets it go", fake.Called("SendBrowseQuery")[1].itemClassFilters[1].subClassID == nil)
+suite.check("words in the box: no category shown in it", not Buy.hint:IsShown())
+Buy.box:SetText("")
+suite.check("an empty box shows the category picked, faint", Buy.hint:IsShown()
+    and env.Plain(Buy.hint._text) == "Trade Goods")
+env.Type(Buy.box, "cloth")
+suite.check("typing hides it", not Buy.hint:IsShown())
 
 -- Favorites: right-click a row, then the star searches them.
 env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")

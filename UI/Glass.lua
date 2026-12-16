@@ -148,23 +148,44 @@ function Glass.Line(frame, side, key, layer, inset, sublevel)
     return line
 end
 
---- The edge round an item icon: a faint 1 px line, or a 2 px line in the
---- item's quality color for Uncommon and better, as the game frames them.
---- Returns the edge; call edge:SetQuality(quality) when the item changes.
+-- The dark line round an icon's outside, `px` wide: top and bottom run
+-- past the corners, the sides fill between them.
+local function OuterLines(holder, px)
+    local lines = {}
+    local function Line(a, ax, ay, b, bx, by)
+        local line = holder:CreateTexture(nil, "BACKGROUND")
+        line:SetPoint(a[1], holder, a[2], ax, ay)
+        line:SetPoint(b[1], holder, b[2], bx, by)
+        line:SetColorTexture(0, 0, 0, 0.7)
+        lines[#lines + 1] = line
+    end
+    Line({ "BOTTOMLEFT", "TOPLEFT" }, -px, 0, { "TOPRIGHT", "TOPRIGHT" }, px, px)
+    Line({ "TOPLEFT", "BOTTOMLEFT" }, -px, 0, { "BOTTOMRIGHT", "BOTTOMRIGHT" }, px, -px)
+    Line({ "TOPRIGHT", "TOPLEFT" }, 0, 0, { "BOTTOMLEFT", "BOTTOMLEFT" }, -px, 0)
+    Line({ "TOPLEFT", "TOPRIGHT" }, 0, 0, { "BOTTOMRIGHT", "BOTTOMRIGHT" }, px, 0)
+    return lines
+end
+
+--- An icon's frame: a faint edge until :SetQuality(quality) is called; then
+--- (the new look, 2026-12-15) a 2 pixel ring in the item's quality color
+--- (white for Common, grey for Poor) inside a 2 pixel dark line.
 function Glass.IconEdges(holder)
     local edge = { lines = {} }
     for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
         edge.lines[side] = Glass.Line(holder, side, "iconEdge", "OVERLAY")
     end
     function edge:SetQuality(quality)
+        if not self.outer then self.outer = OuterLines(holder, Glass.Px(holder, 2)) end
         local colors = rawget(_G, "ITEM_QUALITY_COLORS")
         local c = type(quality) == "number" and quality >= 2 and type(colors) == "table" and colors[quality]
-        local thick = Glass.Px(holder, (type(c) == "table" and c.r) and 2 or 1)
+        local thick = Glass.Px(holder, 2)
         for side, line in pairs(self.lines) do
             if type(c) == "table" and c.r then
-                line:SetColorTexture(c.r, c.g, c.b, 0.75)
+                line:SetColorTexture(c.r, c.g, c.b, 0.7)
+            elseif quality == 0 then
+                line:SetColorTexture(0.62, 0.62, 0.62, 0.55)
             else
-                Glass.Fill(line, "iconEdge")
+                line:SetColorTexture(1, 1, 1, 0.3)
             end
             if side == "TOP" or side == "BOTTOM" then line:SetHeight(thick) else line:SetWidth(thick) end
         end
@@ -1407,8 +1428,12 @@ local TEXT_COINS = {
     copper = MEDIA .. "coin_copper",
 }
 
-local function Coin(kind, offset)
-    return "|T" .. TEXT_COINS[kind] .. ":0:0:" .. (offset or 0) .. ":0|t"
+-- A coin in money words: as tall as the line, or `size` units tall, set
+-- `offset` units right.
+local function Coin(kind, offset, size)
+    size = size and math.floor(size + 0.5) or 0
+    offset = math.floor((offset or 0) + 0.5)
+    return "|T" .. TEXT_COINS[kind] .. ":" .. size .. ":" .. size .. ":" .. offset .. ":0|t"
 end
 
 --- Our own coin picture for "gold", "silver" or "copper", the one money
@@ -1428,8 +1453,10 @@ end
 
 --- Copper as the game draws money: gold, silver and copper numbers each
 --- beside its own coin. Copper is left off when there is gold and no
---- copper. nil for anything that is not a plain number.
-function Glass.Coins(copper)
+--- copper. nil for anything that is not a plain number. `coin` (optional):
+--- { size = units, room = units } for coins smaller than the line, set off
+--- the number (a large Total).
+function Glass.Coins(copper, coin)
     if type(copper) ~= "number" then return nil end
     local ok = pcall(function() return copper + 0 end)
     if not ok then return nil end
@@ -1439,14 +1466,15 @@ function Glass.Coins(copper)
     local silver = math.floor((copper % 10000) / 100)
     local rest = copper % 100
     local parts = {}
+    local size, room = coin and coin.size, coin and coin.room
     if gold > 0 then
-        parts[#parts + 1] = Theme.Paint("gold", Big(gold)) .. Coin("gold")
+        parts[#parts + 1] = Theme.Paint("gold", Big(gold)) .. Coin("gold", room, size)
     end
     if gold > 0 or silver > 0 then
-        parts[#parts + 1] = Theme.Paint("silver", silver) .. Coin("silver")
+        parts[#parts + 1] = Theme.Paint("silver", silver) .. Coin("silver", room, size)
     end
     if not (gold > 0 and rest == 0) then
-        parts[#parts + 1] = Theme.Paint("copper", rest) .. Coin("copper")
+        parts[#parts + 1] = Theme.Paint("copper", rest) .. Coin("copper", room, size)
     end
     local text = table.concat(parts, " ")
     if negative then text = "-" .. text end

@@ -874,4 +874,123 @@ scenes["ah-sell-look-de"] = LookScene("list", true)
 -- German with gear picked: Starting Bid in the strip with the long words.
 scenes["ah-sell-look-nobody-de"] = LookScene("nobody", true)
 
+-- The new Buy tab (the new look, 2026-12-15) over the mockup's own
+-- picture: bui-look-ideas 3-ah-buy-nobars and its states.
+local BUY_LOOK = {
+    -- name, quality, available, price, percent of value
+    { "Moon Harvest Pumpkin", 1, 41, 113, 88 }, { "Vulture Gizzard", 1, 112, 185, 93 },
+    { "Snickerfang Jowl", 1, 64, 240, 97 }, { "Red Wolf Meat", 1, 516, 250, 64 },
+    { "Scorpok Pincer", 1, 36, 275, 102 }, { "Basilisk Brain", 1, 58, 320, 84 },
+    { "Tender Wolf Meat", 1, 205, 410, 108 }, { "Star Ruby", 2, 9, 11200, 79 },
+}
+local RUBY_TIERS = { { 11200, 3 }, { 11450, 2 }, { 12000, 4 } }
+local GEAR = { "Abjurer's Boots of the Channeler", 2, 6, 48000, 92 }
+local GEAR_AUCTIONS = {
+    { auctionID = 31, quantity = 1, minBid = 39000, buyoutAmount = 48000, timeLeft = 3 },
+    { auctionID = 32, quantity = 1, minBid = 41000, bidAmount = 40000, buyoutAmount = 52500, timeLeft = 2,
+        bidder = "Player-1-0001" },
+    { auctionID = 33, quantity = 1, minBid = 45000, buyoutAmount = 55000, timeLeft = 2 },
+    { auctionID = 34, quantity = 1, minBid = 50000, buyoutAmount = 61000, timeLeft = 1, containsOwnerItem = true },
+    { auctionID = 35, quantity = 1, minBid = 30000, timeLeft = 0 },
+    { auctionID = 36, quantity = 1, minBid = 58000, buyoutAmount = 74900, timeLeft = 3 },
+}
+local BUY_DE = { ["Potential Sale Total:"] = "Möglicher Verkaufswert:", ["Lists"] = "Listen", ["Snipe"] = "Schnappen" }
+
+local function BuyLookScene(state, german)
+    local mockup = state == "list" and "3-ah-buy-nobars.png" or ("states/s-ah-buy-" .. state .. ".png")
+    if state == "gear" or german then mockup = "3-ah-buy-nobars.png" end
+    return {
+        mockup = mockup,
+        crop = { 0, 50, 2890, 1240 },
+        clear = { { 2, 60, 2879, 1231 } },
+        stack = true,
+        build = function(env)
+            env.money = 1195892
+            local ns, fake = Load(env, function(ts)
+                if german then ts.L = setmetatable(BUY_DE, { __index = function(_, key) return key end }) end
+            end, german and "deDE" or nil)
+            _G.BlackthornesTS.UI.OpenFullHere = function() end
+            _G.BlackthornesTS.SaleTotal = { listed = 0, listings = 0, Left = function() return 431009, 6 end }
+            for i, item in ipairs(BUY_LOOK) do
+                local id = 9200 + i
+                fake.info[id] = { name = item[1], quality = item[2], icon = "Interface\\Icons\\INV_Misc_Bag_10",
+                    commodity = true, vendor = 5 }
+            end
+            fake.info[9209] = { name = GEAR[1], quality = GEAR[2], icon = "Interface\\Icons\\INV_Misc_Bag_10",
+                commodity = false, vendor = 5 }
+            _G.BlackthornesTS_API.GetPrice = function(id)
+                local item = id == 9209 and GEAR or BUY_LOOK[id - 9200]
+                if item then return math.floor(item[4] * 100 / item[5] + 0.5) end
+            end
+            local Window, Buy, Search = ns.AuctionWindow, ns.AuctionBuy, ns.AuctionSearch
+            Window:UpdateScan()
+            Window:SelectTab("buy")
+            Window.frame:ClearAllPoints()
+            Window.frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", ns.Theme.S(2), -ns.Theme.S(60))
+            Buy.category = Search:Categories()[5]
+            Buy.box:SetText(({ searching = "wolf meat", empty = "mithril spurs" })[state] or "")
+            Buy:Search()
+            env.RunTimers(0.1)
+            if state ~= "searching" then
+                fake.browse = {}
+                if state ~= "empty" then
+                    for i, item in ipairs(BUY_LOOK) do
+                        fake.browse[i] = { itemKey = C_AuctionHouse.MakeItemKey(9200 + i),
+                            totalQuantity = item[3], minPrice = item[4] }
+                    end
+                    if state == "gear" then
+                        fake.browse[#fake.browse + 1] = { itemKey = C_AuctionHouse.MakeItemKey(9209),
+                            totalQuantity = GEAR[3], minPrice = GEAR[4] }
+                    end
+                end
+                env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+                env.RunTimers(0.1)
+            else
+                Buy.box:GetScript("OnEditFocusGained")(Buy.box)
+            end
+            if state == "gear" then
+                for _, row in ipairs(Buy.results.rows) do
+                    if row.data and row.data.itemID == 9209 then Buy:Pick(row.data) end
+                end
+                env.RunTimers(2)
+                fake.items[9209] = GEAR_AUCTIONS
+                env.Fire("ITEM_SEARCH_RESULTS_UPDATED", C_AuctionHouse.MakeItemKey(9209))
+                env.RunTimers(0.1)
+                ns.AuctionBuying:Pick(31)
+                ns.AuctionBuyPane:FillBid()
+            end
+            if state == "list" or state == "ruby" then
+                local want = state == "ruby" and "Star Ruby" or "Red Wolf Meat"
+                for _, row in ipairs(Buy.results.rows) do
+                    if row.data and row.data.name == want then Buy:Pick(row.data) end
+                end
+                env.RunTimers(2)
+                local id = state == "ruby" and 9208 or 9204
+                local rows = {}
+                for _, l in ipairs(state == "ruby" and RUBY_TIERS or LOOK_LISTED) do
+                    rows[#rows + 1] = { unitPrice = l[1], quantity = l[2], containsOwnerItem = l[3] or nil,
+                        numOwnerItems = l[3] and l[2] or nil, auctionID = #rows + 1 }
+                end
+                fake.commodities[id] = rows
+                env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", id)
+                env.RunTimers(0.1)
+                local Pane = ns.AuctionBuyPane
+                Pane:SetQuantity(state == "ruby" and 1 or 20)
+                Pane.quantityBox:GetScript("OnEditFocusGained")(Pane.quantityBox)
+            end
+            env.Layout()
+            env.RunTimers(0.1)
+        end,
+    }
+end
+
+scenes["ah-buy-look"] = BuyLookScene("list")
+scenes["ah-buy-look-ruby"] = BuyLookScene("ruby")
+scenes["ah-buy-look-searching"] = BuyLookScene("searching")
+scenes["ah-buy-look-empty"] = BuyLookScene("empty")
+-- Gear (one auction a row: Buyout, Bid, Time Left) and German.
+scenes["ah-buy-look-gear"] = BuyLookScene("gear")
+scenes["ah-buy-look-de"] = BuyLookScene("list", true)
+scenes["ah-buy-look-gear-de"] = BuyLookScene("gear", true)
+
 return scenes

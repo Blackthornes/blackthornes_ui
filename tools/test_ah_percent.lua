@@ -78,7 +78,7 @@ suite.check("turned on, each price level shows its percent", Shown(prices)
 suite.check("green under 90%", Is(rows[1].cells.pct, "good"))
 suite.check("white from 90% to 110%", Is(rows[2].cells.pct, "text"))
 suite.check("red over 110%", Is(rows[3].cells.pct, "bad"))
-suite.check("the price stays as it was", Text(rows[1].cells.price) == "3s 49c")
+suite.check("the price stays as it was", env.CoinsText(rows[1]) == "3s 49c", env.CoinsText(rows[1]))
 
 -- The hover: Auction Value: and its coins.
 rows[1]:GetScript("OnEnter")(rows[1])

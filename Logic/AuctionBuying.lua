@@ -359,6 +359,21 @@ function Buying:QuantityTo(index)
     return quantity
 end
 
+--- Max: as many as `money` pays for, cheapest first, up to all there are
+--- to buy (never the player's own).
+function Buying:MostFor(money)
+    local left, quantity = math.max(0, tonumber(money) or 0), 0
+    for _, row in ipairs(self.rows) do
+        if not row.mine and row.price and row.price > 0 then
+            local take = math.min(Buyable(row), math.floor(left / row.price))
+            quantity = quantity + take
+            left = left - take * row.price
+            if take < Buyable(row) then break end
+        end
+    end
+    return quantity
+end
+
 --- The player's own number (typed, or a price row clicked).
 function Buying:SetQuantity(n)
     n = math.max(0, math.floor(tonumber(n) or 0))

@@ -14,6 +14,9 @@
 --                                       (columns before it stand from the left)
 --                   { key = "count", label = "Count", width = S(110), align = "RIGHT", sort = true } },
 --       icon = true,            -- each row has an item icon at its left
+--                                  (iconSize, iconLeft, iconGap: its size, its
+--                                  left and the room after it; headingAtName:
+--                                  the first heading over the names)
 --       rowHeight = Z.row,
 --       fill = function(row, data) row.cells.name:SetText(...) end,
 --       onClick = function(row, data, mouse) end,
@@ -120,6 +123,12 @@ local function Columns(list)
     return spots
 end
 
+-- Where the first column's words start in a row with an icon.
+local function NameLeft(list)
+    local o = list.opts
+    return (o.iconLeft or Z.rowPad) + (o.iconSize or Z.icon) + (o.iconGap or S(14))
+end
+
 local function LayoutCells(list, row)
     local spots = Columns(list)
     for i, col in ipairs(list.columns) do
@@ -127,7 +136,7 @@ local function LayoutCells(list, row)
         local spot = spots[i]
         cell:ClearAllPoints()
         local left = spot.left
-        if i == 1 and row.icon then left = left + Z.icon + S(14) end
+        if i == 1 and row.icon then left = NameLeft(list) end
         local y = row.cellY and row.cellY[col.key] or col.y or 0
         cell:SetPoint("LEFT", row, "LEFT", left, y)
         cell:SetPoint("RIGHT", row, "LEFT", spot.right, y)
@@ -153,16 +162,16 @@ local function MakeRow(list, index)
     if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
 
     if list.opts.icon then
+        local size = list.opts.iconSize or Z.icon
         local holder = CreateFrame("Frame", nil, row)
-        holder:SetSize(Z.icon, Z.icon)
-        holder:SetPoint("LEFT", row, "LEFT", Z.rowPad, 0)
+        holder:SetSize(size, size)
+        holder:SetPoint("LEFT", row, "LEFT", list.opts.iconLeft or Z.rowPad, 0)
         local icon = holder:CreateTexture(nil, "ARTWORK")
         icon:SetPoint("TOPLEFT", holder, "TOPLEFT", Glass.Pixel(holder), -Glass.Pixel(holder))
         icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -Glass.Pixel(holder), Glass.Pixel(holder))
         icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-        for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
-            Glass.Line(holder, side, "iconEdge", "OVERLAY")
-        end
+        -- A faint edge; row.iconEdge:SetQuality(q) colors it for Uncommon and up.
+        row.iconEdge = Glass.IconEdges(holder)
         row.icon, row.iconHolder = icon, holder
     end
 
@@ -496,6 +505,11 @@ function Glass.List(parent, opts)
         for i, col in ipairs(self.columns) do
             local button = self.headings[col.key]
             local spot = spots[i]
+            -- headingAtName: the first heading stands over the names, past
+            -- the icons.
+            if i == 1 and self.opts.icon and self.opts.headingAtName then
+                spot = { left = NameLeft(self), right = spot.right }
+            end
             button:SetShown(not col.hidden)
             button:ClearAllPoints()
             button:SetPoint("LEFT", self.heading, "LEFT", spot.left, 0)
