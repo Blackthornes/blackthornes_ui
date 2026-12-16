@@ -195,12 +195,35 @@ function Pane:Build(pane)
     self:Draw()
 end
 
+--- How many the quantity takes from this price row: none, some or all.
+function Pane.TakenFrom(data)
+    local left = Buying.quantity or 0
+    for _, row in ipairs(Buying:Rows()) do
+        if left <= 0 then return 0 end
+        local can = row.mine and 0 or Buying.BuyableOf(row)
+        if row == data then return math.min(left, can) end
+        left = left - can
+    end
+    return 0
+end
+
 -- Price Each in coin columns, the percent, Available in gold on a row the
--- quantity takes from, and Yours.
+-- quantity takes from ("17 of 188" when it takes only part), and Yours.
 local function FillPrice(row, data)
     ns.AuctionSell.FillListed(row, data)
     FillPercent(row, data.price, Pane.valueEach)
-    if row.isPicked then row.cells.count:SetTextColor(Theme.Unpack("accentHi")) end
+    local count = row.cells.count
+    count:SetWordWrap(false)
+    Theme.Font(count, Z.fontRow)
+    if not row.isPicked then return end
+    count:SetTextColor(Theme.Unpack("accentHi"))
+    local taken = Pane.TakenFrom(data)
+    if taken > 0 and taken < (data.count or 0) then
+        count:SetText(L.Format("%s of %s", Big(taken), Big(data.count)))
+        -- Long numbers on both sides drop a size rather than wrap or cut.
+        local room = count:GetWidth() or 0
+        if room > 0 and (count:GetStringWidth() or 0) > room then Theme.Font(count, Z.fontSmall) end
+    end
 end
 
 function Pane:BuildCommodity(pane)

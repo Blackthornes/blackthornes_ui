@@ -111,6 +111,28 @@ suite.check("total adds each row", total == 20 * 349 + 200 * 350 + 2000 * 360, t
 Click(list.rows[3])
 suite.check("own row does nothing", Pane.quantityBox:GetText() == "2220")
 
+-- A buy that takes only part of a row says how many of how many.
+env.Type(Pane.quantityBox, "120")
+env.RunTimers(0.1)
+suite.check("a whole row taken keeps its count", env.Plain(list.rows[1].cells.count._text) == "20")
+suite.check("part of a row: 100 of 200", env.Plain(list.rows[2].cells.count._text) == "100 of 200",
+    env.Plain(list.rows[2].cells.count._text))
+suite.check("in gold", ({ list.rows[2].cells.count:GetTextColor() })[3] < 0.7)
+suite.check("a row not taken keeps its count", env.Plain(list.rows[4].cells.count._text) == "2,000")
+env.Type(Pane.quantityBox, "1520")
+env.RunTimers(0.1)
+local wide = list.rows[4].cells.count
+suite.check("four digits on each side: 1,300 of 2,000", env.Plain(wide._text) == "1,300 of 2,000", env.Plain(wide._text))
+env.Layout()
+local _, _, cellWidth = env.Rect(wide)
+suite.check("it fits its column on one line", wide._wordWrap == false
+    and env.TextWidth(wide._text, wide._fontSize) <= cellWidth + 0.01,
+    env.TextWidth(wide._text, wide._fontSize) .. " > " .. tostring(cellWidth))
+env.Type(Pane.quantityBox, "20")
+env.RunTimers(0.1)
+suite.check("back to whole rows, the count again", env.Plain(list.rows[2].cells.count._text) == "200"
+    and env.Plain(list.rows[4].cells.count._text) == "2,000")
+
 -- Max: as many as your gold pays for, cheapest first, never your own.
 env.money = 20 * 349 + 100 * 350 + 349
 Click(Pane.maxButton)

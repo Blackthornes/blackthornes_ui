@@ -1012,6 +1012,7 @@ scenes["ah-buy-look-de"] = BuyLookScene("list", true)
 scenes["ah-buy-look-gear-de"] = BuyLookScene("gear", true)
 -- The longest words of the other languages.
 scenes["ah-buy-look-ru"] = BuyLookScene("ruby", false, "ruRU")
+scenes["ah-buy-look-list-ru"] = BuyLookScene("list", false, "ruRU")
 scenes["ah-buy-look-gear-ru"] = BuyLookScene("gear", false, "ruRU")
 scenes["ah-buy-look-fr"] = BuyLookScene("ruby", false, "frFR")
 scenes["ah-buy-look-gear-es"] = BuyLookScene("gear", false, "esES")
