@@ -770,10 +770,11 @@ local LOOK_DE = { ["Ready to Sell"] = "Bereit zum Verkauf", ["List"] = "Einstell
     ["14 Day"] = "14 Tage", ["30 Day"] = "30 Tage", ["List Next (2 left)"] = "Nächste einstellen",
     ["Potential Sale Total:"] = "Möglicher Verkaufswert:", ["Lists"] = "Listen", ["Snipe"] = "Schnappen" }
 
-local function LookScene(state, german)
+-- `locale` draws another client's words (BUI's own; Tradeskills' stay English).
+local function LookScene(state, german, locale)
     return {
-        mockup = state == "list" and not german and "2-ah-sell-nobars.png"
-            or ("states/s-ah-sell-" .. (german and "de" or state) .. ".png"),
+        mockup = state == "list" and not german and not locale and "2-ah-sell-nobars.png"
+            or ("states/s-ah-sell-" .. ((german or locale) and "de" or state) .. ".png"),
         crop = { 0, 50, 2890, 1240 },
         clear = { { 2, 60, 2879, 1231 } },
         stack = true,
@@ -786,7 +787,7 @@ local function LookScene(state, german)
                     _G.AUCTION_DURATION_ONE, _G.AUCTION_DURATION_TWO, _G.AUCTION_DURATION_THREE =
                         "2 Stunden", "8 Stunden", "24 Stunden"
                 end
-            end, german and "deDE" or nil)
+            end, german and "deDE" or locale)
             local lines, waiting = {}, {}
             if state ~= "empty" then
                 for i, r in ipairs(LOOK_RAIL) do
@@ -873,6 +874,11 @@ scenes["ah-sell-look-empty"] = LookScene("empty")
 scenes["ah-sell-look-de"] = LookScene("list", true)
 -- German with gear picked: Starting Bid in the strip with the long words.
 scenes["ah-sell-look-nobody-de"] = LookScene("nobody", true)
+-- The longest words of the other languages.
+scenes["ah-sell-look-ru"] = LookScene("lowest", false, "ruRU")
+scenes["ah-sell-look-empty-ru"] = LookScene("empty", false, "ruRU")
+scenes["ah-sell-look-fr"] = LookScene("list", false, "frFR")
+scenes["ah-sell-look-zh"] = LookScene("list", false, "zhCN")
 
 -- The new Buy tab (the new look, 2026-12-15) over the mockup's own
 -- picture: bui-look-ideas 3-ah-buy-nobars and its states.
@@ -896,9 +902,9 @@ local GEAR_AUCTIONS = {
 }
 local BUY_DE = { ["Potential Sale Total:"] = "Möglicher Verkaufswert:", ["Lists"] = "Listen", ["Snipe"] = "Schnappen" }
 
-local function BuyLookScene(state, german)
+local function BuyLookScene(state, german, locale)
     local mockup = state == "list" and "3-ah-buy-nobars.png" or ("states/s-ah-buy-" .. state .. ".png")
-    if state == "gear" or german then mockup = "3-ah-buy-nobars.png" end
+    if state == "gear" or german or locale then mockup = "3-ah-buy-nobars.png" end
     return {
         mockup = mockup,
         crop = { 0, 50, 2890, 1240 },
@@ -908,7 +914,7 @@ local function BuyLookScene(state, german)
             env.money = 1195892
             local ns, fake = Load(env, function(ts)
                 if german then ts.L = setmetatable(BUY_DE, { __index = function(_, key) return key end }) end
-            end, german and "deDE" or nil)
+            end, german and "deDE" or locale)
             _G.BlackthornesTS.UI.OpenFullHere = function() end
             _G.BlackthornesTS.SaleTotal = { listed = 0, listings = 0, Left = function() return 431009, 6 end }
             for i, item in ipairs(BUY_LOOK) do
@@ -992,5 +998,11 @@ scenes["ah-buy-look-empty"] = BuyLookScene("empty")
 scenes["ah-buy-look-gear"] = BuyLookScene("gear")
 scenes["ah-buy-look-de"] = BuyLookScene("list", true)
 scenes["ah-buy-look-gear-de"] = BuyLookScene("gear", true)
+-- The longest words of the other languages.
+scenes["ah-buy-look-ru"] = BuyLookScene("ruby", false, "ruRU")
+scenes["ah-buy-look-gear-ru"] = BuyLookScene("gear", false, "ruRU")
+scenes["ah-buy-look-fr"] = BuyLookScene("ruby", false, "frFR")
+scenes["ah-buy-look-gear-es"] = BuyLookScene("gear", false, "esES")
+scenes["ah-buy-look-zh"] = BuyLookScene("ruby", false, "zhCN")
 
 return scenes

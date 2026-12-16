@@ -36,7 +36,11 @@ FONT_FILES = [
     "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
 ]
-CJK_FONT = "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc"
+# Chinese words: the first of these found.
+CJK_FONTS = [
+    "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+]
 
 STRATA = ["BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN",
           "FULLSCREEN_DIALOG", "TOOLTIP"]
@@ -67,7 +71,8 @@ _cjk = {}
 def cjk_font(px):
     px = max(6, int(round(px)))
     if px not in _cjk:
-        _cjk[px] = ImageFont.truetype(CJK_FONT, px) if os.path.isfile(CJK_FONT) else font(px)
+        path = next((p for p in CJK_FONTS if os.path.isfile(p)), None)
+        _cjk[px] = ImageFont.truetype(path, px) if path else font(px)
     return _cjk[px]
 
 

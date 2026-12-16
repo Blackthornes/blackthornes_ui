@@ -54,7 +54,7 @@ local RAIL_PAD = S(14)
 local RAIL_TITLE_TOP, RAIL_COUNT_TOP = S(10), S(18)
 local RAIL_LINE = S(56)
 local RAIL_LIST = S(60)
-local RAIL_EMPTY_TOP = S(270)
+local RAIL_EMPTY_TOP = S(326)
 
 -- The item.
 local ICON, ICON_LEFT, ICON_TOP = S(76), S(10), S(4)
