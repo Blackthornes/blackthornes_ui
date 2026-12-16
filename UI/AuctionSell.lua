@@ -81,6 +81,7 @@ local BLOCK_GAP, MIN_GAP, LEAST_GAP = S(62), S(20), S(8)
 local SMALL_BOX = S(56)         -- silver and copper boxes when room is short
 local POST_WIDTH, POST_HEIGHT = S(300), S(68)
 local TOTAL_LEFT = S(340)       -- Total's column, from Post's left
+local TOTAL_GAP = S(20)         -- the least room between Total and Post
 local TOTAL_SIZE = S(45)
 -- Total's coins: smaller than its numbers and set off them (the mockup's).
 Sell.TOTAL_COIN = { size = TOTAL_SIZE * 0.68, room = TOTAL_SIZE * 0.1 }
@@ -541,11 +542,19 @@ function Sell:BuildStrip(page)
     self.postButton = post
 
     local totalRow = Block(strip, L["Total:"])
-    totalRow:SetWidth(TOTAL_LEFT - S(20))
+    totalRow:SetWidth(TOTAL_LEFT - TOTAL_GAP)
     totalRow:SetPoint("LEFT", post, "LEFT", -TOTAL_LEFT, 0)
     local total = Glass.Text(totalRow, TOTAL_SIZE, "text")
     total:SetPoint("LEFT", totalRow, "LEFT", 0, 0)
     self.totalRow, self.total = totalRow, total
+end
+
+--- How far Total starts from Post's left: its own column, or further
+--- left for money wider than the column. Also returns the least it needs.
+function Sell:TotalLeft()
+    local need = math.ceil(math.max(self.totalRow.label:GetStringWidth() or 0,
+        self.total:GetStringWidth() or 0)) + TOTAL_GAP
+    return math.max(TOTAL_LEFT, need), need
 end
 
 --- Lays the strip's blocks left to right; Starting Bid only for an item.
@@ -565,6 +574,7 @@ function Sell:LayoutForm()
     self:SizeDurations(DURATION_WIDTH)
     self.priceRow.content = self.price:Lay()
     self.bidRow.content = self.bid:Lay()
+    local totalLeft, totalNeed = self:TotalLeft()
     local function Widths()
         local used = 0
         for _, block in ipairs(blocks) do
@@ -575,7 +585,7 @@ function Sell:LayoutForm()
             block.label:SetWidth(width)
             used = used + width
         end
-        return (self.strip:GetWidth() or 0) - STRIP_PAD - POST_WIDTH - TOTAL_LEFT - STRIP_PAD - used
+        return (self.strip:GetWidth() or 0) - STRIP_PAD - POST_WIDTH - totalLeft - STRIP_PAD - used
     end
     -- One gap between each two blocks and one before Total, all the same.
     local gaps = #blocks
@@ -588,10 +598,19 @@ function Sell:LayoutForm()
         self.bidRow.content = self.bid:Lay(SMALL_BOX)
         room = Widths()
     end
+    -- Then Total moves toward Post, as far as its money allows.
+    if room < MIN_GAP * gaps and totalLeft > totalNeed then
+        totalLeft = totalLeft - math.min(MIN_GAP * gaps - room, totalLeft - totalNeed)
+        room = Widths()
+    end
     if room < MIN_GAP * gaps then
         self:SizeDurations(DURATION_WIDTH - (MIN_GAP * gaps - room) / #self.durationButtons)
         room = Widths()
     end
+    self.totalRow:ClearAllPoints()
+    self.totalRow:SetPoint("LEFT", self.postButton, "LEFT", -totalLeft, 0)
+    self.totalRow:SetWidth(totalLeft - TOTAL_GAP)
+    self.totalNeed = totalNeed
     local gap = math.max(LEAST_GAP, math.min(BLOCK_GAP, room / gaps))
     local x = STRIP_PAD
     for _, block in ipairs(blocks) do
@@ -663,8 +682,14 @@ function Sell:DrawForm()
     for _, button in ipairs(self.durationButtons) do button:SetPicked(button.value == duration) end
     local deposit = Selling.item and Selling:Deposit()
     self.deposit:SetText(deposit and (Glass.Coins(deposit) or "") or "")
+    -- A deposit that grew to gold (a longer post, more of it) takes its
+    -- room from the gaps before it runs into Total.
+    local need = math.max(S(100), math.ceil(self.deposit:GetStringWidth() or 0))
     local total = Selling.item and Selling:Total()
     self.total:SetText(total and (Glass.Coins(total, Sell.TOTAL_COIN) or "") or "")
+    -- So does a Total that grew a digit: it moves left before Post.
+    local _, totalNeed = self:TotalLeft()
+    if need ~= self.depositRow.content or totalNeed ~= self.totalNeed then self:LayoutForm() end
     if Selling:CanPost() then self.postButton:Enable() else self.postButton:Disable() end
     if Selling.item then self.maxButton:Enable() else self.maxButton:Disable() end
     ns.SellGraph:SetYourPrice(Selling.item and Selling.price)

@@ -772,6 +772,9 @@ local LOOK_DE = { ["Ready to Sell"] = "Bereit zum Verkauf", ["List"] = "Einstell
 
 -- `locale` draws another client's words (BUI's own; Tradeskills' stay English).
 local function LookScene(state, german, locale)
+    -- "deposit": gear nobody else sells, with a deposit in gold.
+    local deposit = state == "deposit"
+    if deposit then state = "nobody" end
     return {
         mockup = state == "list" and not german and not locale and "2-ah-sell-nobars.png"
             or ("states/s-ah-sell-" .. ((german or locale) and "de" or state) .. ".png"),
@@ -849,6 +852,7 @@ local function LookScene(state, german, locale)
                     ns.AuctionSelling:OnListings({})
                     ns.AuctionSelling:SetPrice(12500, true)
                 end
+                if deposit then ns.AuctionSelling.Deposit = function() return 123456 end end
                 ns.AuctionSell:FillForm()
                 env.RunTimers(0.2)
                 local box = ns.AuctionSell.price.boxes[3]
@@ -874,6 +878,8 @@ scenes["ah-sell-look-empty"] = LookScene("empty")
 scenes["ah-sell-look-de"] = LookScene("list", true)
 -- German with gear picked: Starting Bid in the strip with the long words.
 scenes["ah-sell-look-nobody-de"] = LookScene("nobody", true)
+-- The same with a deposit in gold, silver and copper.
+scenes["ah-sell-look-deposit-de"] = LookScene("deposit", true)
 -- The longest words of the other languages.
 scenes["ah-sell-look-ru"] = LookScene("lowest", false, "ruRU")
 scenes["ah-sell-look-empty-ru"] = LookScene("empty", false, "ruRU")

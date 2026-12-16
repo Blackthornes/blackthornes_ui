@@ -272,6 +272,7 @@ function Pane:BuildCommodity(pane)
     local total = ns.AuctionSell.Block(strip, L["Total:"])
     total:SetWidth(k.TOTAL_LEFT - S(20))
     total:SetPoint("LEFT", buy, "LEFT", -k.TOTAL_LEFT, 0)
+    self.totalLeft = k.TOTAL_LEFT
     local totalText = Glass.Text(total, k.TOTAL_SIZE, "text")
     totalText:SetPoint("LEFT", total, "LEFT", 0, 0)
     self.totalRow, self.total = total, totalText
@@ -480,6 +481,7 @@ function Pane:DrawCommodity()
     local quote = Buying.quote
     if Buying.armed == "confirm" and quote and quote.total then total = quote.total end
     self.total:SetText(Buying.quantity > 0 and (Glass.Coins(total, ns.AuctionSell.TOTAL_COIN) or "") or "")
+    self:PlaceTotal()
 
     local ts = TS()
     local warning = ts and Buying.item and Buying.quantity > 0 and total and total > 0
@@ -526,6 +528,21 @@ end
 
 --- Tradeskills' value each, at the right of the name; the name wraps
 --- short of it.
+--- Total sits in its column by Buy Now; money wider than the column (a
+--- Total in the thousands of gold) moves it left instead of under Buy Now.
+function Pane:PlaceTotal()
+    local k = Strip()
+    local gap = S(20)
+    local need = math.ceil(math.max(self.totalRow.label:GetStringWidth() or 0,
+        self.total:GetStringWidth() or 0)) + gap
+    local left = math.max(k.TOTAL_LEFT, need)
+    if left == self.totalLeft then return end
+    self.totalLeft = left
+    self.totalRow:ClearAllPoints()
+    self.totalRow:SetPoint("LEFT", self.buyButton, "LEFT", -left, 0)
+    self.totalRow:SetWidth(left - gap)
+end
+
 function Pane:DrawValue()
     local ts = TS()
     local item = Buying.item
