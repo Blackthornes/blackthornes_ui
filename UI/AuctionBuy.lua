@@ -387,6 +387,16 @@ end
 function Buy:DrawCategories()
     if not self.cats then return end
     self.cats:SetData(CategoryRows())
+    self:DrawHint()
+end
+
+function Buy:DrawHint()
+    local hint, box = self.hint, self.box
+    if not (hint and box) then return end
+    local name = not self.favoritesPicked and self.category and self.category.name or nil
+    local typing = box.HasFocus and box:HasFocus()
+    hint:SetText(name or "")
+    hint:SetShown(name ~= nil and not typing and (box:GetText() or "") == "")
 end
 
 -- A category's row: the top ones taller, their children smaller and
@@ -579,6 +589,16 @@ function Buy:Build(page)
     box:SetPoint("LEFT", page, "TOPLEFT", BOX_LEFT, -SEARCH_MID)
     box:SetScript("OnEnterPressed", function() Buy:Search() end)
     self.box = box
+    -- An empty box shows the category picked, faint, where the words go.
+    local hint = Glass.Text(box, Z.fontRow, "muted")
+    hint:SetPoint("LEFT", box, "LEFT", Z.inputPad + S(26) + S(12), 0)
+    hint:SetPoint("RIGHT", box, "RIGHT", -Z.inputPad, 0)
+    hint:SetJustifyH("LEFT")
+    hint:SetWordWrap(false)
+    self.hint = hint
+    box:HookScript("OnTextChanged", function() Buy:DrawHint() end)
+    box:HookScript("OnEditFocusGained", function() Buy:DrawHint() end)
+    box:HookScript("OnEditFocusLost", function() Buy:DrawHint() end)
 
     local filter = Glass.Button(page, L["Filter"], {
         width = FILTER_WIDTH, height = BUTTON_HEIGHT,
@@ -628,6 +648,7 @@ function Buy:Build(page)
         iconSize = RESULT_ICON,
         iconLeft = RESULT_ICON_LEFT,
         iconGap = RESULT_ICON_GAP,
+        headingAtName = true,
         rowHeight = RESULT_ROW,
         thinBar = true,
         columns = {

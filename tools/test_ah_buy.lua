@@ -204,6 +204,12 @@ suite.check("the words stay", query.searchString == "cloth")
 Click(RowWith(Buy.cats, "Metal & Stone"))
 env.RunTimers(2.5)
 suite.check("clicking the picked one again lets it go", fake.Called("SendBrowseQuery")[1].itemClassFilters[1].subClassID == nil)
+suite.check("words in the box: no category shown in it", not Buy.hint:IsShown())
+Buy.box:SetText("")
+suite.check("an empty box shows the category picked, faint", Buy.hint:IsShown()
+    and env.Plain(Buy.hint._text) == "Trade Goods")
+env.Type(Buy.box, "cloth")
+suite.check("typing hides it", not Buy.hint:IsShown())
 
 -- Favorites: right-click a row, then the star searches them.
 env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")

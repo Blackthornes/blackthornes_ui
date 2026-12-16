@@ -15,7 +15,8 @@
 --                   { key = "count", label = "Count", width = S(110), align = "RIGHT", sort = true } },
 --       icon = true,            -- each row has an item icon at its left
 --                                  (iconSize, iconLeft, iconGap: its size, its
---                                  left and the room after it)
+--                                  left and the room after it; headingAtName:
+--                                  the first heading over the names)
 --       rowHeight = Z.row,
 --       fill = function(row, data) row.cells.name:SetText(...) end,
 --       onClick = function(row, data, mouse) end,
@@ -122,6 +123,12 @@ local function Columns(list)
     return spots
 end
 
+-- Where the first column's words start in a row with an icon.
+local function NameLeft(list)
+    local o = list.opts
+    return (o.iconLeft or Z.rowPad) + (o.iconSize or Z.icon) + (o.iconGap or S(14))
+end
+
 local function LayoutCells(list, row)
     local spots = Columns(list)
     for i, col in ipairs(list.columns) do
@@ -129,10 +136,7 @@ local function LayoutCells(list, row)
         local spot = spots[i]
         cell:ClearAllPoints()
         local left = spot.left
-        if i == 1 and row.icon then
-            local o = list.opts
-            left = (o.iconLeft or Z.rowPad) + (o.iconSize or Z.icon) + (o.iconGap or S(14))
-        end
+        if i == 1 and row.icon then left = NameLeft(list) end
         local y = row.cellY and row.cellY[col.key] or col.y or 0
         cell:SetPoint("LEFT", row, "LEFT", left, y)
         cell:SetPoint("RIGHT", row, "LEFT", spot.right, y)
@@ -501,6 +505,11 @@ function Glass.List(parent, opts)
         for i, col in ipairs(self.columns) do
             local button = self.headings[col.key]
             local spot = spots[i]
+            -- headingAtName: the first heading stands over the names, past
+            -- the icons.
+            if i == 1 and self.opts.icon and self.opts.headingAtName then
+                spot = { left = NameLeft(self), right = spot.right }
+            end
             button:SetShown(not col.hidden)
             button:ClearAllPoints()
             button:SetPoint("LEFT", self.heading, "LEFT", spot.left, 0)
