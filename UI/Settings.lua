@@ -1,6 +1,6 @@
 --------------------------------------------------------------------------------
 -- Settings: Blackthornes UI's page in the five addons' one Settings window
--- (the owner, 2026-12-10: "build it that way for consistency"). With none of
+-- (the owner, 2026-12-10). With none of
 -- them loaded, a glass window of its own instead. /bui and the emblem
 -- menu's Settings row open it.
 --
