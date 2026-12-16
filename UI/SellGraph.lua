@@ -37,6 +37,7 @@ Graph.VIEWS = { 7, 14, 30 }
 -- Sizes are the mockup's pixels (Theme.S turns them into game units).
 Graph.WIDTH, Graph.HEIGHT = S(900), S(84)   -- the line's own room
 local ROOM_TOP, ROOM_BOTTOM = S(12), S(10)  -- the line keeps clear of these
+local EDGE = S(2)               -- where your price runs when it is off the scale
 local LINE, UNDER = S(2.5), S(6)            -- the line, and the dark edge under it
 local DASH, DASH_STEP, DASH_THICK = S(3), S(10), S(2)
 local DOT, DOT_RING = S(10), S(15)
@@ -500,8 +501,9 @@ function Graph:PlaceYour()
         if geo.yourIn then
             yourY = Y(geo, self.your)
         else
-            -- Off the scale: your price waits at the top or the bottom.
-            yourY = self.your > geo.hi and Graph.HEIGHT - ROOM_TOP or ROOM_BOTTOM
+            -- Off the scale: your price runs along the top or bottom edge,
+            -- clear of the line's highest or lowest point.
+            yourY = self.your > geo.hi and Graph.HEIGHT - EDGE or EDGE
         end
         local x = 0
         while x < Graph.WIDTH do
