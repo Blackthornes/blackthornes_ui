@@ -588,6 +588,26 @@ end
 function Object:GetStringWidth() return env.TextWidth(self._text, self._fontSize or 12) end
 function Object:GetUnboundedStringWidth() return self:GetStringWidth() end
 function Object:GetStringHeight() return (self._fontSize or 12) * 1.2 end
+-- Lines the text takes at its width, filled a word at a time (one line when
+-- it has no width or does not wrap).
+function Object:GetNumLines()
+    local text = tostring(self._text or "")
+    if text == "" then return 0 end
+    local width = self._width
+    if not width or width <= 0 or self._wordWrap == false then return 1 end
+    local size = self._fontSize or 12
+    local lines, used = 1, 0
+    local space = env.TextWidth(" ", size)
+    for word in text:gmatch("%S+") do
+        local w = env.TextWidth(word, size)
+        if used > 0 and used + space + w > width + 0.001 then
+            lines, used = lines + 1, w
+        else
+            used = used + (used > 0 and space or 0) + w
+        end
+    end
+    return lines
+end
 function Object:GetLineHeight() return (self._fontSize or 12) * 1.2 end
 function Object:IsTruncated() return false end
 

@@ -31,8 +31,10 @@ env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
 env.RunTimers(0.2)
 suite.check("starts at the lowest buyout", Selling.price == 19000, Selling.price)
 local top = Sell.listed.rows[1]
-suite.check("the top row reads as a plain price, no bid mark", Text(top.cells.price):find("^1s") ~= nil
-    and Text(top.cells.mine) == "", Text(top.cells.price) .. " | " .. Text(top.cells.mine))
+suite.check("the top row reads as a plain price, no bid mark", Text(top.coins[1]) == "" and Text(top.coins[2]) == "1s"
+    and Text(top.cells.words) == "", Text(top.coins[2]) .. " | " .. Text(top.cells.words))
+suite.check("your price lands after the buyout, a bid is not a price to beat",
+    Sell.listed.data[3] and Sell.listed.data[3].yours and Text(Sell.listed.rows[3].before) == "1 sell before yours")
 Click(top)
 suite.check("a click on a bid-only listing does not make Price Each its bid", Selling.price ~= 100,
     "Price Each " .. tostring(Selling.price) .. ", box " .. Sell.price:GetCopper())

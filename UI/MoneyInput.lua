@@ -1,12 +1,16 @@
 --------------------------------------------------------------------------------
 -- UI/MoneyInput.lua: Glass.MoneyInput, three typing boxes for gold, silver
--- and copper, each beside the game's own coin (mockup 12's Price Each:).
+-- and copper, each beside its coin (our own, as money words draw them).
 --
 --   local money = Glass.MoneyInput(parent)
 --   money:SetCopper(348)        -- 0 / 3 / 48
 --   money:GetCopper()           -- 348
 --   money.OnChange = function(copper) end    -- the player typed
 --   money.OnEnter = function() end           -- Enter in any box
+--
+-- opts (all optional): box (each box's width), height, coin (the coin's
+-- size), coinGap (from a box to its coin), step (from one box to the next)
+-- and size (the font), for the Sell tab's one strip.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -20,24 +24,28 @@ local PARTS = {
     { key = "copper", width = S(76), letters = 2, scale = 1 },
 }
 
-function Glass.MoneyInput(parent)
+function Glass.MoneyInput(parent, opts)
+    opts = opts or {}
     local money = CreateFrame("Frame", nil, parent)
-    money:SetHeight(Z.input)
+    money:SetHeight(opts.height or Z.input)
     money.boxes = {}
 
-    local x = 0
+    local coinSize, coinGap = opts.coin or S(26), opts.coinGap or S(8)
+    local x, last = 0, 0
     for i, part in ipairs(PARTS) do
-        local box = Glass.Input(money, { width = part.width, numeric = true })
+        local width = opts.box or part.width
+        local box = Glass.Input(money, { width = width, numeric = true, size = opts.size, height = opts.height })
         box:SetPoint("LEFT", money, "LEFT", x, 0)
         box:SetJustifyH("RIGHT")
         box:SetMaxLetters(part.letters)
         box.part = part
         local coin = money:CreateTexture(nil, "ARTWORK")
-        coin:SetSize(S(26), S(26))
-        coin:SetTexture(Glass.CoinTexture(part.key))
-        coin:SetPoint("LEFT", box, "RIGHT", S(8), 0)
+        coin:SetSize(coinSize, coinSize)
+        coin:SetTexture(Glass.CoinArt(part.key))
+        coin:SetPoint("LEFT", box, "RIGHT", coinGap, 0)
         box.coin = coin
-        x = x + part.width + S(8) + S(26) + S(14)
+        last = x + width + coinGap + coinSize
+        x = x + (opts.step or (width + coinGap + coinSize + S(14)))
         money.boxes[i] = box
         money[part.key] = box
 
@@ -57,7 +65,7 @@ function Glass.MoneyInput(parent)
             if money.OnEnter then pcall(money.OnEnter) end
         end)
     end
-    money:SetWidth(x - S(14))
+    money:SetWidth(last)
 
     function money:SetCopper(copper)
         copper = math.max(0, math.floor(tonumber(copper) or 0))

@@ -31,8 +31,10 @@ env.RunTimers(0.1)
 suite.check("Price Each starts at the rival's lowest, the shared level", Selling.price == 340,
     "Price Each " .. tostring(Selling.price))
 local first = Sell.listed.rows[1]
-suite.check("the shared level still shows the player's part as Yours", Text(first.cells.mine) == "Yours",
-    "first row reads " .. tostring(Text(first.cells.mine)))
+suite.check("the shared level still shows the player's part as Yours", Text(first.cells.words) == "Yours",
+    "first row reads " .. tostring(Text(first.cells.words)))
+suite.check("only the rival's part sells before yours", Text(Sell.listed.rows[2].before) == "40 sell before yours",
+    Text(Sell.listed.rows[2].before))
 
 -- A level that is all the player's is still skipped.
 fake.commodities[2840] = {

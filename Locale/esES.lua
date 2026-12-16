@@ -92,7 +92,6 @@ L["Duration:"] = "Duración:"
 L["%dh"] = "%dh"
 L["Deposit:"] = "Depósito:"
 L["Post"] = "Poner en venta"
-L["Listed Now"] = "En venta"
 L["Sold"] = "Vendido"
 L["Cancel"] = "Cancelar"
 L["Cost:"] = "Coste:"
@@ -105,3 +104,9 @@ L["Cost"] = "Coste"
 -- The price graph on the Sell tab
 L["30 Day"] = "30 días"
 L["Available:"] = "Disponible:"
+
+-- Listed Now on the Sell tab: your price where it lands
+L["Your Price"] = "Tu precio"
+L["%d sell before yours"] = "%d se venden antes que el tuyo"
+L["Yours sells first"] = "El tuyo se vende primero"
+L["Nothing in your bags worth listing right now."] = "Nada en tus bolsas vale la pena poner a la venta ahora."

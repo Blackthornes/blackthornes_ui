@@ -92,7 +92,6 @@ L["Duration:"] = "Срок:"
 L["%dh"] = "%d ч"
 L["Deposit:"] = "Залог:"
 L["Post"] = "Выставить"
-L["Listed Now"] = "Сейчас на торгах"
 L["Sold"] = "Продано"
 L["Cancel"] = "Отмена"
 L["Cost:"] = "Стоимость:"
@@ -105,3 +104,9 @@ L["Cost"] = "Стоимость"
 -- The price graph on the Sell tab
 L["30 Day"] = "30 дней"
 L["Available:"] = "Доступно:"
+
+-- Listed Now on the Sell tab: your price where it lands
+L["Your Price"] = "Твоя цена"
+L["%d sell before yours"] = "Перед твоим продадут: %d"
+L["Yours sells first"] = "Твоё продадут первым"
+L["Nothing in your bags worth listing right now."] = "Сейчас в сумках нет ничего, что стоит выставить."

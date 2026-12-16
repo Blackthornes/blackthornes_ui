@@ -1375,17 +1375,6 @@ end
 -- Money
 --------------------------------------------------------------------------------
 
-local COIN_ICONS = {
-    gold = "Interface\\MoneyFrame\\UI-GoldIcon",
-    silver = "Interface\\MoneyFrame\\UI-SilverIcon",
-    copper = "Interface\\MoneyFrame\\UI-CopperIcon",
-}
-
---- The game's own coin picture for "gold", "silver" or "copper".
-function Glass.CoinTexture(kind)
-    return COIN_ICONS[kind]
-end
-
 -- Coins inside words are our own, drawn as the mockups draw them: the
 -- game's coin pictures came out small and muddy beside them in game.
 local TEXT_COINS = {
@@ -1396,6 +1385,12 @@ local TEXT_COINS = {
 
 local function Coin(kind, offset)
     return "|T" .. TEXT_COINS[kind] .. ":0:0:" .. (offset or 0) .. ":0|t"
+end
+
+--- Our own coin picture for "gold", "silver" or "copper", the one money
+--- words use, for a coin standing on its own (beside a price box).
+function Glass.CoinArt(kind)
+    return TEXT_COINS[kind]
 end
 
 local function Big(n)
@@ -1432,6 +1427,23 @@ function Glass.Coins(copper)
     local text = table.concat(parts, " ")
     if negative then text = "-" .. text end
     return text
+end
+
+--- Copper for money in columns, as a list of prices lines up: the gold,
+--- silver and copper words, each beside its coin, or nil where that coin
+--- is 0 (nothing at all shows 0 copper). nil for no plain number.
+function Glass.CoinColumns(copper)
+    if type(copper) ~= "number" then return nil end
+    local ok = pcall(function() return copper + 0 end)
+    if not ok then return nil end
+    copper = math.floor(math.abs(copper) + 0.5)
+    local gold = math.floor(copper / 10000)
+    local silver = math.floor((copper % 10000) / 100)
+    local rest = copper % 100
+    local function Part(kind, n) return Theme.Paint(kind, Big(n)) .. Coin(kind) end
+    return gold > 0 and Part("gold", gold) or nil,
+        silver > 0 and Part("silver", silver) or nil,
+        (rest > 0 or copper == 0) and Part("copper", rest) or nil
 end
 
 --- Copper as whole gold beside its coin once there is a gold ("159g"),

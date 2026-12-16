@@ -27,6 +27,9 @@
 -- More opts: noHeading, fontSize, rowInset (rows stand in from both sides),
 -- rowOpts (handed to Glass.Row: noBand, noLine), make(row, list) (adds parts
 -- to each row as it is made). A column's `y` lifts its cell off the middle.
+-- heightOf(data, width): each row as tall as it says (rowHeight is then the
+-- shortest), for rows whose words wrap. clip: the last row is cut at the
+-- list's foot rather than left out, so it shows there is more.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -36,8 +39,44 @@ local S = Theme.S
 
 local WHEEL_ROWS = 3
 
+-- Rows of their own heights, or cut at the foot: laid out one by one.
+local function Variable(list)
+    return list.opts.heightOf ~= nil or list.opts.clip == true
+end
+
+local function BodyHeight(list)
+    return math.max(0, (list:GetHeight() or 0) - list.headingHeight)
+end
+
+-- The width a row has now: the list's, less its insets and the scroll bar.
+local function RowWidth(list)
+    local inset = list.opts.rowInset or 0
+    return math.max(0, (list:GetWidth() or 0) - 2 * inset - (list.barRoom or 0))
+end
+
+local function HeightOf(list, item)
+    local fn = list.opts.heightOf
+    if fn and item ~= nil then
+        local ok, height = pcall(fn, item, RowWidth(list))
+        if ok and type(height) == "number" and height > 0 then return height end
+    end
+    return list.rowHeight
+end
+
+-- The furthest the list scrolls: from there to the end, every row is
+-- whole.
+local function MostOffset(list)
+    if not Variable(list) then return math.max(0, #list.data - list.visible) end
+    local room, used = BodyHeight(list), 0
+    for i = #list.data, 1, -1 do
+        used = used + HeightOf(list, list.data[i])
+        if used > room + 0.001 then return i end
+    end
+    return 0
+end
+
 local function ClampOffset(list, offset)
-    local most = math.max(0, #list.data - list.visible)
+    local most = MostOffset(list)
     return math.max(0, math.min(most, math.floor(offset + 0.5)))
 end
 
@@ -94,7 +133,7 @@ end
 -- A row across the body, short of the scroll bar's lane while it shows.
 local function AnchorRow(list, row)
     local inset = list.opts.rowInset or 0
-    local y = -(row.slot - 1) * list.rowHeight
+    local y = -(row.top or (row.slot - 1) * list.rowHeight)
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", list.body, "TOPLEFT", inset, y)
     row:SetPoint("TOPRIGHT", list.body, "TOPRIGHT", -(inset + (list.barRoom or 0)), y)
@@ -151,12 +190,18 @@ local function MakeRow(list, index)
     return row
 end
 
--- Rows that fit, made as needed.
+-- Rows that fit, made as needed. Rows of their own heights make enough
+-- of the shortest to fill the list, and one more to be cut at the foot.
 local function Fit(list)
-    local height = (list:GetHeight() or 0) - list.headingHeight
+    local height = BodyHeight(list)
     local visible = math.max(0, math.floor(height / list.rowHeight + 0.001))
-    list.visible = visible
-    for i = #list.rows + 1, visible do
+    local made = visible
+    if Variable(list) then
+        made = math.ceil(height / list.rowHeight - 0.001) + 1
+    else
+        list.visible = visible
+    end
+    for i = #list.rows + 1, made do
         list.rows[i] = MakeRow(list, i)
     end
     for _, row in ipairs(list.rows) do LayoutCells(list, row) end
@@ -175,7 +220,8 @@ end
 local function DrawBar(list)
     local bar, thumb = list.bar, list.thumb
     local total = #list.data
-    if total <= list.visible or list.visible == 0 then
+    local most = MostOffset(list)
+    if most <= 0 or list.visible == 0 then
         bar:Hide()
         SetBarRoom(list, 0)
         return
@@ -185,7 +231,6 @@ local function DrawBar(list)
     local track = bar:GetHeight() or 0
     local size = math.min(track, math.max(S(60), track * list.visible / total))
     local room = track - size
-    local most = total - list.visible
     thumb:SetHeight(size)
     thumb:ClearAllPoints()
     local y = -(most > 0 and room * list.offset / most or 0)
@@ -265,6 +310,9 @@ function Glass.List(parent, opts)
     local body = CreateFrame("Frame", nil, list)
     body:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -list.headingHeight)
     body:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", 0, 0)
+    if opts.clip and type(body.SetClipsChildren) == "function" then
+        pcall(body.SetClipsChildren, body, true)
+    end
     body:EnableMouseWheel(true)
     body:SetScript("OnMouseWheel", function(_, delta) list:Scroll(-delta * WHEEL_ROWS) end)
     list.body = body
@@ -317,7 +365,7 @@ function Glass.List(parent, opts)
             local _, now = GetCursorPosition()
             now = now / (me:GetEffectiveScale() or 1)
             local track = (bar:GetHeight() or 1) - (me:GetHeight() or 0)
-            local most = #list.data - list.visible
+            local most = MostOffset(list)
             if track <= 0 or most <= 0 then return end
             local offset = me.dragOffset + (me.dragFrom - now) / track * most
             list:ScrollTo(offset)
@@ -466,28 +514,75 @@ function Glass.List(parent, opts)
         end
     end
 
-    --- Redraws the rows in view, from the data.
-    function list:Refresh()
-        if #self.rows < self.visible then Fit(self) end
-        local data = self.data
+    -- One row: its data, how it reads, and shown.
+    local function Draw(self, row, item, index)
+        row.data = item
+        row:SetIndex(index)
+        row:SetPicked(self.pickedFn and self.pickedFn(item) or false)
+        if self.opts.fill then
+            local ok, err = pcall(self.opts.fill, row, item)
+            if not ok then ns.Debug(tostring(err)) end
+        end
+        row:Show()
+    end
+
+    -- Rows of their own heights, top down; the last one cut at the foot
+    -- when the list clips. Counts the rows shown whole.
+    local function Stack(self)
+        local data, room = self.data, BodyHeight(self)
+        local y, whole, stop = 0, 0, false
         for i, row in ipairs(self.rows) do
-            local item = (i <= self.visible) and data[self.offset + i] or nil
-            row.data = item
-            if item then
-                row:SetIndex(self.offset + i)
-                row:SetPicked(self.pickedFn and self.pickedFn(item) or false)
-                if self.opts.fill then
-                    local ok, err = pcall(self.opts.fill, row, item)
-                    if not ok then ns.Debug(tostring(err)) end
-                end
-                row:Show()
+            local item = not stop and data[self.offset + i] or nil
+            local height = item ~= nil and HeightOf(self, item) or 0
+            local fits = item ~= nil and (self.opts.clip and y < room - 0.001 or y + height <= room + 0.001)
+            if fits then
+                row:SetHeight(height)
+                row.top = y
+                AnchorRow(self, row)
+                Draw(self, row, item, self.offset + i)
+                if y + height <= room + 0.001 then whole = whole + 1 end
+                y = y + height
             else
+                stop = true
+                row.data = nil
                 row:Hide()
             end
         end
+        self.visible = whole
+    end
+
+    --- Redraws the rows in view, from the data.
+    function list:Refresh()
+        local data = self.data
+        if Variable(self) then
+            -- The list may have grown since its rows were made.
+            if #self.rows < math.ceil(BodyHeight(self) / self.rowHeight - 0.001) + 1 then Fit(self) end
+            self.offset = ClampOffset(self, self.offset)
+            Stack(self)
+            local room = self.barRoom
+            DrawBar(self)
+            -- The scroll bar came or went: the rows' widths, so their
+            -- heights, changed.
+            if self.barRoom ~= room then
+                self.offset = ClampOffset(self, self.offset)
+                Stack(self)
+                DrawBar(self)
+            end
+        else
+            if #self.rows < self.visible then Fit(self) end
+            for i, row in ipairs(self.rows) do
+                local item = (i <= self.visible) and data[self.offset + i] or nil
+                if item then
+                    Draw(self, row, item, self.offset + i)
+                else
+                    row.data = nil
+                    row:Hide()
+                end
+            end
+            DrawBar(self)
+        end
         self.empty:SetText(self.emptyText or "")
         self.empty:SetShown(#data == 0 and (self.emptyText or "") ~= "")
-        DrawBar(self)
         self:LayoutHeadings()
         if #data > 0 and self.offset + self.visible >= #data and self.endAskedAt ~= #data then
             self.endAskedAt = #data

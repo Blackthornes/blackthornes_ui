@@ -1,6 +1,6 @@
--- The Sell tab: In Your Bags, the item's listings, the form and Post.
--- Post goes from the click, with the game's confirm in the same click when
--- it asks for one.
+-- The Sell tab: In Your Bags, the item's listings with your price dropped
+-- in where it lands, the strip and Post. Post goes from the click, with the
+-- game's confirm in the same click when it asks for one.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")
@@ -18,9 +18,15 @@ local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
 local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
 local function Wait() env.RunTimers(2.5) end
 local function Text(fs) return env.Plain(fs._text) end
+local function Same(fs, key)
+    local r, g, b = fs:GetTextColor()
+    local R, G, B = ns.Theme.Unpack(key)
+    return math.abs(r - R) < 0.01 and math.abs(g - G) < 0.01 and math.abs(b - B) < 0.01
+end
 local function RowWith(list, key, text)
     for _, row in ipairs(list.rows) do
-        if row:IsShown() and Text(row.cells[key]) == text then return row end
+        local cell = row[key] or (row.cells and row.cells[key])
+        if row:IsShown() and cell and Text(cell) == text then return row end
     end
 end
 
@@ -35,16 +41,21 @@ suite.check("Sell is the second tab", Window.order[2].key == "sell")
 Window:SelectTab("sell")
 local page = Window.pages.sell
 suite.check("the Sell page shows", page:IsShown())
-suite.check("the headings", env.HasText(page, "In Your Bags") and env.HasText(page, "Count")
-    and env.HasText(page, "Listed Now") and env.HasText(page, "Available"))
+suite.check("the headings", Text(Sell.railTitle) == "In Your Bags"
+    and env.HasText(page, "Price Each") and env.HasText(page, "Available"))
+suite.check("no Price History button", not env.HasText(page, "Price History"))
+suite.check("gold sits on the strip's line on Sell", select(5, Window.frame.gold:GetPoint(1)) == Sell.MIDDLE)
 
 -- In Your Bags: what the auction house takes, one row each, stacks added.
 local bags = Sell.bags
 suite.check("three items, the soulbound one left out", #bags.data == 3, #bags.data)
-suite.check("sorted by name", Text(bags.rows[1].cells.name) == "Copper Bar" and Text(bags.rows[3].cells.name) == "Copper Ore")
-suite.check("stacks added up", Text(bags.rows[1].cells.count) == "25")
-suite.check("value each from Tradeskills", Text(bags.rows[1].cells.value) == "3s 92c")
-suite.check("the form waits for a pick", not Sell.quantityRow:IsShown() and not Sell.postButton:IsEnabled())
+suite.check("the count beside the title", Text(Sell.railCount) == "3")
+suite.check("sorted by name", Text(bags.rows[1].name) == "Copper Bar" and Text(bags.rows[3].name) == "Copper Ore")
+suite.check("stacks added up", Text(bags.rows[1].count) == "25")
+suite.check("value each from Tradeskills, under the name", Text(bags.rows[1].detail) == "3s 92c")
+suite.check("the form waits for a pick", Sell.quantityBox:GetText() == "" and not Sell.maxButton:IsEnabled()
+    and not Sell.postButton:IsEnabled())
+suite.check("no deposit or total before a pick", Text(Sell.deposit) == "" and Text(Sell.total) == "")
 
 -- Picking a commodity: its listings through the gate; all of it; Tradeskills' value until listings come.
 Click(bags.rows[1])
@@ -55,7 +66,8 @@ suite.check("the picked row is marked", bags.rows[1].isPicked)
 suite.check("quantity: all of a commodity", Sell.quantityBox:GetText() == "25")
 suite.check("price: Tradeskills' value first", Sell.price:GetCopper() == 392)
 suite.check("no starting bid for a commodity", not Sell.bidRow:IsShown())
-suite.check("waiting for listings says so", Text(Sell.listed.empty) == "Searching" and Sell.listed.empty:IsShown())
+suite.check("waiting for listings says so", Text(Sell.listedNote) == "Searching" and Sell.listedNote:IsShown())
+suite.check("no row of yours while searching", #Sell.listed.data == 0)
 
 fake.commodities[2840] = {
     { unitPrice = 340, quantity = 40, auctionID = 1, numOwnerItems = 40, containsOwnerItem = true },
@@ -65,14 +77,29 @@ fake.commodities[2840] = {
 env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2840)
 env.RunTimers(0.1)
 local listed = Sell.listed
-suite.check("listed now", #listed.data == 3)
-suite.check("yours marked", Text(listed.rows[1].cells.mine) == "Yours" and Text(listed.rows[2].cells.mine) == "")
+suite.check("the note goes once listings come", not Sell.listedNote:IsShown())
 suite.check("price: the lowest that is not yours", Sell.price:GetCopper() == 349, Sell.price:GetCopper())
+suite.check("listed now, with your price dropped in", #listed.data == 4, #listed.data)
+suite.check("own listings say Yours, muted", Text(listed.rows[1].cells.words) == "Yours"
+    and Same(listed.rows[1].cells.words, "muted")
+    and Text(listed.rows[2].cells.words) == "")
+local mine = listed.rows[3]
+suite.check("your price lands after the ones at your price", listed.data[3].yours and listed.data[3].price == 349)
+suite.check("your row says so", Text(mine.cells.words) == "Your Price" and Text(mine.before) == "20 sell before yours")
+suite.check("your row glows", mine.glow[1]:IsShown() and not listed.rows[2].glow[1]:IsShown())
+suite.check("your count is how many you list", Text(mine.cells.count) == "25")
+suite.check("price in gold, silver and copper columns", Text(listed.rows[2].coins[1]) == ""
+    and Text(listed.rows[2].coins[2]) == "3s" and Text(listed.rows[2].coins[3]) == "49c")
 
-Click(listed.rows[3])
+Click(mine)
+suite.check("a click on your row changes nothing", Sell.price:GetCopper() == 349)
+Click(listed.rows[4])
 suite.check("a listing's price is taken", Sell.price:GetCopper() == 350)
+suite.check("your row moves with your price", listed.data[4].yours and Text(listed.rows[4].before) == "220 sell before yours")
 env.Type(Sell.price.boxes[3], "45")
 suite.check("typed price", Selling.price == 345, Selling.price)
+suite.check("under them all but yours: Yours sells first", listed.data[2].yours
+    and Text(listed.rows[2].before) == "Yours sells first")
 env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2840)
 suite.check("new listings keep the typed price", Selling.price == 345)
 env.Type(Sell.quantityBox, "5")
@@ -110,6 +137,7 @@ env.Fire("AUCTION_HOUSE_AUCTION_CREATED", 99)
 env.RunTimers(0.5)
 suite.check("bags read again", #bags.data == 2)
 suite.check("all of it posted: the form waits", Selling.item == nil and not Sell.postButton:IsEnabled())
+suite.check("the list empties with it", #listed.data == 0 and not Sell.listedNote:IsShown())
 
 -- An item: one at a time, Starting Bid shown, gear to the copper.
 Click(RowWith(bags, "name", "Copper Chain Pants"))
@@ -124,6 +152,17 @@ fake.items[2852] = {
 env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
 env.RunTimers(0.1)
 suite.check("price: the lowest buyout not yours, to the copper", Selling.price == 19001, Selling.price)
+fake.items[2852] = {}
+env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
+env.RunTimers(0.1)
+suite.check("nobody else sells it: your row and Nothing found. under it", #listed.data == 1 and listed.data[1].yours
+    and Text(Sell.listedNote) == "Nothing found." and Sell.listedNote:IsShown())
+fake.items[2852] = {
+    { auctionID = 11, quantity = 1, minBid = 15000, buyoutAmount = 19001, timeLeft = 3 },
+    { auctionID = 12, quantity = 1, minBid = 15000, buyoutAmount = 18000, timeLeft = 3, containsOwnerItem = true },
+}
+env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
+env.RunTimers(0.1)
 env.Type(Sell.bid.boxes[1], "1")
 env.Type(Sell.bid.boxes[2], "50")
 Click(Sell.postButton)
@@ -151,10 +190,14 @@ Window:SelectTab("buy")
 _G.AuctionHouseFrame:SetPostItem(ItemLocation:CreateFromBagAndSlot(1, 1))
 suite.check("the game's SetPostItem opens Sell with it", Window.current == "sell" and Selling.item and Selling.item.itemID == 2852)
 
--- Without Tradeskills there is no Value column and no starting price.
+-- Without Tradeskills there is no value line and no starting price.
 _G.BlackthornesTS, _G.BlackthornesTS_API = nil, nil
 Sell:DrawBags(true)
-suite.check("no Tradeskills, no Value column", not bags.headings.value:IsShown())
+suite.check("no Tradeskills, no value line", Text(bags.rows[1].detail) == "")
+
+-- Off the Sell tab the gold goes back to its corner.
+Window:SelectTab("buy")
+suite.check("gold back in its corner off Sell", select(5, Window.frame.gold:GetPoint(1)) ~= Sell.MIDDLE)
 
 -- Closing forgets the item.
 fake.Close()

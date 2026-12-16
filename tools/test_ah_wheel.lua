@@ -38,12 +38,12 @@ local gameList = env.New("Frame", _G.AuctionHouseFrame)
 gameList._rect = { 200, 320, 600, 500 }
 gameList:EnableMouseWheel(true)
 local drawer = env.New("Frame", UIParent, "BlackthornesTSPostPanel")
-drawer._rect = { 810, 300, 400, 540 }
+drawer._rect = { 1300, 300, 400, 540 }
 drawer:EnableMouse(true)
 drawer:SetAlpha(1)
 _G.BlackthornesTSPostPanel = drawer
 local drawerList = env.New("Frame", drawer)
-drawerList._rect = { 810, 300, 400, 540 }
+drawerList._rect = { 1300, 300, 400, 540 }
 drawerList:EnableMouseWheel(true)
 
 -- Tradeskills' own wheel, as it holds the wheel: while its drawer shows on a

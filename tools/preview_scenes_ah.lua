@@ -725,4 +725,143 @@ scenes["ah-sell-graph-de"] = GraphScene({ german = true })
 scenes["ah-auctions"] = OwnScene("auctions")
 scenes["ah-bids"] = OwnScene("bids")
 
+-- The new Sell tab (the new look, 2026-12-15) over the mockup's own
+-- picture: bui-look-ideas 2-ah-sell-nobars and its states.
+local LOOK_RAIL = {
+    -- name, quality, count, note, note color
+    { "Red Wolf Meat", 1, 20, "Used to level your Cooking", "muted" },
+    { "Scorpok Pincer", 1, 6, "For A Boar's Vitality", "muted" },
+    { "Basilisk Brain", 1, 4, "A Boar's Vitality needs 8 more", "muted" },
+    { "Vulture Gizzard", 1, 12, "The Basilisk's Bite needs 10 more", "muted" },
+    { "Abjurer's Boots of the Channeler", 2, 1, "An upgrade for Aldric, +12%", "muted" },
+    { "Star Ruby", 2, 3, "Waiting", "warn" },
+    { "Tender Wolf Meat", 1, 7, "Used to level your Cooking", "muted" },
+    { "Moon Harvest Pumpkin", 1, 2, "Waiting", "warn" },
+}
+local LOOK_RAIL_DE = { "Rotes Wolfsfleisch", "Scorpokzange", "Basiliskenhirn", "Geiermagen",
+    "Beschwörerstiefel des Kanalisierers", "Sternrubin", "Zartes Wolfsfleisch", "Mondernte-Kürbis" }
+local LOOK_NOTES_DE = { "Brauchst du zum Leveln von Kochen", "Für Die Kraft des Ebers",
+    "Die Kraft des Ebers braucht noch 8", "Der Biss des Basilisken braucht noch 10",
+    "Eine Verbesserung für Aldric, +12%", "Wartet", "Brauchst du zum Leveln von Kochen", "Wartet" }
+local LOOK_LISTED = { { 250, 2 }, { 393, 1 }, { 394, 188 }, { 395, 168 }, { 399, 18 }, { 400, 4 },
+    { 409, 48 }, { 410, 4, true }, { 415, 13 }, { 425, 16 }, { 434, 7 }, { 435, 26 }, { 497, 1 },
+    { 4875, 20 } }
+local LOOK_NOW = os.time({ year = 2026, month = 12, day = 15, hour = 21, min = 0, sec = 0 })
+
+-- A week of prices shaped like the mockup's line, ending at 3s 94c.
+local function LookWeek()
+    local shape = { 386, 388, 387, 391, 390, 392, 394, 393, 396, 395, 397, 388, 394, 396, 395, 398 }
+    local points, listed = {}, {}
+    for i, p in ipairs(shape) do
+        local t = LOOK_NOW - 7 * DAY + (i - 1) * (7 * DAY / 15)
+        points[#points + 1] = { t = t, p = p }
+        listed[#listed + 1] = { t = t, q = 300 + i * 7 }
+    end
+    points[#points].p = 394
+    return { kind = "hourly", tracked = true, seconds = 7 * DAY, now = LOOK_NOW,
+        points = points, listed = listed, prices = #points }
+end
+
+local LOOK_DE = { ["Ready to Sell"] = "Bereit zum Verkauf", ["List"] = "Einstellen",
+    ["List Next"] = "Nächste einstellen", ["Sell All Waiting"] = "Alle wartenden verkaufen",
+    ["Hide Losses:"] = "Verluste ausblenden:", ["Overcutting:"] = "Überbieten:",
+    ["Crafted Only:"] = "Nur Hergestelltes:", ["Show Waiting:"] = "Wartende zeigen:",
+    ["Waiting: %d"] = "Wartet: %d", ["Hidden (%d)"] = "Ausgeblendet (%d)", ["7 Day"] = "7 Tage",
+    ["14 Day"] = "14 Tage", ["List Next (2 left)"] = "Nächste einstellen" }
+
+local function LookScene(state, german)
+    return {
+        mockup = state == "list" and not german and "2-ah-sell-nobars.png"
+            or ("states/s-ah-sell-" .. (german and "de" or state) .. ".png"),
+        crop = { 0, 50, 2890, 1240 },
+        clear = { { 2, 60, 2879, 1231 } },
+        stack = true,
+        build = function(env)
+            env.money = 1195892
+            local ns, fake, tsfake = Load(env, function(ts)
+                if german then
+                    ts.L = setmetatable(LOOK_DE, { __index = function(_, key) return key end })
+                end
+            end, german and "deDE" or nil)
+            local lines, waiting = {}, {}
+            if state ~= "empty" then
+                for i, r in ipairs(LOOK_RAIL) do
+                    local id = 9100 + i
+                    fake.info[id] = { name = german and LOOK_RAIL_DE[i] or r[1], quality = r[2],
+                        icon = "Interface\\Icons\\INV_Misc_Bag_10", commodity = i ~= 5, vendor = 5 }
+                    fake.Bag(math.floor((i - 1) / 16), (i - 1) % 16 + 1, id, r[3])
+                    local line = { itemID = id, label = german and LOOK_RAIL_DE[i] or r[1], count = r[3],
+                        maxQuantity = r[3], postQuantity = 1, unitPrice = 392, postTotal = 392 }
+                    tsfake.notes[id] = { german and LOOK_NOTES_DE[i] or r[4], r[5], true }
+                    lines[#lines + 1] = line
+                    if r[4] == "Waiting" then waiting[#waiting + 1] = line end
+                end
+            end
+            if german then tsfake.labels = setmetatable({}, { __index = function() return "Einstellen" end }) end
+            tsfake.ignored = {}
+            for i = 1, 118 do tsfake.ignored[i] = 20000 + i end
+            _G.BlackthornesTS.Posting.GetIgnored = function() return tsfake.ignored end
+            _G.BlackthornesTS.PostPanel.listAllLabel = german and "Nächste einstellen" or "List Next"
+            tsfake.config.overcutting = true
+            tsfake.config.postShowWaiting = true
+            _G.BlackthornesTS.UI.OpenFullHere = function() end
+            _G.BlackthornesTS.SaleTotal = { listed = 0, listings = 0,
+                Left = function() return 431009, 6 end }
+            tsfake.priceWindow = function() return LookWeek() end
+            if state == "empty" then fake.emptyText = nil end
+            tsfake.SetLines(lines, state == "empty" and {} or waiting)
+            local Window = ns.AuctionWindow
+            Window:UpdateScan()
+            Window:SelectTab("sell")
+            Window.frame:ClearAllPoints()
+            Window.frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", ns.Theme.S(2), -ns.Theme.S(60))
+            env.RunTimers(0.2)
+            if state ~= "empty" then
+                local pick = state == "nobody" and 5 or 1
+                ns.AuctionReady:Pick(lines[pick])
+                env.RunTimers(2)
+                local id = 9100 + pick
+                if state == "nobody" then
+                    ns.AuctionSelling:SetPrice(12500, true)
+                    fake.items = fake.items or {}
+                else
+                    local rows = {}
+                    for _, l in ipairs(LOOK_LISTED) do
+                        rows[#rows + 1] = { unitPrice = l[1], quantity = l[2], containsOwnerItem = l[3] or nil,
+                            numOwnerItems = l[3] and l[2] or nil }
+                    end
+                    fake.commodities[id] = rows
+                    env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", id)
+                    ns.AuctionSelling:SetPrice(state == "lowest" and 249 or 392, true)
+                    ns.AuctionSelling:SetQuantity(1)
+                end
+                if state == "nobody" then
+                    env.Fire("ITEM_SEARCH_RESULTS_UPDATED")
+                    ns.AuctionSelling:OnListings({})
+                    ns.AuctionSelling:SetPrice(12500, true)
+                end
+                ns.AuctionSell:FillForm()
+                env.RunTimers(0.2)
+                local box = ns.AuctionSell.price.boxes[3]
+                box:GetScript("OnEditFocusGained")(box)
+            end
+            env.Layout()
+            if state == "list" then
+                local row = ns.AuctionReady.list.rows[4]
+                row._mouseOver = true
+                row:GetScript("OnEnter")(row)
+                local tip = rawget(_G, "GameTooltip")
+                if tip then tip:Hide() end
+            end
+            env.RunTimers(0.1)
+        end,
+    }
+end
+
+scenes["ah-sell-look"] = LookScene("list")
+scenes["ah-sell-look-lowest"] = LookScene("lowest")
+scenes["ah-sell-look-nobody"] = LookScene("nobody")
+scenes["ah-sell-look-empty"] = LookScene("empty")
+scenes["ah-sell-look-de"] = LookScene("list", true)
+
 return scenes

@@ -217,8 +217,8 @@ function Window:Build()
     end
 
     local gold = Glass.Text(frame, S(27), "text")
-    gold:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", S(30), S(20))
     frame.gold = gold
+    self:PlaceGold()
 
     -- What Ready to Sell would bring, left of Scan, when Tradeskills is loaded.
     local worth = CreateFrame("Frame", nil, frame)
@@ -241,6 +241,19 @@ function Window:Build()
 
     self:BuildTabs()
     return frame
+end
+
+--- Where your gold sits: its middle `middle` units up from the window's
+--- foot (a tab lines it up with its own bottom row), or in the corner.
+function Window:PlaceGold(middle)
+    local gold = self.frame and self.frame.gold
+    if not gold then return end
+    gold:ClearAllPoints()
+    if middle then
+        gold:SetPoint("LEFT", self.frame, "BOTTOMLEFT", S(34), middle)
+    else
+        gold:SetPoint("BOTTOMLEFT", self.frame, "BOTTOMLEFT", S(30), S(20))
+    end
 end
 
 function Window:UpdateScan()

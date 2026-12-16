@@ -57,10 +57,25 @@ for _, locale in ipairs({ "deDE", "ruRU", "frFR", "esES", "zhCN" }) do
         suite.check(locale .. ": " .. name .. " stays in its column (" .. Words(label._text) .. ")",
             words <= width or label._wordWrap == true, words .. " > " .. width)
     end
-    for _, row in ipairs({ Sell.quantityRow, Sell.priceRow, Sell.bidRow, Sell.durationRow, Sell.depositRow, Sell.totalRow }) do
-        Stays(row.label, "Sell " .. Words(row.label._text))
-    end
     Stays(Pane.quantityBox:GetParent().label, "the pane's Quantity")
+
+    -- The Sell strip: each label sits over its own block and ends before
+    -- the next block starts, with an item picked so Starting Bid shows too.
+    Window:SelectTab("sell")
+    ns.AuctionSelling:Pick(ns.SellBags:ByItem(2852))
+    env.RunTimers(2.5)
+    local blocks = { Sell.quantityRow, Sell.priceRow, Sell.bidRow, Sell.durationRow, Sell.depositRow }
+    suite.check(locale .. ": Starting Bid shows for an item", Sell.bidRow:IsShown())
+    for i, block in ipairs(blocks) do
+        local label = block.label
+        local words = env.TextWidth(label._text, label._fontSize)
+        local left = env.Rect(block)
+        local nextLeft = blocks[i + 1] and env.Rect(blocks[i + 1]) or env.Rect(Sell.totalRow)
+        suite.check(locale .. ": Sell " .. Words(label._text) .. " ends before the next block",
+            left + words <= nextLeft, (left + words) .. " > " .. nextLeft)
+    end
+    local totalWords = env.TextWidth(Sell.totalRow.label._text, Sell.totalRow.label._fontSize)
+    suite.check(locale .. ": Total ends before Post", env.Rect(Sell.totalRow) + totalWords <= env.Rect(Sell.postButton))
 
     -- Never "..." in place of words.
     for _, text in ipairs(env.Texts(Window.frame)) do
