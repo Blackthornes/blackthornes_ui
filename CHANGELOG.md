@@ -4,6 +4,20 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.4.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **New look:** Windows have a thin gold rim with cut corners over smoked glass, with new buttons, gems and switches.
+- **The bar:** Gold today leads. A readout whose window is open gets a short gold line under it. The XP line shows the XP from quests ready to hand in.
+- **Sell tab:** The price list leads, with your price shown where it lands. One strip to post. Ready to Sell is a narrow list on the left. A small price line beside the item's name shows 7, 14 and 30 days.
+- **Buy tab:** Categories on the left, prices in columns, and the item's listings under it. A buy lights the rows it takes, with how many of how many on a row it takes only part of.
+- **Fix.** A post the game refused no longer counts in Tradeskills' Sale Total.
+- **Fix.** The Sell tab sends no search while you can't see it.
+- **Fix.** Window Locations: Set Default puts our auction house and Settings window back.
+- **Fix.** The Buy pane keeps the number you typed after a buy made somewhere else.
+- **Fix.** A Confirm on Bids or Auctions stays when the other list loads.
+
 ## 1.3.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
