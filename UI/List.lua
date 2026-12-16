@@ -29,7 +29,8 @@
 -- to each row as it is made). A column's `y` lifts its cell off the middle.
 -- heightOf(data, width): each row as tall as it says (rowHeight is then the
 -- shortest), for rows whose words wrap. clip: the last row is cut at the
--- list's foot rather than left out, so it shows there is more.
+-- list's foot rather than left out, so it shows there is more. thinBar: a
+-- narrow scroll bar over the rows' empty right ends, taking no width.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -49,6 +50,10 @@ local function BodyHeight(list)
 end
 
 -- The width a row has now: the list's, less its insets and the scroll bar.
+-- A thin bar (opts.thinBar): drawn over the rows' right ends, as narrow as
+-- the mockup's, in a lane still wide enough to grab.
+local THIN_WIDTH, THIN_LANE = S(8), S(16)
+
 local function RowWidth(list)
     local inset = list.opts.rowInset or 0
     return math.max(0, (list:GetWidth() or 0) - 2 * inset - (list.barRoom or 0))
@@ -227,7 +232,8 @@ local function DrawBar(list)
         return
     end
     bar:Show()
-    SetBarRoom(list, Z.scrollLane)
+    -- A thin bar sits over the rows' empty right ends; the rows keep their width.
+    SetBarRoom(list, list.opts.thinBar and 0 or Z.scrollLane)
     local track = bar:GetHeight() or 0
     local size = math.min(track, math.max(S(60), track * list.visible / total))
     local room = track - size
@@ -325,18 +331,20 @@ function Glass.List(parent, opts)
     list.empty = empty
 
     -- The hand-drawn scroll bar, in its own lane at the right.
+    local thin = opts.thinBar == true
+    local barWidth = thin and THIN_WIDTH or Z.scrollWidth
     local bar = CreateFrame("Frame", nil, list)
-    bar:SetWidth(Z.scrollLane)
+    bar:SetWidth(thin and THIN_LANE or Z.scrollLane)
     bar:SetPoint("TOPRIGHT", list, "TOPRIGHT", 0, -(list.headingHeight + S(6)))
     bar:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", 0, S(6))
     bar:EnableMouse(true)
     bar:EnableMouseWheel(true)
     bar:SetScript("OnMouseWheel", function(_, delta) list:Scroll(-delta * WHEEL_ROWS) end)
     local groove = CreateFrame("Frame", nil, bar)
-    groove:SetWidth(Z.scrollWidth)
+    groove:SetWidth(barWidth)
     groove:SetPoint("TOP", bar, "TOP", 0, 0)
     groove:SetPoint("BOTTOM", bar, "BOTTOM", 0, 0)
-    groove.glass = Glass.RoundRect(groove, { radius = Z.scrollWidth / 2, top = "scrollTrack", bottom = "scrollTrack", edge = false })
+    groove.glass = Glass.RoundRect(groove, { radius = barWidth / 2, top = "scrollTrack", bottom = "scrollTrack", edge = false })
     bar.groove = groove
 
     -- The thumb is the lane's whole width to grab; the part you see is the
@@ -344,10 +352,10 @@ function Glass.List(parent, opts)
     local thumb = CreateFrame("Button", nil, bar)
     thumb:SetFrameLevel((bar:GetFrameLevel() or 0) + 2)
     local face = CreateFrame("Frame", nil, thumb)
-    face:SetWidth(Z.scrollWidth)
+    face:SetWidth(barWidth)
     face:SetPoint("TOP", thumb, "TOP", 0, 0)
     face:SetPoint("BOTTOM", thumb, "BOTTOM", 0, 0)
-    face.glass = Glass.RoundRect(face, { radius = Z.scrollWidth / 2, top = "scrollThumb", bottom = "scrollThumb", edge = false })
+    face.glass = Glass.RoundRect(face, { radius = barWidth / 2, top = "scrollThumb", bottom = "scrollThumb", edge = false })
     thumb.face = face
     thumb.lit = false
     local function Light(on)

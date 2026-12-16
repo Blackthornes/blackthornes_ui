@@ -167,9 +167,7 @@ local function MakeRow(row)
     icon:SetPoint("TOPLEFT", holder, "TOPLEFT", Glass.Pixel(holder), -Glass.Pixel(holder))
     icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -Glass.Pixel(holder), Glass.Pixel(holder))
     icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
-        Glass.Line(holder, side, "iconEdge", "OVERLAY")
-    end
+    row.edge = Glass.IconEdges(holder)
     row.icon = icon
 
     local name = Glass.Text(row, Z.fontRow, "text")
@@ -234,6 +232,7 @@ local function FillRow(row, line)
     local list = row.owner
     local shape = Ready:Shape(line, list:RowWidth())
     row.icon:SetTexture(ns.ItemIcon(line.itemID))
+    row.edge:SetQuality(select(3, ns.ItemInfo(line.itemID)))
     row.name:SetWidth(shape.nameWidth)
     row.name:SetText(ItemName(line))
     if line.held then

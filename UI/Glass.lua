@@ -148,6 +148,30 @@ function Glass.Line(frame, side, key, layer, inset, sublevel)
     return line
 end
 
+--- The edge round an item icon: a faint 1 px line, or a 2 px line in the
+--- item's quality color for Uncommon and better, as the game frames them.
+--- Returns the edge; call edge:SetQuality(quality) when the item changes.
+function Glass.IconEdges(holder)
+    local edge = { lines = {} }
+    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+        edge.lines[side] = Glass.Line(holder, side, "iconEdge", "OVERLAY")
+    end
+    function edge:SetQuality(quality)
+        local colors = rawget(_G, "ITEM_QUALITY_COLORS")
+        local c = type(quality) == "number" and quality >= 2 and type(colors) == "table" and colors[quality]
+        local thick = Glass.Px(holder, (type(c) == "table" and c.r) and 2 or 1)
+        for side, line in pairs(self.lines) do
+            if type(c) == "table" and c.r then
+                line:SetColorTexture(c.r, c.g, c.b, 0.75)
+            else
+                Glass.Fill(line, "iconEdge")
+            end
+            if side == "TOP" or side == "BOTTOM" then line:SetHeight(thick) else line:SetWidth(thick) end
+        end
+    end
+    return edge
+end
+
 --------------------------------------------------------------------------------
 -- Rounded rectangles
 --------------------------------------------------------------------------------

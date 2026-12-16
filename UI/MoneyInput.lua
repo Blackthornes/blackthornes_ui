@@ -31,11 +31,11 @@ function Glass.MoneyInput(parent, opts)
     money.boxes = {}
 
     local coinSize, coinGap = opts.coin or S(26), opts.coinGap or S(8)
-    local x, last = 0, 0
+    -- From a coin to the next box.
+    local after = opts.step and opts.box and (opts.step - opts.box - coinGap - coinSize) or S(14)
     for i, part in ipairs(PARTS) do
         local width = opts.box or part.width
         local box = Glass.Input(money, { width = width, numeric = true, size = opts.size, height = opts.height })
-        box:SetPoint("LEFT", money, "LEFT", x, 0)
         box:SetJustifyH("RIGHT")
         box:SetMaxLetters(part.letters)
         box.part = part
@@ -44,8 +44,6 @@ function Glass.MoneyInput(parent, opts)
         coin:SetTexture(Glass.CoinArt(part.key))
         coin:SetPoint("LEFT", box, "RIGHT", coinGap, 0)
         box.coin = coin
-        last = x + width + coinGap + coinSize
-        x = x + (opts.step or (width + coinGap + coinSize + S(14)))
         money.boxes[i] = box
         money[part.key] = box
 
@@ -65,7 +63,22 @@ function Glass.MoneyInput(parent, opts)
             if money.OnEnter then pcall(money.OnEnter) end
         end)
     end
-    money:SetWidth(last)
+
+    --- Lays the boxes left to right; `small` narrows the silver and copper
+    --- boxes (two numbers each) when room is short. Sets the width.
+    function money:Lay(small)
+        local x = 0
+        for _, box in ipairs(self.boxes) do
+            local width = (small and box.part.letters <= 2) and small or (opts.box or box.part.width)
+            box:SetWidth(width)
+            box:ClearAllPoints()
+            box:SetPoint("LEFT", self, "LEFT", x, 0)
+            self:SetWidth(x + width + coinGap + coinSize)
+            x = x + width + coinGap + coinSize + after
+        end
+        return self:GetWidth()
+    end
+    money:Lay()
 
     function money:SetCopper(copper)
         copper = math.max(0, math.floor(tonumber(copper) or 0))

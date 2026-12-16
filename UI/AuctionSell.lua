@@ -77,7 +77,8 @@ local QUANTITY_BOX = S(110)
 local MAX_GAP, MAX_WIDTH, MAX_HEIGHT = S(12), S(96), S(56)
 local MONEY_BOX, MONEY_COIN, MONEY_GAP, MONEY_STEP = S(80), S(20), S(6), S(122)
 local DURATION_WIDTH, DURATION_GAP, DURATION_HEIGHT = S(150), S(10), S(56)
-local BLOCK_GAP, MIN_GAP = S(62), S(20)
+local BLOCK_GAP, MIN_GAP, LEAST_GAP = S(62), S(20), S(8)
+local SMALL_BOX = S(56)         -- silver and copper boxes when room is short
 local POST_WIDTH, POST_HEIGHT = S(300), S(68)
 local TOTAL_LEFT = S(340)       -- Total's column, from Post's left
 local TOTAL_SIZE = S(42)
@@ -185,9 +186,7 @@ local function MakeBag(row)
     icon:SetPoint("TOPLEFT", holder, "TOPLEFT", Glass.Pixel(holder), -Glass.Pixel(holder))
     icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -Glass.Pixel(holder), Glass.Pixel(holder))
     icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
-        Glass.Line(holder, side, "iconEdge", "OVERLAY")
-    end
+    row.edge = Glass.IconEdges(holder)
     row.icon = icon
     local name = Glass.Text(row, Z.fontRow, "text")
     name:SetPoint("TOPLEFT", row, "TOPLEFT", BAG_TEXT, -BAG_TOP)
@@ -206,6 +205,7 @@ end
 local function FillBag(row, data)
     local list = row.owner
     row.icon:SetTexture(data.icon)
+    row.edge:SetQuality(data.quality)
     row.name:SetWidth(BagNameWidth(list:RowWidth()))
     row.name:SetText(data.name or "")
     row.name:SetTextColor(QualityColor(data.quality))
@@ -271,7 +271,7 @@ local function MakeListed(row)
         text:SetJustifyH("RIGHT")
         row.coins[i] = text
     end
-    local before = Glass.Text(row, Z.fontHeading, "accentHi")
+    local before = Glass.Text(row, Z.fontRow, "accentHi")
     before:SetJustifyH("LEFT")
     row.before = before
 
@@ -496,6 +496,8 @@ function Sell:LayoutForm()
     -- Duration's buttons take their full width when there is room, and
     -- come down to their words when Starting Bid needs the room.
     self:SizeDurations(DURATION_WIDTH)
+    self.priceRow.content = self.price:Lay()
+    self.bidRow.content = self.bid:Lay()
     local function Widths()
         local used = 0
         for _, block in ipairs(blocks) do
@@ -506,15 +508,24 @@ function Sell:LayoutForm()
             block.label:SetWidth(width)
             used = used + width
         end
-        return (self.strip:GetWidth() or 0) - STRIP_PAD - POST_WIDTH - TOTAL_LEFT - S(40) - STRIP_PAD - used
+        return (self.strip:GetWidth() or 0) - STRIP_PAD - POST_WIDTH - TOTAL_LEFT - STRIP_PAD - used
     end
-    local gaps = math.max(1, #blocks - 1)
+    -- One gap between each two blocks and one before Total, all the same.
+    local gaps = #blocks
     local room = Widths()
+    -- Short of room (Starting Bid, long words): the silver and copper boxes
+    -- narrow first (they hold two numbers), then the Duration buttons come
+    -- down toward their words.
+    if room < MIN_GAP * gaps then
+        self.priceRow.content = self.price:Lay(SMALL_BOX)
+        self.bidRow.content = self.bid:Lay(SMALL_BOX)
+        room = Widths()
+    end
     if room < MIN_GAP * gaps then
         self:SizeDurations(DURATION_WIDTH - (MIN_GAP * gaps - room) / #self.durationButtons)
         room = Widths()
     end
-    local gap = math.max(MIN_GAP, math.min(BLOCK_GAP, room / gaps))
+    local gap = math.max(LEAST_GAP, math.min(BLOCK_GAP, room / gaps))
     local x = STRIP_PAD
     for _, block in ipairs(blocks) do
         block:ClearAllPoints()
@@ -600,6 +611,7 @@ function Sell:DrawItem()
     self.name:SetShown(item ~= nil)
     if item then
         self.icon:SetTexture(item.icon)
+        self.iconEdge:SetQuality(item.quality)
         self.name:SetText(item.name or "")
         self.name:SetTextColor(QualityColor(item.quality))
     end
@@ -748,9 +760,7 @@ function Sell:Build(page)
     icon:SetPoint("TOPLEFT", holder, "TOPLEFT", Glass.Pixel(holder), -Glass.Pixel(holder))
     icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -Glass.Pixel(holder), Glass.Pixel(holder))
     icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
-        Glass.Line(holder, side, "iconEdge", "OVERLAY")
-    end
+    self.iconEdge = Glass.IconEdges(holder)
     holder:SetScript("OnReceiveDrag", Drop)
     holder:SetScript("OnClick", Drop)
     self.holder, self.icon = holder, icon
@@ -775,6 +785,7 @@ function Sell:Build(page)
         },
         rowHeight = ROW,
         clip = true,
+        thinBar = true,
         make = MakeListed,
         fill = FillListed,
         onClick = function(row, data)

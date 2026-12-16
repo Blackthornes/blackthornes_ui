@@ -93,6 +93,7 @@ suite.check("price in gold, silver and copper columns", Text(listed.rows[2].coin
 
 Click(mine)
 suite.check("a click on your row changes nothing", Sell.price:GetCopper() == 349)
+suite.check("your words and the count are the same size", mine.before._fontSize == mine.cells.words._fontSize)
 Click(listed.rows[4])
 suite.check("a listing's price is taken", Sell.price:GetCopper() == 350)
 suite.check("your row moves with your price", listed.data[4].yours and Text(listed.rows[4].before) == "220 sell before yours")
@@ -144,6 +145,25 @@ Click(RowWith(bags, "name", "Copper Chain Pants"))
 Wait()
 suite.check("an item asks for its listings", fake.Called("SendSearchQuery")[1] == 2852)
 suite.check("quantity: one item", Sell.quantityBox:GetText() == "1")
+local top = Sell.iconEdge.lines.TOP
+suite.check("an Uncommon item's icon is framed in green", top._color[2] == 1 and top._color[1] < 0.2
+    and top:GetHeight() > ns.Glass.Px(Sell.holder, 1))
+local function Gaps(blocks)
+    local gaps = {}
+    for i = 1, #blocks - 1 do
+        local l, _, w = env.Rect(blocks[i])
+        gaps[i] = env.Rect(blocks[i + 1]) - (l + w)
+    end
+    return gaps
+end
+local gaps = Gaps({ Sell.quantityRow, Sell.priceRow, Sell.bidRow, Sell.durationRow, Sell.depositRow, Sell.totalRow })
+local even = true
+for _, g in ipairs(gaps) do even = even and math.abs(g - gaps[1]) < 1 and g >= ns.Theme.S(20) - 0.01 end
+suite.check("with Starting Bid the strip's gaps stay even, Total's too", even, table.concat(gaps, ", "))
+local pantsRow = RowWith(bags, "name", "Copper Chain Pants")
+suite.check("its bag row's icon too", pantsRow.edge.lines.LEFT._color[2] == 1)
+local oreEdge = RowWith(bags, "name", "Copper Ore").edge.lines.TOP
+suite.check("a common item keeps the faint edge", oreEdge._color[1] == oreEdge._color[2] and oreEdge._color[4] < 0.5)
 suite.check("starting bid shows for an item", Sell.bidRow:IsShown())
 fake.items[2852] = {
     { auctionID = 11, quantity = 1, minBid = 15000, buyoutAmount = 19001, timeLeft = 3 },

@@ -871,5 +871,7 @@ scenes["ah-sell-look-lowest"] = LookScene("lowest")
 scenes["ah-sell-look-nobody"] = LookScene("nobody")
 scenes["ah-sell-look-empty"] = LookScene("empty")
 scenes["ah-sell-look-de"] = LookScene("list", true)
+-- German with gear picked: Starting Bid in the strip with the long words.
+scenes["ah-sell-look-nobody-de"] = LookScene("nobody", true)
 
 return scenes
