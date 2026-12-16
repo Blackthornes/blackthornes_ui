@@ -81,7 +81,8 @@ local BLOCK_GAP, MIN_GAP, LEAST_GAP = S(62), S(20), S(8)
 local SMALL_BOX = S(56)         -- silver and copper boxes when room is short
 local POST_WIDTH, POST_HEIGHT = S(300), S(68)
 local TOTAL_LEFT = S(340)       -- Total's column, from Post's left
-local TOTAL_GAP = S(20)         -- the least room between Total and Post
+local TOTAL_GAP = S(34)         -- the least room between Total and Post
+local TOTAL_SPARE = S(44)       -- room Total keeps to grow a digit in place
 local TOTAL_SIZE = S(45)
 -- Total's coins: smaller than its numbers and set off them (the mockup's).
 Sell.TOTAL_COIN = { size = TOTAL_SIZE * 0.68, room = TOTAL_SIZE * 0.1 }
@@ -448,7 +449,7 @@ Sell.Block, Sell.HLine = Block, HLine
 Sell.STRIP = {
     BOX_HEIGHT = BOX_HEIGHT, QUANTITY_BOX = QUANTITY_BOX, MAX_GAP = MAX_GAP, MAX_WIDTH = MAX_WIDTH,
     MAX_HEIGHT = MAX_HEIGHT, BLOCK_GAP = BLOCK_GAP, POST_WIDTH = POST_WIDTH, POST_HEIGHT = POST_HEIGHT,
-    TOTAL_LEFT = TOTAL_LEFT, TOTAL_SIZE = TOTAL_SIZE, STRIP_PAD = STRIP_PAD,
+    TOTAL_LEFT = TOTAL_LEFT, TOTAL_GAP = TOTAL_GAP, TOTAL_SIZE = TOTAL_SIZE, STRIP_PAD = STRIP_PAD,
     MONEY = { box = MONEY_BOX, height = BOX_HEIGHT, coin = MONEY_COIN, coinGap = MONEY_GAP,
         step = MONEY_STEP, size = Z.fontRow },
 }
@@ -590,17 +591,19 @@ function Sell:LayoutForm()
     -- One gap between each two blocks and one before Total, all the same.
     local gaps = #blocks
     local room = Widths()
-    -- Short of room (Starting Bid, long words): the silver and copper boxes
-    -- narrow first (they hold two numbers), then the Duration buttons come
-    -- down toward their words.
-    if room < MIN_GAP * gaps then
-        self.priceRow.content = self.price:Lay(SMALL_BOX)
-        self.bidRow.content = self.bid:Lay(SMALL_BOX)
+    -- Short of the full gaps (Starting Bid, long words, a gold deposit):
+    -- Total moves toward Post first, as far as its money allows with room
+    -- to grow a digit, so typing a price doesn't move the boxes.
+    local least = totalNeed + TOTAL_SPARE
+    if room < BLOCK_GAP * gaps and totalLeft > least then
+        totalLeft = totalLeft - math.min(BLOCK_GAP * gaps - room, totalLeft - least)
         room = Widths()
     end
-    -- Then Total moves toward Post, as far as its money allows.
-    if room < MIN_GAP * gaps and totalLeft > totalNeed then
-        totalLeft = totalLeft - math.min(MIN_GAP * gaps - room, totalLeft - totalNeed)
+    -- Still short: the silver and copper boxes narrow (they hold two
+    -- numbers), then the Duration buttons come down toward their words.
+    if room < BLOCK_GAP * gaps then
+        self.priceRow.content = self.price:Lay(SMALL_BOX)
+        self.bidRow.content = self.bid:Lay(SMALL_BOX)
         room = Widths()
     end
     if room < MIN_GAP * gaps then
@@ -610,7 +613,7 @@ function Sell:LayoutForm()
     self.totalRow:ClearAllPoints()
     self.totalRow:SetPoint("LEFT", self.postButton, "LEFT", -totalLeft, 0)
     self.totalRow:SetWidth(totalLeft - TOTAL_GAP)
-    self.totalNeed = totalNeed
+    self.totalLeft = totalLeft
     local gap = math.max(LEAST_GAP, math.min(BLOCK_GAP, room / gaps))
     local x = STRIP_PAD
     for _, block in ipairs(blocks) do
@@ -687,9 +690,9 @@ function Sell:DrawForm()
     local need = math.max(S(100), math.ceil(self.deposit:GetStringWidth() or 0))
     local total = Selling.item and Selling:Total()
     self.total:SetText(total and (Glass.Coins(total, Sell.TOTAL_COIN) or "") or "")
-    -- So does a Total that grew a digit: it moves left before Post.
+    -- So does a Total that would reach Post: it moves left.
     local _, totalNeed = self:TotalLeft()
-    if need ~= self.depositRow.content or totalNeed ~= self.totalNeed then self:LayoutForm() end
+    if need ~= self.depositRow.content or totalNeed > (self.totalLeft or TOTAL_LEFT) then self:LayoutForm() end
     if Selling:CanPost() then self.postButton:Enable() else self.postButton:Disable() end
     if Selling.item then self.maxButton:Enable() else self.maxButton:Disable() end
     ns.SellGraph:SetYourPrice(Selling.item and Selling.price)

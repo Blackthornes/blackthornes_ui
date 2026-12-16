@@ -270,7 +270,7 @@ function Pane:BuildCommodity(pane)
 
     -- Total: by Buy Now, large.
     local total = ns.AuctionSell.Block(strip, L["Total:"])
-    total:SetWidth(k.TOTAL_LEFT - S(20))
+    total:SetWidth(k.TOTAL_LEFT - k.TOTAL_GAP)
     total:SetPoint("LEFT", buy, "LEFT", -k.TOTAL_LEFT, 0)
     self.totalLeft = k.TOTAL_LEFT
     local totalText = Glass.Text(total, k.TOTAL_SIZE, "text")
@@ -532,7 +532,7 @@ end
 --- Total in the thousands of gold) moves it left instead of under Buy Now.
 function Pane:PlaceTotal()
     local k = Strip()
-    local gap = S(20)
+    local gap = k.TOTAL_GAP
     local need = math.ceil(math.max(self.totalRow.label:GetStringWidth() or 0,
         self.total:GetStringWidth() or 0)) + gap
     local left = math.max(k.TOTAL_LEFT, need)

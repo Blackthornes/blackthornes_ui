@@ -95,6 +95,21 @@ for _, locale in ipairs({ "deDE", "ruRU", "frFR", "esES", "zhCN" }) do
     suite.check(locale .. ": a gold deposit ends before Total",
         env.Rect(Sell.deposit) + money + ns.Theme.S(8) <= env.Rect(Sell.totalRow),
         (env.Rect(Sell.deposit) + money) .. " > " .. env.Rect(Sell.totalRow))
+    -- A Total laid out at 1g 25s that grows a digit while a price is typed
+    -- leaves the boxes where they are.
+    local total0 = Selling.Total
+    Selling.Total = function() return 12500 end
+    Sell:DrawForm()
+    env.Layout()
+    Sell:LayoutForm()
+    env.Layout()
+    local boxAt = env.Rect(Sell.price.boxes[1])
+    Selling.Total = function() return 125000 end
+    Sell:DrawForm()
+    env.Layout()
+    suite.check(locale .. ": a Total a digit longer leaves the price boxes be",
+        math.abs(env.Rect(Sell.price.boxes[1]) - boxAt) < 0.01, env.Rect(Sell.price.boxes[1]) .. " vs " .. boxAt)
+    Selling.Total = total0
     Selling.Deposit = deposit
     -- A big Total (a stack of costly goods) ends before Post.
     local total = Selling.Total
