@@ -4,7 +4,9 @@
 --
 -- The item picked, big, with its icon framed in its quality, and
 -- Tradeskills' value each at the right (only when Tradeskills is loaded).
--- Under it the same Listed Now list as Sell. For a commodity: its prices
+-- Under them, with Tradeskills, the Sell tab's price line (its own copy,
+-- UI/SellGraph.lua), its views ending under "each" (2026-12-17). Under it
+-- the same Listed Now list as Sell. For a commodity: its prices
 -- (Price Each, Available, the player's own marked Yours); a buy of N lights
 -- the rows it takes from. The strip: Quantity: with Max, Total: and Buy
 -- Now. For an item: each auction (Buyout, Bid, Time Left), and the strip's
@@ -37,6 +39,8 @@ local INNER = S(20)             -- the list and the strip start here
 local ICON, ICON_LEFT, ICON_TOP = S(76), S(30), S(18)
 local NAME_LEFT, NAME_TOP = S(128), S(34)
 local VALUE_MID = S(56)         -- Tradeskills' value each, by the name
+local GRAPH_TOP = S(118)        -- the price line, a little under the icon
+local GRAPH_GAP = S(20)         -- from the line's foot to the rows
 local BID_WIDTH, TIME_WIDTH = S(240), S(190)
 local WARN_GAP = S(18)
 
@@ -128,12 +132,12 @@ local function MainButton(strip, label, onClick)
     return button
 end
 
--- The rows of Listed Now under the name, down to the strip's line (or to
--- the warning over it).
+-- The rows of Listed Now under the name (and the price line), down to the
+-- strip's line (or to the warning over it).
 local function PlaceList(list, view, warn)
     local Sell = ns.AuctionSell
     list:ClearAllPoints()
-    list:SetPoint("TOPLEFT", view, "TOPLEFT", INNER, -Sell.LISTED_TOP)
+    list:SetPoint("TOPLEFT", view, "TOPLEFT", INNER, -(Sell.LISTED_TOP + (Pane.lineRoom or 0)))
     if warn and warn:IsShown() then
         list:SetPoint("BOTTOMRIGHT", warn, "TOPRIGHT", 0, WARN_GAP)
     else
@@ -190,9 +194,24 @@ function Pane:Build(pane)
     value:Hide()
     self.valueRow, self.value, self.valueLabel = value, valueText, valueLabel
 
+    -- Tradeskills' price line under the icon: Sell's line, its own copy.
+    local graph = ns.SellGraph:New("buyGraph.refresh")
+    graph:Build(pane)
+    graph.frame:SetPoint("TOPLEFT", pane, "TOPLEFT", ICON_LEFT, -GRAPH_TOP)
+    self.graph = graph
+    self.lineRoom = self:LineRoom()
+
     self:BuildCommodity(pane)
     self:BuildItem(pane)
     self:Draw()
+end
+
+--- The price line's room over the rows: kept whenever Tradeskills can
+--- draw it, so the rows don't jump while it reads.
+function Pane:LineRoom()
+    local ts = TS()
+    if not (ts and ts:HasPriceGraph()) then return 0 end
+    return ns.SellGraph.HEIGHT + GRAPH_GAP
 end
 
 --- How many the quantity takes from this price row: none, some or all.
@@ -607,7 +626,47 @@ function Pane:Draw()
     local c = type(colors) == "table" and colors[item.quality or 1]
     if type(c) == "table" and c.r then self.name:SetTextColor(c.r, c.g, c.b) else self.name:SetTextColor(Theme.Unpack("text")) end
     self:DrawValue()
+    self:DrawLine()
     if item.commodity then self:DrawCommodity() else self:DrawItem() end
+end
+
+--- The link a random suffix ("of the Monkey") needs, from its auctions;
+--- false while they haven't come. nil for anything else.
+local function SuffixLink(item)
+    local key = item.itemKey
+    local suffix = type(key) == "table" and tonumber(key.itemSuffix) or 0
+    if item.commodity or not suffix or suffix == 0 then return nil end
+    for _, row in ipairs(Buying:Rows() or {}) do
+        if type(row.link) == "string" then return row.link end
+    end
+    return false
+end
+
+--- The price line for the item picked, its views ending under "each". It
+--- reads Tradeskills only when the item (or its link) changes; a scan or
+--- new listings draw it again a moment later (Pane:OnLoad).
+function Pane:DrawLine()
+    local graph = self.graph
+    local room = self:LineRoom()
+    if room ~= self.lineRoom then
+        self.lineRoom = room
+        PlaceList(self.prices, self.commodity, self.warn)
+        PlaceList(self.auctions, self.item)
+    end
+    local fit = (self.pane:GetWidth() or 0) - ICON_LEFT - Strip().STRIP_PAD
+    if fit ~= self.lineFit then
+        self.lineFit = fit
+        graph:Fit(fit)
+    end
+    local item = Buying.item
+    local link = item and SuffixLink(item)
+    if item == self.lineItem and link == self.lineLink then return end
+    self.lineItem, self.lineLink = item, link
+    if link == false then
+        graph:SetItem(nil)
+    else
+        graph:SetItem(item and { itemID = item.itemID, link = link } or nil)
+    end
 end
 
 function Pane:Pick(data)
@@ -620,14 +679,23 @@ function Pane:OnLoad()
     local buy = Buy()
     buy.OnBuilt = function() Pane:Build(buy.pane) end
     buy.OnPick = function(data) Pane:Pick(data) end
-    buy.OnHidden = function() Buying:Cancel() end
-    buy.OnShown = function() Pane:Draw() end
+    buy.OnHidden = function()
+        Buying:Cancel()
+        if Pane.graph then Pane.graph:HoverStop() end
+    end
+    buy.OnShown = function()
+        Pane:Draw()
+        -- A scan, or a view picked on Sell, while the tab was away.
+        if Pane.graph and Pane.graph.item then Pane.graph:Refresh() end
+    end
     Buying.OnChange = function(what)
         if not Window():Showing("buy") then return end
         if what == "rows" and Buying.item and not Buying.item.commodity and Buying.picked == nil then
             if Pane.bidMoney then Pane.bidMoney:Clear() end
         end
         Pane:Draw()
+        -- Listings that came in may be new prices on the line.
+        if what == "rows" and Pane.graph and Buying.state == "done" then Pane.graph:RefreshSoon() end
     end
     -- Tradeskills' "Show Percent of Value:" turned on or off.
     ns.RegisterEvent("AUCTION_HOUSE_SHOW", function()

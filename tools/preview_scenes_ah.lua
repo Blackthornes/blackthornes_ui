@@ -908,7 +908,11 @@ local GEAR_AUCTIONS = {
 }
 local BUY_DE = { ["Potential Sale Total:"] = "Möglicher Verkaufswert:", ["Lists"] = "Listen", ["Snipe"] = "Schnappen" }
 
--- `opts.name`: the gear's name; `opts.total`: a Total to draw in copper.
+-- `opts.name`: the gear's name; `opts.total`: a Total to draw in copper;
+-- the price line: `opts.days` the view, `opts.daily` { first, last } one
+-- price a day (else the hourly week), `opts.one` one price so far,
+-- `opts.noscans` nothing yet, `opts.hover` a time to hover, `opts.noreader`
+-- a Tradeskills without the line's reader.
 local function BuyLookScene(state, german, locale, opts)
     opts = opts or {}
     local mockup = state == "list" and "3-ah-buy-nobars.png" or ("states/s-ah-buy-" .. state .. ".png")
@@ -920,9 +924,27 @@ local function BuyLookScene(state, german, locale, opts)
         stack = true,
         build = function(env)
             env.money = 1195892
-            local ns, fake = Load(env, function(ts)
-                if german then ts.L = setmetatable(BUY_DE, { __index = function(_, key) return key end }) end
+            local ns, fake, tsfake = Load(env, function(ts)
+                if opts.noreader then ts.PriceGraph = nil end
+                if german then
+                    local words = {}
+                    for key, word in pairs(BUY_DE) do words[key] = word end
+                    for key, word in pairs(TS_DE) do words[key] = word end
+                    ts.L = setmetatable(words, { __index = function(_, key) return key end })
+                end
             end, german and "deDE" or locale)
+            tsfake.priceWindow = function(_, seconds)
+                local days = math.floor(seconds / DAY + 0.5)
+                if opts.noscans then
+                    return { seconds = seconds, now = GRAPH_NOW, points = {}, listed = {}, prices = 0 }
+                end
+                if opts.one then
+                    return { seconds = seconds, now = GRAPH_NOW, points = { { t = GRAPH_NOW, p = 328 } }, listed = {}, prices = 1 }
+                end
+                if opts.daily then return GraphDaily(days, opts.daily[1], opts.daily[2]) end
+                return GraphWeek()
+            end
+            ns.DB().sellGraphDays = opts.days or 7
             _G.BlackthornesTS.UI.OpenFullHere = function() end
             _G.BlackthornesTS.SaleTotal = { listed = 0, listings = 0, Left = function() return 431009, 6 end }
             for i, item in ipairs(BUY_LOOK) do
@@ -998,11 +1020,24 @@ local function BuyLookScene(state, german, locale, opts)
             end
             env.Layout()
             env.RunTimers(0.1)
+            if opts.hover then
+                local graph = ns.AuctionBuyPane.graph
+                local plot = graph.plot
+                env.cursorX = ((plot:GetLeft() or 0) + GraphX(graph, opts.hover)) * (plot:GetEffectiveScale() or 1)
+                plot:GetScript("OnEnter")(plot)
+            end
         end,
     }
 end
 
 scenes["ah-buy-look"] = BuyLookScene("list")
+-- The price line on Buy (2026-12-17): 30 Day, a hover, one price, no scans.
+scenes["ah-buy-look-line-30"] = BuyLookScene("list", false, nil, { days = 30, daily = { 392, 250 } })
+scenes["ah-buy-look-line-hover"] = BuyLookScene("list", false, nil, { hover = GraphAt(12, 7, 21) })
+scenes["ah-buy-look-line-one"] = BuyLookScene("list", false, nil, { one = true })
+scenes["ah-buy-look-line-noscans"] = BuyLookScene("list", false, nil, { noscans = true })
+scenes["ah-buy-look-line-none"] = BuyLookScene("list", false, nil, { noreader = true })
+scenes["ah-buy-look-line-de"] = BuyLookScene("list", true, nil, { days = 14, daily = { 216, 259 } })
 scenes["ah-buy-look-ruby"] = BuyLookScene("ruby")
 scenes["ah-buy-look-searching"] = BuyLookScene("searching")
 scenes["ah-buy-look-empty"] = BuyLookScene("empty")
