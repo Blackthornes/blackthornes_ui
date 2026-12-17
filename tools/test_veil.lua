@@ -80,4 +80,15 @@ for _, method in ipairs({ "Hide", "Show", "SetPoint" }) do
     suite.check("still no " .. method .. " on the game's frame", #env.Calls(frame, method) == 0)
 end
 
+-- A window caught as it fades in (another addon sets it to 0 as it shows,
+-- then fades it up) comes back drawn in full, not at what was found then.
+-- It stayed see-through until a reload.
+for _, found in ipairs({ 0, 0.4 }) do
+    local fading = env.GameFrame("AuctionHouseFrame", 10, 100, 800, 500)
+    fading:SetAlpha(found)
+    suite.check("covering a window at " .. found .. " says done", Veil:Cover(fading) == true)
+    suite.check("uncovering it says done", Veil:Uncover(fading) == true)
+    suite.check("a window found at " .. found .. " comes back in full", fading:GetAlpha() == 1)
+end
+
 suite.done()
