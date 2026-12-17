@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.6.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Smaller rows:** Item rows in the auction house are shorter, so more of them fit in the window.
+- **Fix.** Post works again after you right-click an item in your bags to sell it.
+- **Fix.** The silver and copper boxes on the Sell tab fit two numbers when Starting Bid shows.
+
 ## 1.5.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

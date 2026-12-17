@@ -21,6 +21,14 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.6.0
+
+- Item rows in the auction house are shorter, so more of them fit in the window.
+
+Fixes and changes:
+- Post works again after you right-click an item in your bags to sell it.
+- The silver and copper boxes on the Sell tab fit two numbers when Starting Bid shows.
+
 ## 1.5.0
 
 - The Buy tab shows the same 7, 14 and 30 Day price line as the Sell tab. Items opened from Lists get it too.
