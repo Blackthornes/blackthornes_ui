@@ -195,7 +195,11 @@ local function MakeRow(row)
     cross:SetPoint("CENTER", hide, "CENTER", 0, 0)
     Glass.Art(cross, "cross", "text", 0.55)
     hide.cross = cross
-    hide:SetScript("OnClick", function() if row.data then TS():HideLine(row.data) end end)
+    hide:SetScript("OnClick", function()
+        if not row.data then return end
+        TS():HideLine(row.data)
+        Ready:DrawSoon()
+    end)
     hide:SetScript("OnEnter", function(self) Glass.Art(self.cross, "cross", "text", 0.95) Ready:ShowActions(row) end)
     hide:SetScript("OnLeave", function(self) Glass.Art(self.cross, "cross", "text", 0.55) Ready:ShowActions(row) end)
     hide:Hide()

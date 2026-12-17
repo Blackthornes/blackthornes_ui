@@ -268,6 +268,25 @@ local asked = 0
 TS:WheelFirst(function() asked = asked + 1 return false end)
 wheel:Turn(true)
 suite.check("asked again it is put in once, not twice", asked == 1 and lists == 3)
+
+-- Ready to Sell leaves out an item hidden with its x, even while the
+-- drawer's last rows still hold it. A hidden check renamed or raising
+-- leaves the rows as they are.
+local function Ids(rows)
+    local ids = {}
+    for _, row in ipairs(rows or {}) do ids[#ids + 1] = row.itemID end
+    return table.concat(ids, ",")
+end
+_G.BlackthornesTS.PostPanel = {
+    ListNext = function() end, ListRow = function() end,
+    shownLines = { { itemID = 4419 }, { itemID = 6533 }, "bad", { itemID = 2840 } },
+}
+_G.BlackthornesTS.Posting = { Request = function() end }
+suite.check("no hidden check: every row", Ids(TS2:SellLines()) == "4419,6533,2840")
+_G.BlackthornesTS.Posting.IsIgnored = function(_, id) return id == 4419 or id == 6533 end
+suite.check("hidden items are left out", Ids(TS2:SellLines()) == "2840")
+_G.BlackthornesTS.Posting.IsIgnored = function() error("renamed inside") end
+suite.check("a hidden check that raises: every row", Ids(TS2:SellLines()) == "4419,6533,2840")
 _G.BlackthornesTS, _G.BlackthornesTS_API = nil, nil
 
 suite.done()
