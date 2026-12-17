@@ -14,6 +14,12 @@
 -- the item to the game (a link in chat). Nothing redraws while the tab is
 -- out of view. A search Tradeskills sends for the player (Alt-click, its
 -- tabs) shows here (Buy:ShowTaken).
+--
+-- Upgrades Only (in the Filter menu, only while Blackthornes Equipment is
+-- loaded) keeps the rows Equipment calls an upgrade for this character
+-- (Logic/BuyUpgrades.lua). It works on the list as it is, so it takes
+-- effect at once, and only on the player's own searches, like the game's
+-- filters: not on Favorites or a Tradeskills list's search.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -24,6 +30,7 @@ local Theme, Glass = ns.Theme, ns.Glass
 local Z = Theme.sizes
 local S = Theme.S
 local Search = ns.AuctionSearch
+local Upgrades = ns.BuyUpgrades
 
 -- Where things sit, in the mockup's pixels from the window's top left
 -- (bui-look-ideas 3-ah-buy-nobars); the line over your gold and the
@@ -61,8 +68,16 @@ Buy.sort = { key = "price", reverse = false }
 Buy.localSort = nil
 Buy.category = nil
 Buy.favoritesPicked = false
+Buy.upgradesOnly = false
 
 local function Window() return ns.AuctionWindow end
+
+-- A value from the game's Enum tables, or nil.
+local function Enum_(group, key)
+    local enum = rawget(_G, "Enum")
+    local t = type(enum) == "table" and enum[group]
+    return type(t) == "table" and t[key] or nil
+end
 local function TS() return ns.Read and ns.Read.Tradeskills end
 
 --- Is the same item behind both keys?
@@ -176,11 +191,17 @@ function Buy:Redraw()
     local ts = TS()
     local hasValue = ts ~= nil and ts:Present()
     list:ShowColumn("value", hasValue)
-    local rows, covered, pickedGone = {}, 0, false
+    local upgrades = self:UpgradesShown()
+    local rows, covered, pickedGone, unknown = {}, 0, false, {}
     for _, row in ipairs(Search:Results()) do
+        local answer = upgrades and Upgrades:Answer(row)
         if self.forList and hasValue and Covered(ts, row.itemID) then
             covered = covered + 1
             if self.picked and self.picked.itemID == row.itemID then pickedGone = true end
+        elseif upgrades and answer ~= true then
+            -- Not an upgrade, or not known yet: asked below.
+            if answer == nil then unknown[#unknown + 1] = row end
+            if answer == false and self.picked and Buy.SameKey(self.picked.itemKey, row.itemKey) then pickedGone = true end
         else
             row.value = hasValue and ts:Price(row.itemID) or nil
             row.percent = nil
@@ -191,7 +212,9 @@ function Buy:Redraw()
     end
     if self.localSort then SortRows(rows, self.localSort) end
     local state = Search:State()
-    if state == "waiting" then
+    -- While a search waits, the old rows aren't shown: nothing is asked.
+    local asking = upgrades and state ~= "waiting" and Upgrades:Ask(unknown)
+    if state == "waiting" or (asking and #rows == 0) then
         list.emptyText = L["Searching"]
     elseif state == "done" and #rows == 0 and covered > 0 then
         list.emptyText = ts:Words("That's everything on the list.")
@@ -203,6 +226,11 @@ function Buy:Redraw()
     list:SetData(state == "waiting" and {} or rows)
     self:DrawNote()
     if pickedGone then self:Pick(nil) end
+    -- Upgrades Only can leave the list short: the rest of the search is
+    -- asked for, one page at a time, while the rows still fit.
+    if upgrades and state == "done" and not asking and #rows < math.max(1, list.visible or 0) then
+        Search:More()
+    end
     -- A shopping list's Search: its item opens in the pane once it is found.
     if self.autoPick and state == "done" then
         local want = self.autoPick
@@ -448,7 +476,24 @@ end
 -- The Filter menu
 --------------------------------------------------------------------------------
 
+--- Is Upgrades Only at work on the list showing? Only on the player's own
+--- searches, and only while Equipment can judge.
+function Buy:UpgradesShown()
+    if not (self.upgradesOnly and Upgrades:Shown()) then return false end
+    if self.forList or self.favoritesPicked then return false end
+    return Search.lastKind == "browse"
+end
+
+--- Turns Upgrades Only on or off. The list changes at once.
+function Buy:SetUpgradesOnly(on)
+    self.upgradesOnly = on == true
+    if self.upgradesSwitch then self.upgradesSwitch:SetOn(self.upgradesOnly) end
+    self:DrawFilterButton()
+    if Window():Showing("buy") then self:Redraw() end
+end
+
 local function FiltersChanged()
+    if Buy.upgradesOnly then return true end
     local defaults = Search:DefaultFilters()
     for filter, on in pairs(Buy.filters or {}) do
         if (defaults[filter] == true) ~= (on == true) then return true end
@@ -467,7 +512,11 @@ function Buy:ResetFilters()
     for _, switch in ipairs(self.switches or {}) do switch:SetOn(self.filters[switch.filter]) end
     if self.minLevel then self.minLevel:SetText("") end
     if self.maxLevel then self.maxLevel:SetText("") end
-    self:DrawFilterButton()
+    if self.upgradesOnly then
+        self:SetUpgradesOnly(false)
+    else
+        self:DrawFilterButton()
+    end
 end
 
 function Buy:BuildMenu(page)
@@ -482,28 +531,47 @@ function Buy:BuildMenu(page)
     self.switches = {}
     local pad = S(24)
     local y = S(20)
+    -- Ours, under the game's own switches at the top (Usable Only), while
+    -- Equipment can judge. It stands in for the game's Upgrades Only, if a
+    -- client ever offers that one.
+    local ours = Upgrades:Shown()
+    local gameUpgrades = Enum_("AuctionHouseFilter", "UpgradesOnly")
+    local function AddUpgrades()
+        local switch = Glass.Switch(menu, L["Upgrades Only"])
+        switch:SetPoint("TOPLEFT", menu, "TOPLEFT", pad, -y)
+        switch:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -pad, -y)
+        switch:SetOn(self.upgradesOnly)
+        switch.OnChange = function(on) Buy:SetUpgradesOnly(on) end
+        self.upgradesSwitch = switch
+        y = y + Z.switchRow
+    end
     for _, group in ipairs(Search:FilterGroups()) do
         if group.name ~= "" then
+            if ours and not self.upgradesSwitch then AddUpgrades() end
             local heading = Glass.Text(menu, Z.fontHeading, "accentHi")
             heading:SetPoint("TOPLEFT", menu, "TOPLEFT", pad, -y - S(8))
             heading:SetText(group.name)
             y = y + S(44)
         end
         for _, f in ipairs(group.filters) do
-            local switch = Glass.Switch(menu, f.name)
-            switch:SetPoint("TOPLEFT", menu, "TOPLEFT", pad, -y)
-            switch:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -pad, -y)
-            switch.filter = f.filter
-            switch:SetOn(self.filters[f.filter])
-            switch.OnChange = function(on)
-                Buy.filters[f.filter] = on
-                Buy:DrawFilterButton()
+            if not (ours and gameUpgrades ~= nil and f.filter == gameUpgrades) then
+                local switch = Glass.Switch(menu, f.name)
+                switch:SetPoint("TOPLEFT", menu, "TOPLEFT", pad, -y)
+                switch:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -pad, -y)
+                switch.filter = f.filter
+                switch:SetOn(self.filters[f.filter])
+                switch.OnChange = function(on)
+                    Buy.filters[f.filter] = on
+                    Buy:DrawFilterButton()
+                end
+                self.switches[#self.switches + 1] = switch
+                y = y + Z.switchRow
             end
-            self.switches[#self.switches + 1] = switch
-            y = y + Z.switchRow
         end
+        if ours and not self.upgradesSwitch and group.name == "" then AddUpgrades() end
         y = y + S(10)
     end
+    if ours and not self.upgradesSwitch then AddUpgrades() end
 
     local width = S(110)
     local maxLevel = Glass.Input(menu, { numeric = true, width = width })
@@ -725,6 +793,9 @@ function Buy:Hide()
 end
 
 function Buy:OnLoad()
+    Upgrades.OnChange = function()
+        if Buy:UpgradesShown() and Window():Showing("buy") then Buy:Redraw() end
+    end
     Search.OnChange = function(what)
         if what == "adopted" then
             Buy:ShowTaken(Search.adopted)

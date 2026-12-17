@@ -1057,4 +1057,70 @@ scenes["ah-buy-look-longname-ru"] = BuyLookScene("gear", false, "ruRU",
     { name = "Сапоги заклинателя Каналов из древних Пещер Приливов" })
 scenes["ah-buy-look-bigtotal-de"] = BuyLookScene("list", true, nil, { total = 123456789 })
 
+-- Buy's Upgrades Only (2026-12-17): an Armor search with the Filter menu
+-- open. `state`: "today" (no Equipment, the menu as it was), "off", "on",
+-- "closed" (on, the menu shut); with the menu shut, "none" (on, nothing an
+-- upgrade) and "asking" (on, the answers still coming).
+local ARMOR = {
+    -- name, quality, available, price, an upgrade
+    { "Moccasins of the White Hare", 3, 4, 4720, true }, { "Phoenix Bindings", 3, 26, 11890 },
+    { "The Queen's Jewel", 3, 8, 20000 }, { "Harbinger Boots", 3, 6, 39900 },
+    { "Thunderbrow Ring", 3, 12, 55000, true }, { "Troll's Bane Leggings", 3, 4, 82000, true },
+    { "Plains Ring", 3, 8, 89000 }, { "Petrolspill Leggings", 3, 9, 140000 },
+    { "Mantle of Thieves", 3, 4, 149990 },
+}
+local function UpgradesScene(state, locale)
+    return {
+        mockup = "3-ah-buy-nobars.png",
+        crop = { 0, 50, 2890, 1240 },
+        clear = { { 2, 60, 2879, 1231 } },
+        stack = true,
+        build = function(env)
+            env.money = 1195892
+            local ns, fake = Load(env, function()
+                if state ~= "today" then
+                    _G.BlackthornesEquipment = { Compare = { IsUpgrade = function(_, id)
+                        if state == "none" then return false end
+                        local item = ARMOR[(tonumber(id) or 0) - 9300]
+                        return item ~= nil and item[5] == true
+                    end } }
+                end
+            end, locale)
+            _G.BlackthornesTS.SaleTotal = { listed = 0, listings = 0, Left = function() return 431009, 6 end }
+            for i, item in ipairs(ARMOR) do
+                fake.info[9300 + i] = { name = item[1], quality = item[2], icon = "Interface\\Icons\\INV_Misc_Bag_10",
+                    commodity = false, vendor = 5 }
+            end
+            local Window, Buy, Search = ns.AuctionWindow, ns.AuctionBuy, ns.AuctionSearch
+            Window:UpdateScan()
+            Window:SelectTab("buy")
+            Window.frame:ClearAllPoints()
+            Window.frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", ns.Theme.S(2), -ns.Theme.S(60))
+            Buy.category = Search:Categories()[2]
+            if state ~= "today" and state ~= "off" then Buy:SetUpgradesOnly(true) end
+            Buy:Search()
+            env.RunTimers(0.1)
+            fake.browse = {}
+            for i, item in ipairs(ARMOR) do
+                fake.browse[i] = { itemKey = C_AuctionHouse.MakeItemKey(9300 + i), totalQuantity = item[3], minPrice = item[4] }
+            end
+            env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+            if state ~= "asking" then env.RunTimers(0.1) end
+            if state ~= "closed" and state ~= "none" and state ~= "asking" then Buy:ToggleMenu() end
+            env.Layout()
+        end,
+    }
+end
+scenes["ah-buy-upgrades-today"] = UpgradesScene("today")
+scenes["ah-buy-upgrades-off"] = UpgradesScene("off")
+scenes["ah-buy-upgrades-on"] = UpgradesScene("on")
+scenes["ah-buy-upgrades-closed"] = UpgradesScene("closed")
+scenes["ah-buy-upgrades-none"] = UpgradesScene("none")
+scenes["ah-buy-upgrades-asking"] = UpgradesScene("asking")
+scenes["ah-buy-upgrades-de"] = UpgradesScene("on", "deDE")
+scenes["ah-buy-upgrades-ru"] = UpgradesScene("on", "ruRU")
+scenes["ah-buy-upgrades-fr"] = UpgradesScene("on", "frFR")
+scenes["ah-buy-upgrades-zh"] = UpgradesScene("on", "zhCN")
+scenes["ah-buy-upgrades-es"] = UpgradesScene("on", "esES")
+
 return scenes
