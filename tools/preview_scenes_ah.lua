@@ -1121,5 +1121,6 @@ scenes["ah-buy-upgrades-de"] = UpgradesScene("on", "deDE")
 scenes["ah-buy-upgrades-ru"] = UpgradesScene("on", "ruRU")
 scenes["ah-buy-upgrades-fr"] = UpgradesScene("on", "frFR")
 scenes["ah-buy-upgrades-zh"] = UpgradesScene("on", "zhCN")
+scenes["ah-buy-upgrades-es"] = UpgradesScene("on", "esES")
 
 return scenes
