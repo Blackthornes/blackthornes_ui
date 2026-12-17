@@ -21,6 +21,16 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.7.0
+
+- With Blackthornes Equipment loaded, the Buy tab's Filter menu has an Upgrades Only switch. It shows only gear that is an upgrade for you.
+
+Fixes and changes:
+- An item you hide with its x leaves Ready to Sell right away.
+- The Blackthornes UI button on the game's auction house no longer draws a big gold box or covers the window's title.
+
+Button fix sent in by Solvely-Colin. Thanks!
+
 ## 1.6.0
 
 - Item rows in the auction house are shorter, so more of them fit in the window.
