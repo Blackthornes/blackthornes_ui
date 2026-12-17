@@ -21,6 +21,11 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.7.1
+
+Fixes and changes:
+- The game's auction house no longer stays invisible after you swap to it.
+
 ## 1.7.0
 
 - With Blackthornes Equipment loaded, the Buy tab's Filter menu has an Upgrades Only switch. It shows only gear that is an upgrade for you.
