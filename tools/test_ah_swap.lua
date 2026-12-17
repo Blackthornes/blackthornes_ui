@@ -218,9 +218,9 @@ suite.check("German: the game's button keeps the addon's name",
     env3.Plain(ns3.AuctionWindow.gameButton.label._text) == "Blackthornes UI")
 fake3.Close()
 
--- Another addon can shrink the game's window to a dot to keep it out of
--- sight and grow it back later (TradeSkillMaster sets its scale to a
--- thousandth while its own auction window is up). Our button, made in the
+-- Another auction addon can shrink the game's window to a dot to keep it
+-- out of sight and grow it back later (it sets its scale to a thousandth
+-- while its own auction window is up). Our button, made in the
 -- shrunk window, took its sizes from the dot: grown back, its gold edge
 -- covered the screen in a yellow box, and it reached across the window's
 -- title, so a click there brought ours back.

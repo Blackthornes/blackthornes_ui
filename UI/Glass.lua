@@ -26,9 +26,9 @@ local MEDIA = Theme.MEDIA
 -- Small helpers
 --------------------------------------------------------------------------------
 
--- Another addon can shrink one of the game's windows to a dot to keep it
--- out of sight, and grow it back later (TradeSkillMaster does this to the
--- auction house, to a thousandth). A size read inside it is for the dot: one
+-- Another auction addon can shrink one of the game's windows to a dot to
+-- keep it out of sight, and grow it back later (the auction house, to a
+-- thousandth). A size read inside it is for the dot: one
 -- pixel there is a thousand of ours, and it stays that big when the window
 -- grows back. A piece under this share of the screen's scale is measured at
 -- the screen's own scale instead.
