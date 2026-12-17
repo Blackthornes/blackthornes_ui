@@ -218,4 +218,54 @@ suite.check("German: the game's button keeps the addon's name",
     env3.Plain(ns3.AuctionWindow.gameButton.label._text) == "Blackthornes UI")
 fake3.Close()
 
+-- Another auction addon can shrink the game's window to a dot to keep it
+-- out of sight and grow it back later (it sets its scale to a thousandth
+-- while its own auction window is up). Our button, made in the
+-- shrunk window, took its sizes from the dot: grown back, its gold edge
+-- covered the screen in a yellow box, and it reached across the window's
+-- title, so a click there brought ours back.
+local env4 = dofile(lfs_cwd .. "/tools/testenv.lua")
+local fake4 = dofile(lfs_cwd .. "/tools/fake_ah.lua")
+local ns4 = env4.Load(nil, { before = function() fake4.Install(env4) end })
+local S4, Glass4 = ns4.Theme.S, ns4.Glass
+-- In game, words measured in a window shrunk to a dot come out far too
+-- wide. The fake measures words the same at any scale, so here they are
+-- made to measure as the game's do.
+local Region = getmetatable(UIParent:CreateFontString())
+local plainWidth = Region.GetStringWidth
+function Region:GetStringWidth()
+    local width = plainWidth(self)
+    local screen, own = UIParent:GetEffectiveScale(), self:GetEffectiveScale()
+    if own < screen / 10 then width = width * screen / own end
+    return width
+end
+local game4 = _G.AuctionHouseFrame
+local function FullSize(what, button)
+    local edge = Glass4.Px(button, 2)
+    suite.check(what .. ": its edge is as thin as on a full-size window",
+        math.abs(button.rim:GetHeight() - edge) < 0.001 and math.abs(button.rims[3]:GetWidth() - edge) < 0.001,
+        tostring(button.rim:GetHeight()) .. " " .. tostring(edge))
+    suite.check(what .. ": so is its bevel", math.abs(button.bevelTop:GetHeight() - edge) < 0.001,
+        button.bevelTop:GetHeight())
+    local words = button.label:GetStringWidth()
+    suite.check(what .. ": it is only as wide as its words", button:GetWidth() > words
+        and button:GetWidth() < words + S4(60), tostring(button:GetWidth()) .. " " .. tostring(words))
+end
+fake4.Open()
+game4:SetScale(0.001)
+Click(ns4.AuctionWindow.frame.gameAH)
+local back4 = ns4.AuctionWindow.gameButton
+suite.check("shrunk by another addon, our button still comes", back4 and back4:IsShown())
+game4:SetScale(1)
+FullSize("made in a shrunk window and grown back", back4)
+-- Made at full size, then the window is shrunk and the swap made again.
+Click(back4)
+game4:SetScale(0.001)
+Click(ns4.AuctionWindow.frame.gameAH)
+game4:SetScale(1)
+suite.check("the same button comes back", ns4.AuctionWindow.gameButton == back4 and back4:IsShown())
+FullSize("shown again in a shrunk window", back4)
+Region.GetStringWidth = plainWidth
+fake4.Close()
+
 suite.done()

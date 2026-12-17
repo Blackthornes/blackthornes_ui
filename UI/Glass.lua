@@ -26,23 +26,73 @@ local MEDIA = Theme.MEDIA
 -- Small helpers
 --------------------------------------------------------------------------------
 
+-- Another auction addon can shrink one of the game's windows to a dot to
+-- keep it out of sight, and grow it back later (the auction house, to a
+-- thousandth). A size read inside it is for the dot: one
+-- pixel there is a thousand of ours, and it stays that big when the window
+-- grows back. A piece under this share of the screen's scale is measured at
+-- the screen's own scale instead.
+local SHRUNK = 0.1
+
+local function ScreenScale()
+    local parent = rawget(_G, "UIParent")
+    local done, value = pcall(function() return parent:GetEffectiveScale() end)
+    if done and type(value) == "number" and value > 0 then return value end
+    return 1
+end
+
+-- The region's scale on screen (its frame's, for a texture or words that
+-- can't say), or nil.
+local function OwnScale(region)
+    if type(region) ~= "table" then return nil end
+    local owner = region
+    if type(owner.GetEffectiveScale) ~= "function" and type(owner.GetParent) == "function" then
+        local done, parent = pcall(owner.GetParent, owner)
+        owner = done and parent or nil
+    end
+    if type(owner) ~= "table" or type(owner.GetEffectiveScale) ~= "function" then return nil end
+    local done, value = pcall(owner.GetEffectiveScale, owner)
+    if done and type(value) == "number" and value > 0 then return value end
+    return nil
+end
+
+--- Is the region in a window shrunk to a dot (see SHRUNK)?
+function Glass.Shrunk(region)
+    local own = OwnScale(region)
+    return own ~= nil and own < ScreenScale() * SHRUNK
+end
+
 --- One screen pixel in the region's own units, so a 1 pixel line stays one
 --- pixel at any UI scale. 1 when the client can't say.
 function Glass.Pixel(region)
     local ok, _, height = pcall(function() return GetPhysicalScreenSize() end)
     if not ok or type(height) ~= "number" or height <= 0 then return 1 end
-    local scale
-    if type(region) == "table" and type(region.GetEffectiveScale) == "function" then
-        local done, value = pcall(region.GetEffectiveScale, region)
-        if done then scale = value end
-    end
-    if type(scale) ~= "number" or scale <= 0 then
-        local parent = rawget(_G, "UIParent")
-        local done, value = pcall(function() return parent:GetEffectiveScale() end)
-        scale = done and value or 1
-    end
-    if type(scale) ~= "number" or scale <= 0 then return 1 end
+    local screen = ScreenScale()
+    local scale = OwnScale(region) or screen
+    if scale < screen * SHRUNK then scale = screen end
     return 768 / height / scale
+end
+
+-- Our own words under the screen, for measuring words that sit in a shrunk
+-- window: the game measures those far too wide.
+local measure
+
+--- How wide the font string's words are, in its own units at full size.
+function Glass.TextWidth(fs)
+    if type(fs) ~= "table" or type(fs.GetStringWidth) ~= "function" then return 0 end
+    if not Glass.Shrunk(fs) then return tonumber(fs:GetStringWidth()) or 0 end
+    if not measure then
+        local holder = CreateFrame("Frame", nil, rawget(_G, "UIParent"))
+        holder:Hide()
+        measure = holder:CreateFontString(nil, "OVERLAY")
+        measure:SetWordWrap(false)
+    end
+    local face, size, flags = fs:GetFont()
+    if not (face and pcall(measure.SetFont, measure, face, size, flags or "")) then
+        Theme.Font(measure, size)
+    end
+    measure:SetText(fs:GetText() or "")
+    return tonumber(measure:GetStringWidth()) or 0
 end
 
 --- `n` mockup pixels (at 4K) as whole screen pixels, in the region's own
@@ -888,49 +938,58 @@ function Glass.Button(parent, label, opts)
     opts = opts or {}
     local button = CreateFrame("Button", nil, parent)
     button:SetHeight(opts.height or Z.button)
-    local edge = Glass.Px(button, 2)
+    local edge = 0
 
     -- The edge: four lines round the face. Not a fill under it: a button
     -- that can't be pressed fades its face, and gold under it showed
     -- through as olive.
+    local sides = { "TOP", "BOTTOM", "LEFT", "RIGHT" }
     local rims = {}
-    for i, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
-        local line = button:CreateTexture(nil, "BACKGROUND", nil, 0)
-        if side == "TOP" or side == "BOTTOM" then
-            line:SetPoint(side .. "LEFT", button, side .. "LEFT")
-            line:SetPoint(side .. "RIGHT", button, side .. "RIGHT")
-            line:SetHeight(edge)
-        else
-            line:SetPoint("TOP" .. side, button, "TOP" .. side, 0, -edge)
-            line:SetPoint("BOTTOM" .. side, button, "BOTTOM" .. side, 0, edge)
-            line:SetWidth(edge)
-        end
-        rims[i] = line
-    end
+    for i = 1, #sides do rims[i] = button:CreateTexture(nil, "BACKGROUND", nil, 0) end
     local rim = rims[1]
     -- The face, in two parts so the bronze can bend at 30%.
     local faceTop = button:CreateTexture(nil, "BACKGROUND", nil, 1)
-    faceTop:SetPoint("TOPLEFT", button, "TOPLEFT", edge, -edge)
-    faceTop:SetPoint("TOPRIGHT", button, "TOPRIGHT", -edge, -edge)
     local faceBottom = button:CreateTexture(nil, "BACKGROUND", nil, 1)
     faceBottom:SetPoint("TOPLEFT", faceTop, "BOTTOMLEFT")
-    faceBottom:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -edge, edge)
     local function Split(self)
         faceTop:SetHeight(math.max(0.01, ((self:GetHeight() or 0) - 2 * edge) * 0.3))
     end
     button:HookScript("OnSizeChanged", Split)
-    Split(button)
     -- The bevel: light inside the top, dark inside the foot.
     local bevelTop = button:CreateTexture(nil, "BORDER", nil, 0)
-    bevelTop:SetPoint("TOPLEFT", button, "TOPLEFT", edge, -edge)
-    bevelTop:SetPoint("TOPRIGHT", button, "TOPRIGHT", -edge, -edge)
-    bevelTop:SetHeight(Glass.Px(button, 2))
     local bevelBottom = button:CreateTexture(nil, "BORDER", nil, 0)
-    bevelBottom:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", edge, edge)
-    bevelBottom:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -edge, edge)
-    bevelBottom:SetHeight(Glass.Px(button, 2))
     button.rim, button.rims, button.faceTop, button.faceBottom = rim, rims, faceTop, faceBottom
     button.bevelTop, button.bevelBottom = bevelTop, bevelBottom
+
+    --- Sizes the edge and bevel in whole screen pixels at the scale the
+    --- button has now. One in a window whose scale can change under it
+    --- (the game's auction house) asks again each time it is shown.
+    function button:Snap()
+        edge = Glass.Px(self, 2)
+        for i, side in ipairs(sides) do
+            local line = rims[i]
+            if side == "TOP" or side == "BOTTOM" then
+                line:SetPoint(side .. "LEFT", self, side .. "LEFT")
+                line:SetPoint(side .. "RIGHT", self, side .. "RIGHT")
+                line:SetHeight(edge)
+            else
+                line:SetPoint("TOP" .. side, self, "TOP" .. side, 0, -edge)
+                line:SetPoint("BOTTOM" .. side, self, "BOTTOM" .. side, 0, edge)
+                line:SetWidth(edge)
+            end
+        end
+        faceTop:SetPoint("TOPLEFT", self, "TOPLEFT", edge, -edge)
+        faceTop:SetPoint("TOPRIGHT", self, "TOPRIGHT", -edge, -edge)
+        faceBottom:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -edge, edge)
+        bevelTop:SetPoint("TOPLEFT", self, "TOPLEFT", edge, -edge)
+        bevelTop:SetPoint("TOPRIGHT", self, "TOPRIGHT", -edge, -edge)
+        bevelTop:SetHeight(edge)
+        bevelBottom:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", edge, edge)
+        bevelBottom:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -edge, edge)
+        bevelBottom:SetHeight(edge)
+        Split(self)
+    end
+    button:Snap()
 
     local text = Glass.Text(button, opts.size or Z.fontButton, "accent")
     text:SetPoint("CENTER", button, "CENTER", 0, 0)
@@ -991,7 +1050,7 @@ function Glass.Button(parent, label, opts)
     function button:SetLabel(words)
         self.label:SetText(words or "")
         if not self.fixedWidth then
-            local width = (self.label:GetStringWidth() or 0) + 2 * Z.buttonPad
+            local width = Glass.TextWidth(self.label) + 2 * Z.buttonPad
             self:SetWidth(math.max(width, Z.button))
         else
             self:SetWidth(self.fixedWidth)
