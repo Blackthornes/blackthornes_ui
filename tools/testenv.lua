@@ -422,7 +422,11 @@ function Object:SetText(value)
         if fn and not self._quiet then fn(self, false) end
     end
 end
-function Object:GetText() return self._text end
+function Object:GetText()
+    -- An edit box with nothing typed answers "", as the game's does.
+    if self._kind == "EditBox" and self._text == nil then return "" end
+    return self._text
+end
 function Object:SetFontString(fs) self._fontString = fs end
 function Object:GetFontString() return self._fontString end
 function Object:SetChecked(value) self._checked = value and true or false end

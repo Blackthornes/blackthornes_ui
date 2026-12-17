@@ -52,6 +52,8 @@
 --   TS:PercentOn(), TS:AuctionValue(itemID, link), TS.Percent(price, value)
 --                      "Show Percent of Value:" on our price levels and
 --                      listings
+--   TS:SuffixLink(itemID, suffix)  a link to one random suffix of an item
+--                      (Prices.SuffixLink), for Buy's Upgrades Only
 --
 -- Every call into Tradeskills is here and goes through ns.Read.
 --------------------------------------------------------------------------------
@@ -249,6 +251,19 @@ function TS:Price(itemID)
     value = Read.Number(value)
     if not value or value <= 0 then return nil end
     return value
+end
+
+--- A link to one random suffix ("of the Monkey") of an item, from the
+--- auction house key's `itemSuffix`, built from what Tradeskills has seen
+--- (Prices.SuffixLink, a plain function, not a method). Nil while it
+--- hasn't seen that suffix.
+function TS:SuffixLink(itemID, suffix)
+    if not (self:Present() and type(itemID) == "number" and type(suffix) == "number") then return nil end
+    local fn = Read.Field(G, "Prices.SuffixLink")
+    if type(fn) ~= "function" then return nil end
+    local ok, link = pcall(fn, itemID, suffix)
+    if ok and type(link) == "string" and link ~= "" then return link end
+    return nil
 end
 
 --- Tradeskills' drawer frame at the auction house, or nil.

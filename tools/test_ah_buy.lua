@@ -45,7 +45,7 @@ suite.check("children kept", #cats[2].children == 2 and cats[2].children[1].name
 suite.check("filters kept", cats[2].children[1].filters[1].subClassID == 7)
 
 local groups = Search:FilterGroups()
-suite.check("filter groups from the game", #groups == 2 and #groups[2].filters == 5)
+suite.check("filter groups from the game", #groups == 2 and #groups[1].filters == 2 and #groups[2].filters == 6)
 suite.check("filter names from the game", groups[1].filters[2].name == "Usable Only")
 suite.check("group names from the game", groups[2].name == "Rarity")
 

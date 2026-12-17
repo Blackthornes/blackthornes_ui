@@ -64,11 +64,12 @@ function fake.Install(env)
         [F.UncollectedOnly] = "Uncollected Only", [F.UsableOnly] = "Usable Only",
         [F.UpgradesOnly] = "Upgrades Only", [F.PoorQuality] = "Poor", [F.CommonQuality] = "Common",
         [F.UncommonQuality] = "Uncommon", [F.RareQuality] = "Rare", [F.EpicQuality] = "Epic",
+        [F.LegendaryQuality] = "Legendary",
     }
     _G.AUCTION_HOUSE_DEFAULT_FILTERS = {
         [F.UncollectedOnly] = false, [F.UsableOnly] = false, [F.UpgradesOnly] = false,
         [F.PoorQuality] = true, [F.CommonQuality] = true, [F.UncommonQuality] = true,
-        [F.RareQuality] = true, [F.EpicQuality] = true,
+        [F.RareQuality] = true, [F.EpicQuality] = true, [F.LegendaryQuality] = true,
     }
     _G.GetAHFilterCategoryName = function(category)
         return ({ [0] = "", [1] = "Equipment", [2] = "Rarity" })[category] or ""
@@ -197,10 +198,16 @@ function fake.Install(env)
     AH.HasFavorites = function() return next(fake.favorites) ~= nil end
     AH.IsFavoriteItem = function(key) return fake.favorites[key.itemID] == true end
     AH.SetFavoriteItem = function(key, on) Note("SetFavoriteItem", key.itemID, on); fake.favorites[key.itemID] = on or nil end
+    -- Forever's own groups, as its Filter menu shows them (2026-12-17): no
+    -- Upgrades Only, and Legendary under Rarity. fake.gameUpgrades puts the
+    -- game's Upgrades Only back, for a client that offers it.
     AH.GetFilterGroups = function()
+        local first = { F.UncollectedOnly, F.UsableOnly }
+        if fake.gameUpgrades then first[#first + 1] = F.UpgradesOnly end
         return {
-            { category = Enum.AuctionHouseFilterCategory.Uncategorized, filters = { F.UncollectedOnly, F.UsableOnly, F.UpgradesOnly } },
-            { category = Enum.AuctionHouseFilterCategory.Rarity, filters = { F.PoorQuality, F.CommonQuality, F.UncommonQuality, F.RareQuality, F.EpicQuality } },
+            { category = Enum.AuctionHouseFilterCategory.Uncategorized, filters = first },
+            { category = Enum.AuctionHouseFilterCategory.Rarity, filters = { F.PoorQuality, F.CommonQuality,
+                F.UncommonQuality, F.RareQuality, F.EpicQuality, F.LegendaryQuality } },
         }
     end
     AH.MakeItemKey = function(itemID, itemLevel, itemSuffix, pet)

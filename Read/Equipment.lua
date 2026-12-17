@@ -6,6 +6,13 @@
 --                       Gear's Ready Now card), never read in a fight; a
 --                       click opens My Gear, where Put It On is
 --
+-- And what our auction house's Buy tab reads (Upgrades Only):
+--   Equipment:CanJudge()       can Equipment say what is an upgrade?
+--   Equipment:IsUpgrade(item)  Compare:IsUpgrade(item): true for gear this
+--                              character can wear now that beats what is
+--                              worn (the green arrow in the bags), by item
+--                              ID or link; nil when Equipment can't say
+--
 -- Every call into Equipment is here and goes through ns.Read.
 --------------------------------------------------------------------------------
 
@@ -34,6 +41,20 @@ function Equipment:Values()
         return n
     end)
     return { upgrades = ok and count or nil }
+end
+
+--- Can Equipment say what is an upgrade? (Its Compare:IsUpgrade, which
+--- Tradeskills' green arrow asks too.)
+function Equipment:CanJudge()
+    if not self:Present() then return false end
+    return type(Read.Field(G, "Compare.IsUpgrade")) == "function"
+end
+
+--- Is `item` (an item ID or link) gear this character can wear now that
+--- beats what is worn? True or false, or nil when Equipment can't say.
+function Equipment:IsUpgrade(item)
+    if not self:CanJudge() then return nil end
+    return Read.Call(G, "Compare.IsUpgrade", item) == true
 end
 
 local function Words(key) return Read.Words(G, key) end
