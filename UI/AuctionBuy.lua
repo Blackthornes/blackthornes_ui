@@ -47,9 +47,9 @@ local CATS_SPLIT = S(300)
 
 -- The results.
 local RESULTS_LEFT, RESULTS_RIGHT, RESULTS_TOP = S(316), S(1700), S(202)
-local RESULT_ROW = S(72)
-local RESULT_ICON, RESULT_ICON_LEFT, RESULT_ICON_GAP = S(52), S(16), S(16)
-local RESULT_NAME = S(27)
+local RESULT_ROW = S(58)
+local RESULT_ICON, RESULT_ICON_LEFT, RESULT_ICON_GAP = S(42), S(16), S(16)
+local RESULT_NAME = Z.fontRow
 local AVAILABLE_WIDTH, PRICE_WIDTH, VALUE_WIDTH = S(200), S(360), S(182)
 local COIN_COLUMN = S(78)
 local NOTE_TOP = S(560)         -- Searching and Nothing found.
@@ -293,7 +293,7 @@ local function MakeResult(row)
     ns.AuctionSell.MakeCoins(row)
     row.coinInset, row.coinColumn = 0, COIN_COLUMN
     local star = row:CreateTexture(nil, "OVERLAY", nil, 2)
-    star:SetSize(S(20), S(20))
+    star:SetSize(S(18), S(18))
     star:SetPoint("CENTER", row.iconHolder, "TOPLEFT", S(2), -S(2))
     Glass.Art(star, "star_fill", "accentHi")
     row.star = star

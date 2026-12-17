@@ -47,8 +47,8 @@ end
 
 local function MakeRow(row)
     local detail = Glass.Text(row, Z.fontSmall, "muted")
-    detail:SetPoint("TOPLEFT", row.cells.name, "BOTTOMLEFT", 0, -S(6))
-    detail:SetPoint("TOPRIGHT", row.cells.name, "BOTTOMRIGHT", 0, -S(6))
+    detail:SetPoint("LEFT", row.cells.name, "LEFT", 0, -Z.rowTwoStep)
+    detail:SetPoint("RIGHT", row.cells.name, "RIGHT", 0, -Z.rowTwoStep)
     detail:SetJustifyH("LEFT")
     row.detail = detail
 end
@@ -64,7 +64,7 @@ local function FillRow(row, step)
     row.cells.name:SetTextColor(QualityColor(quality))
     row.detail:SetText((step.price or 0) > 0 and ts:Format("About %s", Glass.Coins(step.price) or "")
         or ts:Words("No price yet"))
-    row.owner:SetCellY(row, "name", S(16))
+    row.owner:SetCellY(row, "name", Z.rowTwoLift)
     if step.done then
         row.cells.state:SetText(ts:Words("Got It"))
         row.cells.state:SetTextColor(Theme.Unpack("good"))
@@ -102,7 +102,8 @@ function Favors:Build(page)
 
     local list = Glass.List(page, {
         icon = true,
-        rowHeight = S(84),
+        iconSize = Z.iconTwo,
+        rowHeight = Z.rowTwo,
         columns = {
             { key = "name", label = ts:Words("Item") },
             { key = "state", label = "", width = S(300), align = "RIGHT" },
