@@ -41,7 +41,7 @@ It never ships: `.pkgmeta` leaves it out of the zip and
   glass look keeps their panels below the bar while the bar's top is at
   the screen's top. It finds the bar by its frame name
   `BlackthornesUIBar` and hooks its OnShow, OnHide, OnSizeChanged and
-  SetPoint (their `UI/GlassLook.lua`, FILE_VERSION 9; in a fight it
+  SetPoint (their `UI/GlassLook.lua`; in a fight it
   leaves a protected window be until the fight ends, 2026-12-15). Never
   rename the frame, turn the bar on and off with Show, Hide or SetShown,
   never by alpha alone, and move it with SetPoint (a drag ends in
@@ -55,7 +55,8 @@ It never ships: `.pkgmeta` leaves it out of the zip and
   lower half of the screen its menu and hovers open upward
   (`Bar.Low`, `Bar.TipAnchor`).
 - **Never call Hide, Show, SetPoint or the game's update functions on a
-  game frame, and never move one.** The bar fits around the game's frames at
+  game frame, and never move one.** Our code touching them taints the
+  game's own windows, which then break in a fight. The bar fits around the game's frames at
   the top edge. The game's auction house window is faded with its mouse off
   (`UI/Veil.lua`, the sisters' way), never in a fight, and comes back on the
   "Use the Game's Auction House:" switch and on any error.
@@ -124,7 +125,8 @@ a panel: the game can't draw it. No animation on rows or hovers.
 `BlackthornesUIDB` (account wide). Never rename a saved variable or a key
 in it; a new key gets a default in `ns.DEFAULTS` (`Core/Init.lua`). A key
 written for a character is its GUID (`ns.PlayerKey()`); when the GUID can't
-be read, nothing is written. Window spots are kept in `windowSpots`. The
+be read, nothing is written. Names and realm names change, and on Forever the
+same realm can show a different name to each account. Window spots are kept in `windowSpots`. The
 five's "Window Locations: Set Default" clears them and puts our windows
 back (`ns.ResetSpots`): `UI/Settings.lua` signs it up through
 `SharedWindow.AddSpotReset` on their shared `_G.BlackthornesWindow`.
@@ -173,14 +175,16 @@ back (`ns.ResetSpots`): `UI/Settings.lua` signs it up through
 - **Made for Forever** (the owner, 2026-12-02): nothing sets Forever's
   content apart as "Forever" or "Forever's own".
 - **The client is WoW: Forever** (`## Interface: 16001`, a retail engine,
-  classic classes). Read client values inside a pcall; register events
+  classic classes). Read client values inside a pcall (dungeons hand out secret
+  values that raise an error when touched); register events
   through `ns.RegisterEvent`. Never assume an API exists: check with
   `/bui probe` and note it in `docs/FOREVER_API_FINDINGS.md`.
 - **The auction house** (from Tradeskills' findings): the throttled channel
   is shared by every addon and the game's own window, so every search, buy,
   post and cancel waits behind one gate (Tradeskills' `AHQueue` when it is
   loaded, else ours). A post, buy, bid or cancel goes straight from the
-  player's click, never from a timer; a post that answers it needs a
+  player's click, never from a timer; the game refuses one that doesn't come from
+  a click; a post that answers it needs a
   confirm gets the confirm in the same click.
 
 ## Outside PRs (the owner, 2026-12-16)
@@ -222,7 +226,7 @@ in all six addons' CLAUDE.md; keep them the same.
 ## Rules every job follows
 
 These hold for every job in every addon, so a brief need not repeat them
-(the owner, 2026-12-06). Keep this section the same in all five files.
+(the owner, 2026-12-06). Keep this section the same in all six files.
 
 - **These repos are public.** Code, notes, commits and PR titles, bodies
   and comments never name the owner, a player or a data site. Write "the
