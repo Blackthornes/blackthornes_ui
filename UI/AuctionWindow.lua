@@ -697,7 +697,7 @@ end
 
 local GAME_BUTTON_HEIGHT = S(36)
 local GAME_BUTTON_FONT = S(21)
-local GAME_BUTTON_PAD = S(22)
+local GAME_BUTTON_WIDTH = S(240)
 local GAME_BUTTON_GAP = S(14)   -- between it and the close button
 
 -- The game's close button: its key, else its name. Nil when neither is there.
@@ -721,7 +721,11 @@ local function OverTitleBar(game, close)
 end
 
 function Window:BuildGameButton(game)
+    -- The game frame can change scale during the swap. Measuring pixels or
+    -- text while it is tiny can leave a huge border or hit area afterwards.
     local button = Glass.Button(game, "Blackthornes UI", {
+        width = GAME_BUTTON_WIDTH,
+        edge = Glass.Px(UIParent, 2),
         height = GAME_BUTTON_HEIGHT,
         size = GAME_BUTTON_FONT,
         onClick = function()
@@ -730,8 +734,6 @@ function Window:BuildGameButton(game)
             house:UseGame(false)
         end,
     })
-    button.fixedWidth = math.max(GAME_BUTTON_HEIGHT, (button.label:GetStringWidth() or 0) + 2 * GAME_BUTTON_PAD)
-    button:SetLabel("Blackthornes UI")
     button:Hide()
     button.house = game
     self.gameButton = button

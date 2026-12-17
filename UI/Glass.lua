@@ -883,12 +883,12 @@ local BUTTON_STYLES = {
 Glass.DIM = 0.42
 
 --- A glass button. opts: main (the bronze one), width (else it fits its
---- words), height, size (font), onClick.
+--- words), height, size (font), edge (fixed thickness in UI units), onClick.
 function Glass.Button(parent, label, opts)
     opts = opts or {}
     local button = CreateFrame("Button", nil, parent)
     button:SetHeight(opts.height or Z.button)
-    local edge = Glass.Px(button, 2)
+    local edge = opts.edge or Glass.Px(button, 2)
 
     -- The edge: four lines round the face. Not a fill under it: a button
     -- that can't be pressed fades its face, and gold under it showed
@@ -924,11 +924,11 @@ function Glass.Button(parent, label, opts)
     local bevelTop = button:CreateTexture(nil, "BORDER", nil, 0)
     bevelTop:SetPoint("TOPLEFT", button, "TOPLEFT", edge, -edge)
     bevelTop:SetPoint("TOPRIGHT", button, "TOPRIGHT", -edge, -edge)
-    bevelTop:SetHeight(Glass.Px(button, 2))
+    bevelTop:SetHeight(edge)
     local bevelBottom = button:CreateTexture(nil, "BORDER", nil, 0)
     bevelBottom:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", edge, edge)
     bevelBottom:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -edge, edge)
-    bevelBottom:SetHeight(Glass.Px(button, 2))
+    bevelBottom:SetHeight(edge)
     button.rim, button.rims, button.faceTop, button.faceBottom = rim, rims, faceTop, faceBottom
     button.bevelTop, button.bevelBottom = bevelTop, bevelBottom
 
@@ -1008,7 +1008,7 @@ function Glass.Button(parent, label, opts)
     button:SetScript("OnMouseDown", function(self)
         if not self:IsEnabled() then return end
         self.held = true
-        self.label:SetPoint("CENTER", self, "CENTER", 0, -Glass.Px(self, 2))
+        self.label:SetPoint("CENTER", self, "CENTER", 0, -(opts.edge or Glass.Px(self, 2)))
         self:SetStyle(self.style, self.lit)
     end)
     local function Release(self)

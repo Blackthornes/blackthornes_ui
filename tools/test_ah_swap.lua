@@ -68,7 +68,11 @@ suite.check("no button on the game's window while ours is in use", not BackShown
 -- Blizzard AH: ours goes, the auction house stays open, the game's window
 -- and the drawer come back.
 local closes = fake.Count("CloseAuctionHouse")
+-- Simulate a shrunken game frame while the return button is built.
+local originalScale = game:GetScale() or 1
+game:SetScale(0.001)
 Click(blizzard)
+game:SetScale(originalScale)
 suite.check("ours goes", not frame:IsShown())
 suite.check("the auction house stays open", fake.Count("CloseAuctionHouse") == closes and AH.open)
 suite.check("the game's window comes back", game:GetAlpha() == 1 and game:IsMouseClickEnabled())
@@ -93,6 +97,11 @@ local function Middle(f) return (f:GetTop() + f:GetBottom()) / 2 end
 suite.check("level with it", math.abs(Middle(back) - Middle(close)) < 0.01)
 suite.check("its height as drawn", math.abs(back:GetHeight() - ns.Theme.S(36)) < 0.01, back:GetHeight())
 suite.check("it fits its words", back:GetWidth() > back.label:GetStringWidth(), back:GetWidth())
+suite.check("the click area stays clear of the title", back:GetWidth() <= ns.Theme.S(240) + 0.01
+    and back:GetLeft() > (game:GetLeft() + game:GetRight()) / 2, back:GetWidth())
+suite.check("the border and bevel stay thin after restoring the frame",
+    back.rims[1]:GetHeight() <= ns.Theme.S(3) and back.rims[3]:GetWidth() <= ns.Theme.S(3)
+    and back.bevelTop:GetHeight() <= ns.Theme.S(3), back.rims[1]:GetHeight())
 GameTooltip._owner = nil
 back:GetScript("OnEnter")(back)
 suite.check("under the mouse it lights, with no hover", back.lit and not GameTooltip:IsOwned(back))
