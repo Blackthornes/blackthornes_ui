@@ -21,6 +21,12 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.5.0
+
+- The Buy tab shows the same 7, 14 and 30 Day price line as the Sell tab. Items opened from Lists get it too.
+
+Price line on the Buy tab, idea from asamahy. Thanks!
+
 ## 1.4.0
 
 - Windows have a thin gold rim with cut corners over smoked glass, with new buttons, gems and switches.
