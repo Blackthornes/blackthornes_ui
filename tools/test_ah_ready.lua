@@ -167,11 +167,30 @@ tsfake.Clear()
 Click(first.hide)
 suite.check("x hides it in Tradeskills", tsfake.Called("SetIgnored") and tsfake.Called("SetIgnored")[2] == 2840)
 suite.check("and says where it went", tostring(tsfake.printed):find("Copper Bar", 1, true) ~= nil)
+-- The fake drawer's Refresh keeps its old rows, as the drawer can when it
+-- does not work its list out again: the hidden item must leave ours anyway
+-- (2026-12-17), and stay off it when the drawer hands the old rows over.
+env.RunTimers(0.2)
+local function Shows(id)
+    for _, line in ipairs(Ready.list.data or {}) do
+        if line.itemID == id then return true end
+    end
+    return false
+end
+suite.check("the hidden item leaves our list at once", not Shows(2840) and #Ready.list.data == 2)
 tsfake.SetLines(lines)
+env.RunTimers(0.2)
+suite.check("and stays off it", not Shows(2840) and #Ready.list.data == 2)
 env.RunTimers(0.2)
 suite.check("Hidden (1) shows", Ready.hidden:IsShown() and Text(Ready.hidden.label) == "Hidden (1)")
 Click(Ready.hidden)
 suite.check("Hidden opens Tradeskills' list", tsfake.Called("ToggleHidden") ~= nil)
+-- Restored in Tradeskills' list, it comes back.
+for i = #tsfake.ignored, 1, -1 do tsfake.ignored[i] = nil end
+tsfake.SetLines(lines)
+env.RunTimers(0.2)
+suite.check("a restored item comes back", Shows(2840) and #Ready.list.data == 3
+    and Ready.list.rows[1].data.itemID == 2840)
 
 -- The switches keep Tradeskills' own keys.
 local losses = Ready.switches[1]

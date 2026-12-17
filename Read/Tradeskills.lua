@@ -770,13 +770,23 @@ function TS:KeepSellView()
 end
 
 --- The rows Ready to Sell shows now, top first, or nil.
+--- An item hidden with its x (Posting:IsIgnored) is left out here too: the
+--- drawer drops it only when it works its rows out again, and until then its
+--- last rows still hold it.
 function TS:SellLines()
     if not self:HasSell() then return nil end
     local lines = Read.Field(G, "PostPanel.shownLines")
     if type(lines) ~= "table" then return nil end
+    local posting = Read.Field(G, "Posting")
+    local ignored = Read.Field(G, "Posting.IsIgnored")
+    if type(ignored) ~= "function" then ignored = nil end
     local copy = {}
     for i, line in ipairs(lines) do
-        if type(line) == "table" and type(line.itemID) == "number" then copy[#copy + 1] = line end
+        if type(line) == "table" and type(line.itemID) == "number" then
+            local ok, hidden = false, false
+            if ignored then ok, hidden = pcall(ignored, posting, line.itemID) end
+            if not (ok and hidden) then copy[#copy + 1] = line end
+        end
         if i > 2000 then break end
     end
     return copy
@@ -1004,6 +1014,8 @@ end
 function TS:HideLine(line)
     if type(line) ~= "table" then return end
     Read.Call(G, "Posting.SetIgnored", line.itemID, true)
+    -- The drawer works out Ready to Sell only on its Sell view.
+    self:KeepSellView()
     local print = Read.Field(G, "Print")
     if type(print) == "function" then
         pcall(print, self:Format("ignored %s: it no longer shows on Ready to sell. Restore it under Ignored items in Settings.",
