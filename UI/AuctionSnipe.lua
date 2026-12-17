@@ -96,7 +96,7 @@ local function MakeRow(row)
     Hover(ignore, ts:Words("Hides this from Snipe. Restore it in Settings."))
     row.ignore = ignore
 
-    local buy = Glass.Button(row, ts:Words("Buy"), { height = S(40), size = Z.fontSmall })
+    local buy = Glass.Button(row, ts:Words("Buy"), { height = S(44), size = Z.fontSmall })
     buy:SetPoint("RIGHT", ignore, "LEFT", -S(12), 0)
     buy:SetScript("OnClick", function()
         if row.data then TS():SnipeRowBuy(row.data) end
@@ -112,8 +112,8 @@ local function MakeRow(row)
     row.hold = hold
 
     local detail = Glass.Text(row, Z.fontSmall, "muted")
-    detail:SetPoint("TOPLEFT", row.cells.name, "BOTTOMLEFT", 0, -S(6))
-    detail:SetPoint("TOPRIGHT", row.cells.name, "BOTTOMRIGHT", 0, -S(6))
+    detail:SetPoint("LEFT", row.cells.name, "LEFT", 0, -Z.rowTwoStep)
+    detail:SetPoint("RIGHT", row.cells.name, "RIGHT", 0, -Z.rowTwoStep)
     detail:SetJustifyH("LEFT")
     row.detail = detail
 end

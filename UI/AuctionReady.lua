@@ -39,9 +39,9 @@ local function Sell() return ns.AuctionSell end
 Ready.ROW = Z.rowTwo            -- a row with one line of name and one of note
 local NAME_LINE, NOTE_LINE = S(30), S(26)
 local ICON, ICON_LEFT, ICON_TOP = Z.iconTwo, S(12), S(12)
-local TEXT_LEFT, NAME_TOP, NOTE_TOP = S(72), S(9), S(40)
+local TEXT_LEFT, NAME_TOP, NOTE_TOP = S(72), S(6), S(37)
 local SIDE = S(14)              -- from the rail's right edge to the count
-local COUNT_TOP = S(11)
+local COUNT_TOP = S(8)
 local LIST_HEIGHT, LIST_TOP = Z.rowButton, S(6)
 local LIST_RIGHT = S(64)        -- from the rail's right edge to List's right
 local NAME_GAP = S(14)          -- between the name and List

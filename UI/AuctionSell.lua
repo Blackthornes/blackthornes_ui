@@ -176,7 +176,7 @@ end
 -- under the name, Tradeskills' value each when it knows one.
 local BAG_ROW, BAG_LINE, BAG_TOP = S(50), S(30), S(12)
 local BAG_TEXT, BAG_COUNT = S(70), S(90)
-local BAG_VALUE = S(20)         -- what a value line adds to the row
+local BAG_VALUE = S(24)         -- what a value line adds to the row
 
 local function BagNameWidth(width)
     return math.max(S(80), width - BAG_TEXT - BAG_COUNT)

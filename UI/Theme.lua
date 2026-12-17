@@ -336,7 +336,8 @@ Theme.sizes = {
     -- Lists and controls.
     row = S(46),            -- a list row with one line of words
     rowTwo = S(68),         -- a row with a smaller second line under the name
-    rowTwoLift = S(13),     -- the name's rise from that row's middle
+    rowTwoLift = S(15),     -- the name's rise from that row's middle
+    rowTwoStep = S(30),     -- from the name's middle down to the second line's
     rowButton = S(36),      -- a button or box inside a one-line row
     heading = S(50),
     rowPad = S(18),

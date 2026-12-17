@@ -47,8 +47,8 @@ end
 
 local function MakeRow(row)
     local detail = Glass.Text(row, Z.fontSmall, "muted")
-    detail:SetPoint("TOPLEFT", row.cells.name, "BOTTOMLEFT", 0, -S(6))
-    detail:SetPoint("TOPRIGHT", row.cells.name, "BOTTOMRIGHT", 0, -S(6))
+    detail:SetPoint("LEFT", row.cells.name, "LEFT", 0, -Z.rowTwoStep)
+    detail:SetPoint("RIGHT", row.cells.name, "RIGHT", 0, -Z.rowTwoStep)
     detail:SetJustifyH("LEFT")
     row.detail = detail
 end

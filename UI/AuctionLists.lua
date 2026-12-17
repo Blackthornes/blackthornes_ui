@@ -353,7 +353,6 @@ function Lists:Build(page)
 
     local picker = Glass.List(page, {
         noHeading = true,
-        rowHeight = S(54),
         columns = {
             { key = "name", label = "" },
             { key = "count", label = "", width = S(130), align = "RIGHT" },
