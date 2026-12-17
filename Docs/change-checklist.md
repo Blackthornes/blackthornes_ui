@@ -21,6 +21,15 @@ Check: Nothing hides, shows, moves or resizes a game frame. To put one out of
 Why: Hide and Show on a game frame run its code as this addon and taint it
   (the sisters' "never hide Blizzard frames" rule).
 
+## Ours on a game frame
+Lines: (CreateFrame\(\s*"\w+",\s*nil,\s*|Glass\.\w+\(\s*|SetParent\(\s*)(game|AuctionHouseFrame)\b|GameButton
+Check: A piece of ours made a child of a game frame takes its pixel sizes
+  and word widths each time it is shown, never only once when made, and a
+  test shrinks the game frame to a thousandth and grows it back.
+Why: Another addon shrinks the game's auction house to a dot to keep it out
+  of sight. Our button made in it then drew a gold edge over the screen and
+  reached across the window's title (2026-12-17).
+
 ## A frame out of sight
 Files: ^UI/Veil\.lua$
 Lines: EnableMouse|SetMouseClickEnabled|SetMouseMotionEnabled|EnableMouseWheel|Veil:Cover
