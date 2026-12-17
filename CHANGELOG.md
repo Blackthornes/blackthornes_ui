@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.7.0
+
+For WoW: Forever (interface 16001). A full restart is needed after updating.
+
+- **Upgrades Only:** With Blackthornes Equipment loaded, the Buy tab's Filter menu has an Upgrades Only switch. Turn it on to see only gear that is an upgrade for you.
+- **Fix.** An item you hide with its x leaves Ready to Sell right away.
+- **Fix.** The Blackthornes UI button on the game's auction house no longer draws a big gold box or covers the window's title.
+
 ## 1.6.0
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
