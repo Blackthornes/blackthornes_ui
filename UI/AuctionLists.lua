@@ -370,8 +370,9 @@ function Lists:Build(page)
             Lists:Draw()
         end,
     })
-    picker:SetPoint("TOPLEFT", page, "TOPLEFT", PICKER_LEFT, -(TOP + BUTTON + S(18)))
-    picker:SetSize(PICKER_WIDTH, BOTTOM - TOP - BUTTON - S(18))
+    -- Four lower than the items, so its row lines meet theirs under the heading.
+    picker:SetPoint("TOPLEFT", page, "TOPLEFT", PICKER_LEFT, -(TOP + BUTTON + S(22)))
+    picker:SetSize(PICKER_WIDTH, BOTTOM - TOP - BUTTON - S(22))
     picker:SetPicked(function(group) return group.key == Lists.pickedKey end)
     self.picker = picker
 

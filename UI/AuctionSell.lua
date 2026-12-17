@@ -175,8 +175,10 @@ end
 -- A bag row: the icon, the name (wrapping) and the count at the right;
 -- under the name, Tradeskills' value each when it knows one.
 local BAG_ROW, BAG_LINE, BAG_TOP = S(50), S(30), S(12)
+local BAG_TOP_TWO = S(6)        -- the name's top when a value line sits under it
+local BAG_VALUE_MID = S(19)     -- the value line's middle, up from the row's foot
 local BAG_TEXT, BAG_COUNT = S(70), S(90)
-local BAG_VALUE = S(24)         -- what a value line adds to the row
+local BAG_VALUE = S(18)         -- what a value line adds to the row
 
 local function BagNameWidth(width)
     return math.max(S(80), width - BAG_TEXT - BAG_COUNT)
@@ -185,7 +187,7 @@ end
 local function MakeBag(row)
     local holder = CreateFrame("Frame", nil, row)
     holder:SetSize(Z.icon, Z.icon)
-    holder:SetPoint("TOPLEFT", row, "TOPLEFT", S(17), -S(7))
+    holder:SetPoint("LEFT", row, "LEFT", S(17), 0)
     local icon = holder:CreateTexture(nil, "ARTWORK")
     icon:SetPoint("TOPLEFT", holder, "TOPLEFT", Glass.Pixel(holder), -Glass.Pixel(holder))
     icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -Glass.Pixel(holder), Glass.Pixel(holder))
@@ -215,9 +217,13 @@ local function FillBag(row, data)
     row.name:SetTextColor(QualityColor(data.quality))
     row.count:SetText(Big(data.count or 0))
     row.count:SetTextColor(Theme.Unpack(row.isPicked and "accentHi" or "muted"))
+    -- With a value line: the name a little higher, the value by the foot.
+    local top = data.value and BAG_TOP_TWO or BAG_TOP
+    row.name:SetPoint("TOPLEFT", row, "TOPLEFT", BAG_TEXT, -top)
+    row.count:SetPoint("TOPRIGHT", row, "TOPRIGHT", -RAIL_PAD, -top)
     row.detail:SetText(Glass.Coins(data.value) or "")
     row.detail:ClearAllPoints()
-    row.detail:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -S(6))
+    row.detail:SetPoint("LEFT", row, "BOTTOMLEFT", BAG_TEXT, BAG_VALUE_MID)
 end
 
 local function BagEnter(row, data)
