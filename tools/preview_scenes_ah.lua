@@ -911,7 +911,8 @@ local BUY_DE = { ["Potential Sale Total:"] = "Möglicher Verkaufswert:", ["Lists
 -- `opts.name`: the gear's name; `opts.total`: a Total to draw in copper;
 -- the price line: `opts.days` the view, `opts.daily` { first, last } one
 -- price a day (else the hourly week), `opts.one` one price so far,
--- `opts.noscans` nothing yet, `opts.hover` a time to hover.
+-- `opts.noscans` nothing yet, `opts.hover` a time to hover, `opts.noreader`
+-- a Tradeskills without the line's reader.
 local function BuyLookScene(state, german, locale, opts)
     opts = opts or {}
     local mockup = state == "list" and "3-ah-buy-nobars.png" or ("states/s-ah-buy-" .. state .. ".png")
@@ -924,6 +925,7 @@ local function BuyLookScene(state, german, locale, opts)
         build = function(env)
             env.money = 1195892
             local ns, fake, tsfake = Load(env, function(ts)
+                if opts.noreader then ts.PriceGraph = nil end
                 if german then
                     local words = {}
                     for key, word in pairs(BUY_DE) do words[key] = word end
@@ -1034,6 +1036,7 @@ scenes["ah-buy-look-line-30"] = BuyLookScene("list", false, nil, { days = 30, da
 scenes["ah-buy-look-line-hover"] = BuyLookScene("list", false, nil, { hover = GraphAt(12, 7, 21) })
 scenes["ah-buy-look-line-one"] = BuyLookScene("list", false, nil, { one = true })
 scenes["ah-buy-look-line-noscans"] = BuyLookScene("list", false, nil, { noscans = true })
+scenes["ah-buy-look-line-none"] = BuyLookScene("list", false, nil, { noreader = true })
 scenes["ah-buy-look-line-de"] = BuyLookScene("list", true, nil, { days = 14, daily = { 216, 259 } })
 scenes["ah-buy-look-ruby"] = BuyLookScene("ruby")
 scenes["ah-buy-look-searching"] = BuyLookScene("searching")
