@@ -1,6 +1,7 @@
 --------------------------------------------------------------------------------
 -- UI/SellGraph.lua: the small price line by the item's name on the Sell tab
--- (the new look, 2026-12-15).
+-- (the new look, 2026-12-15), and its copy under the name on the Buy tab
+-- (UI/AuctionBuyPane.lua, 2026-12-17).
 --
 -- One thin line: the cheapest price of the item picked over 7, 14 or 30
 -- days, from Tradeskills (its PriceGraph:Window, read in
@@ -17,6 +18,9 @@
 -- come in; typing a price moves only your line unless the scale has to
 -- change. Nothing runs on a timer: the mouse is read only while it is over
 -- the line.
+--
+-- ns.SellGraph is the Sell tab's line; Graph:New makes another with its own
+-- frames and width (the Buy tab's). The view picked is one for both.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -34,8 +38,22 @@ local HOUR = 3600
 -- The views, in days, in the order shown.
 Graph.VIEWS = { 7, 14, 30 }
 
+Graph.refreshKey = "sellGraph.refresh"
+
+-- Another line shares the functions and the CAPITAL values, never the Sell
+-- line's frames or state.
+local Shared = { __index = function(_, key)
+    local value = rawget(Graph, key)
+    if type(value) == "function" or (type(key) == "string" and key:match("^%u[%u_]*$")) then return value end
+end }
+
+--- Another line, for another tab: `key` keeps its redraws apart.
+function Graph:New(key)
+    return setmetatable({ refreshKey = key }, Shared)
+end
+
 -- Sizes are the mockup's pixels (Theme.S turns them into game units).
-Graph.WIDTH, Graph.HEIGHT = S(900), S(84)   -- the line's own room
+Graph.WIDTH, Graph.HEIGHT = S(900), S(84)   -- the line's own room (Sell's width)
 local ROOM_TOP, ROOM_BOTTOM = S(12), S(10)  -- the line keeps clear of these
 local EDGE = S(2)               -- where your price runs when it is off the scale
 local LINE, UNDER = S(2.5), S(6)            -- the line, and the dark edge under it
@@ -184,7 +202,7 @@ Graph.Y = Y
 
 local function X(geo, t)
     local share = (t - geo.from) / geo.seconds
-    return math.max(0, math.min(1, share)) * (Graph.WIDTH - END_ROOM)
+    return math.max(0, math.min(1, share)) * ((geo.width or Graph.WIDTH) - END_ROOM)
 end
 Graph.X = X
 
@@ -235,15 +253,20 @@ local function NewLine(parent, sublevel, thickness, key)
     return line
 end
 
-local function TipHide()
+local function TipHide(line)
     local tip = rawget(_G, "GameTooltip")
-    if type(tip) == "table" and Graph.tipOwned then
-        Graph.tipOwned = nil
+    if type(tip) == "table" and line.tipOwned then
+        line.tipOwned = nil
         tip:Hide()
     end
 end
 
---- Builds the line on `parent`, hidden; the Sell tab places `Graph.frame`.
+--- The line's own width (Sell's unless the tab fits it).
+function Graph:Width()
+    return self.width or Graph.WIDTH
+end
+
+--- Builds the line on `parent`, hidden; the tab places `self.frame`.
 --- `onDrop` is the tab's own drop, so an item let go over the line is
 --- still picked.
 function Graph:Build(parent, onDrop)
@@ -251,21 +274,19 @@ function Graph:Build(parent, onDrop)
     self.days = Graph.ViewDays(ns.DB().sellGraphDays)
 
     local frame = CreateFrame("Frame", nil, parent)
-    frame:SetSize(Graph.WIDTH + VIEWS_LEFT + S(120), Graph.HEIGHT)
     frame:Hide()
     self.frame = frame
 
     -- The line's own room: the mouse is read here, and a drop picks.
     local plot = CreateFrame("Frame", nil, frame)
     plot:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    plot:SetSize(Graph.WIDTH, Graph.HEIGHT)
     plot:EnableMouse(true)
     if onDrop then
         plot:SetScript("OnReceiveDrag", onDrop)
         plot:SetScript("OnMouseUp", onDrop)
     end
-    plot:SetScript("OnEnter", function() Graph:HoverStart() end)
-    plot:SetScript("OnLeave", function() Graph:HoverStop() end)
+    plot:SetScript("OnEnter", function() self:HoverStart() end)
+    plot:SetScript("OnLeave", function() self:HoverStop() end)
     self.plot = plot
 
     self.segments, self.dashes = {}, {}
@@ -281,7 +302,6 @@ function Graph:Build(parent, onDrop)
     -- Tradeskills' own words when there is nothing to draw yet.
     local empty = Glass.Text(frame, WORDS, "muted")
     empty:SetPoint("LEFT", plot, "LEFT", 0, 0)
-    empty:SetWidth(Graph.WIDTH)
     empty:SetJustifyH("LEFT")
     empty:SetWordWrap(true)
     empty:Hide()
@@ -296,27 +316,56 @@ function Graph:Build(parent, onDrop)
     for index, days in ipairs(Graph.VIEWS) do
         local tab = CreateFrame("Button", nil, frame)
         tab:SetHeight(VIEW_STEP)
-        tab:SetPoint("TOPLEFT", frame, "TOPLEFT", Graph.WIDTH + VIEWS_LEFT, -(index - 1) * VIEW_STEP)
         local text = Glass.Text(tab, WORDS, "muted")
         text:SetPoint("LEFT", tab, "LEFT", 0, 0)
         tab.text, tab.days = text, days
-        tab:SetScript("OnClick", function() Graph:SetDays(days) end)
+        tab:SetScript("OnClick", function() self:SetDays(days) end)
         tab:SetScript("OnEnter", function(me)
-            if me.days ~= Graph.days then me.text:SetTextColor(Theme.Unpack("label")) end
+            if me.days ~= self.days then me.text:SetTextColor(Theme.Unpack("label")) end
         end)
-        tab:SetScript("OnLeave", function() Graph:PaintTabs() end)
+        tab:SetScript("OnLeave", function() self:PaintTabs() end)
         self.tabs[index] = tab
     end
+    self:Lay()
 
     -- A scan that ends draws the line again.
     local ts = TS()
     if ts and ts.WatchScans then
-        ns.Try(ts.WatchScans, ts, function() Graph:RefreshSoon() end)
+        ns.Try(ts.WatchScans, ts, function() self:RefreshSoon() end)
     end
 end
 
+--- Sizes the frame, the line's room and the views from the width.
+function Graph:Lay()
+    local width = self:Width()
+    self.frame:SetSize(width + VIEWS_LEFT + S(120), Graph.HEIGHT)
+    self.plot:SetSize(width, Graph.HEIGHT)
+    self.empty:SetWidth(width)
+    for index, tab in ipairs(self.tabs) do
+        tab:ClearAllPoints()
+        tab:SetPoint("TOPLEFT", self.frame, "TOPLEFT", width + VIEWS_LEFT, -(index - 1) * VIEW_STEP)
+    end
+end
+
+--- Fits the line to `room`, from the frame's left to where the views end:
+--- the views end there in every language and the line takes the rest.
+--- Draws again only when the width moved.
+function Graph:Fit(room)
+    if not self.frame then return end
+    local widest = 0
+    for _, tab in ipairs(self.tabs) do
+        tab.text:SetText(Graph.ViewWords(tab.days))
+        widest = math.max(widest, tab.text:GetStringWidth() or 0)
+    end
+    local width = math.max(S(200), room - VIEWS_LEFT - widest)
+    if math.abs(width - self:Width()) < 0.01 then return end
+    self.width = width
+    self:Lay()
+    if self.frame:IsShown() and self.window then self:Place() end
+end
+
 --------------------------------------------------------------------------------
--- What the Sell tab calls
+-- What the tabs call
 --------------------------------------------------------------------------------
 
 --- The item picked (or nil): reads its prices and draws.
@@ -352,8 +401,8 @@ end
 
 --- Draws again a moment after a scan or new listings, if it is up.
 function Graph:RefreshSoon()
-    ns.Coalesce("sellGraph.refresh", 0.5, function()
-        if Graph.frame and Graph.frame:IsVisible() then Graph:Refresh() end
+    ns.Coalesce(self.refreshKey, 0.5, function()
+        if self.frame and self.frame:IsVisible() then self:Refresh() end
     end)
 end
 
@@ -368,6 +417,8 @@ end
 --- no Tradeskills reader: no line.
 function Graph:Refresh()
     if not self.frame then return end
+    -- The view picked on the other tab's line counts here too.
+    self.days = Graph.ViewDays(ns.DB().sellGraphDays)
     local item = self.item
     local ts = TS()
     if not (item and type(item.itemID) == "number" and ts and ts:HasPriceGraph()) then
@@ -409,7 +460,7 @@ function Graph:Measure()
     local lo, hi, rangeLo, rangeHi, yourIn = Graph.Range(window.points, self.your)
     return {
         points = points, lo = lo, hi = hi, rangeLo = rangeLo, rangeHi = rangeHi, yourIn = yourIn,
-        from = window.now - window.seconds, seconds = window.seconds,
+        from = window.now - window.seconds, seconds = window.seconds, width = self:Width(),
     }
 end
 
@@ -495,6 +546,7 @@ function Graph:PlaceYour()
     local geo = self.geo
     if not geo then return end
     local plot = self.plot
+    local width = self:Width()
     local yourY
     local count = 0
     if self.your then
@@ -506,7 +558,7 @@ function Graph:PlaceYour()
             yourY = self.your > geo.hi and Graph.HEIGHT - EDGE or EDGE
         end
         local x = 0
-        while x < Graph.WIDTH do
+        while x < width do
             count = count + 1
             local dash = self.dashes[count]
             if not dash then
@@ -517,7 +569,7 @@ function Graph:PlaceYour()
             end
             dash:ClearAllPoints()
             dash:SetPoint("LEFT", plot, "BOTTOMLEFT", x, yourY)
-            dash:SetWidth(math.min(DASH, Graph.WIDTH - x))
+            dash:SetWidth(math.min(DASH, width - x))
             dash:Show()
             x = x + DASH_STEP
         end
@@ -560,7 +612,7 @@ end
 
 function Graph:HoverStart()
     if not self.placed then return end
-    self.plot:SetScript("OnUpdate", function() Graph:HoverMove() end)
+    self.plot:SetScript("OnUpdate", function() self:HoverMove() end)
     self:HoverMove()
 end
 
@@ -569,7 +621,7 @@ function Graph:HoverStop()
     self.plot:SetScript("OnUpdate", nil)
     self.hoverIndex = nil
     self.hoverDot:Hide()
-    TipHide()
+    TipHide(self)
 end
 
 --- The point nearest the mouse; draws its hover when it changes.
