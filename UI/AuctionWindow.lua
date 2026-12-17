@@ -720,6 +720,15 @@ local function OverTitleBar(game, close)
     return level + 2
 end
 
+-- Its edge and width, from the scale the game's window has now. Another
+-- addon can shrink that window to a dot and grow it back while our button
+-- is on it (see SHRUNK in UI/Glass.lua), so this is asked at every show.
+local function FitGameButton(button)
+    button:Snap()
+    button.fixedWidth = math.max(GAME_BUTTON_HEIGHT, Glass.TextWidth(button.label) + 2 * GAME_BUTTON_PAD)
+    button:SetLabel("Blackthornes UI")
+end
+
 function Window:BuildGameButton(game)
     local button = Glass.Button(game, "Blackthornes UI", {
         height = GAME_BUTTON_HEIGHT,
@@ -730,8 +739,6 @@ function Window:BuildGameButton(game)
             house:UseGame(false)
         end,
     })
-    button.fixedWidth = math.max(GAME_BUTTON_HEIGHT, (button.label:GetStringWidth() or 0) + 2 * GAME_BUTTON_PAD)
-    button:SetLabel("Blackthornes UI")
     button:Hide()
     button.house = game
     self.gameButton = button
@@ -757,6 +764,7 @@ function Window:ShowGameButton(game)
         button:SetPoint("TOPRIGHT", game, "TOPRIGHT", -S(68), -S(8))
     end
     button:SetFrameLevel(OverTitleBar(game, close))
+    FitGameButton(button)
     button:Show()
 end
 
