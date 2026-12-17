@@ -31,6 +31,9 @@ jobs:
       - name: Lint calls
         run: python tools/lintcalls.py
 
+      - name: No bug a past fix found has come back
+        run: python tools/check_bug_patterns.py && python tools/test_check_bug_patterns.py
+
       - name: Logic tests
         run: python tools/runtests.py
 
