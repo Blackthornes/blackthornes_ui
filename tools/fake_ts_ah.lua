@@ -59,6 +59,10 @@ function fake.New()
         SkipConfirm = function(_, asking) Note("SkipConfirm", asking) end,
         SetIgnored = function(_, id, on) fake.ignored[#fake.ignored + 1] = id Note("SetIgnored", id, on) end,
         GetIgnored = function() return fake.ignored end,
+        IsIgnored = function(_, id)
+            for _, x in ipairs(fake.ignored) do if x == id then return true end end
+            return false
+        end,
         FarUnderUsual = function(_, id) return fake.farUnder == id end,
         NormalisePrice = function(_, price, commodity)
             if commodity == false then return math.floor(price / 100) * 100 end
