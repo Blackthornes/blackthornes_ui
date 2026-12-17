@@ -147,6 +147,24 @@ Check: A redraw never writes over a box the player is typing in, and a box
 Why: A redraw wrote over a typed Quantity, Want or Price Each, or a kept
   box showed one number while the button used another (2026-12-14).
 
+## A stack picked from the bags
+Files: ^Logic/(SellBags|AuctionSelling)
+Lines: isLocked|locked|Find\(
+Check: A stack the game's own Sell slot holds is locked, and still lists
+  from our Post. Only a stack on the cursor, or one the game is listing
+  itself, is truly in use. A test right-clicks the item, then posts.
+Why: A right-click in the bags locked the stack in the game's hidden Sell
+  slot, and our Post skipped it and did nothing (2026-12-17).
+
+## Room in a money box
+Files: ^UI/(Glass|MoneyInput|AuctionSell|AuctionBuyPane)
+Lines: SMALL_BOX|MONEY_BOX|SetTextInsets|inputPad|pad
+Check: Every money box keeps room for three gold numbers or two silver or
+  copper numbers, in all six languages, after its inset.
+  tools/test_ah_money_room.lua measures it.
+Why: The game cuts text that runs past a box's inset; the preview does not,
+  so a narrowed silver box showed "7" for 17 only in game (2026-12-17).
+
 ## A price for one or for all
 Lines: buyoutAmount|bidAmount|minBid|unitPrice|numOwnerItems|containsOwnerItem
 Check: 0 copper means none. A bid-only listing's bid is never a price to

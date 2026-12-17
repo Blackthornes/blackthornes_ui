@@ -76,6 +76,9 @@ local BOX_HEIGHT = S(60)
 local QUANTITY_BOX = S(110)
 local MAX_GAP, MAX_WIDTH, MAX_HEIGHT = S(12), S(96), S(56)
 local MONEY_BOX, MONEY_COIN, MONEY_GAP, MONEY_STEP = S(80), S(20), S(6), S(122)
+-- The room inside each end of a money box: small, so a narrowed silver or
+-- copper box still shows two numbers, and gold three.
+local MONEY_PAD = S(10)
 local DURATION_WIDTH, DURATION_GAP, DURATION_HEIGHT = S(150), S(10), S(56)
 local BLOCK_GAP, MIN_GAP, LEAST_GAP = S(62), S(20), S(8)
 local SMALL_BOX = S(56)         -- silver and copper boxes when room is short
@@ -457,7 +460,7 @@ Sell.STRIP = {
     MAX_HEIGHT = MAX_HEIGHT, BLOCK_GAP = BLOCK_GAP, POST_WIDTH = POST_WIDTH, POST_HEIGHT = POST_HEIGHT,
     TOTAL_LEFT = TOTAL_LEFT, TOTAL_GAP = TOTAL_GAP, TOTAL_SIZE = TOTAL_SIZE, STRIP_PAD = STRIP_PAD,
     MONEY = { box = MONEY_BOX, height = BOX_HEIGHT, coin = MONEY_COIN, coinGap = MONEY_GAP,
-        step = MONEY_STEP, size = Z.fontRow },
+        step = MONEY_STEP, size = Z.fontRow, pad = MONEY_PAD },
 }
 
 function Sell:BuildStrip(page)
@@ -495,7 +498,7 @@ function Sell:BuildStrip(page)
     self.quantityRow, self.quantityBox, self.maxButton = quantity, box, max
 
     local moneyOpts = { box = MONEY_BOX, height = BOX_HEIGHT, coin = MONEY_COIN, coinGap = MONEY_GAP,
-        step = MONEY_STEP, size = Z.fontRow }
+        step = MONEY_STEP, size = Z.fontRow, pad = MONEY_PAD }
 
     -- Price Each:
     local priceRow = Block(strip, L["Price Each:"])
