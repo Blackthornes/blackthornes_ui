@@ -44,8 +44,10 @@ found" when nothing is found.
 - **Privacy.** The repo is public. No person's name, no data site, no other
   addon by name except TomTom, TradeSkillMaster and Auctionator. Nothing
   from the owner's PC (saved variables, paths, keys).
-- **Sounds** ask `ns.Muted()`. **Colors** come from Theme keys. **Lists**
-  are dark glass. **Buttons** come from `Widgets.CreateButton`.
+- **Sounds** ask `ns.Muted()`. **Colors** come from keys in
+  `UI/Theme.lua`, and every piece is drawn by `UI/Glass.lua` (buttons by
+  `Glass.Button`): the smoked glass look, not the five addons' brown and
+  gold.
 - **Big features start switched off.** A change may not alter a player's
   settings or delete an item.
 - **A bug fix has a test** that fails without the fix.
