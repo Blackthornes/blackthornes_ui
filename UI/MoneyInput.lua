@@ -9,8 +9,9 @@
 --   money.OnEnter = function() end           -- Enter in any box
 --
 -- opts (all optional): box (each box's width), height, coin (the coin's
--- size), coinGap (from a box to its coin), step (from one box to the next)
--- and size (the font), for the Sell tab's one strip.
+-- size), coinGap (from a box to its coin), step (from one box to the next),
+-- size (the font) and pad (the room inside each end of a box), for the
+-- Sell tab's one strip.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -35,7 +36,8 @@ function Glass.MoneyInput(parent, opts)
     local after = opts.step and opts.box and (opts.step - opts.box - coinGap - coinSize) or S(14)
     for i, part in ipairs(PARTS) do
         local width = opts.box or part.width
-        local box = Glass.Input(money, { width = width, numeric = true, size = opts.size, height = opts.height })
+        local box = Glass.Input(money, { width = width, numeric = true, size = opts.size, height = opts.height,
+            pad = opts.pad })
         box:SetJustifyH("RIGHT")
         box:SetMaxLetters(part.letters)
         box.part = part

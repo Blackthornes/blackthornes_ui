@@ -8,7 +8,7 @@
 -- asked with the item's place in the bags.
 --
 --   SellBags:Read()          -- { key, itemKey, itemID, name, quality, icon, link, count, location, commodity }
---   SellBags:Find(key)       -- a place in the bags that holds that item now, or nil
+--   SellBags:Find(key[, orLocked])  -- a place in the bags that holds that item now, or nil
 --   SellBags.Key(itemKey)    -- "itemID:level:suffix:pet"
 --------------------------------------------------------------------------------
 
@@ -109,19 +109,44 @@ function Bags:Read()
     return rows
 end
 
---- A place in the bags that holds the item `key` now, or nil.
-function Bags:Find(key)
+-- Is a locked stack of `itemID` truly in use? Only on the cursor, or while
+-- the game's own Sell tab lists several at once. The game's own Sell slot
+-- locks the stack put in it too (a right-click in the bags at the auction
+-- house), but the game lists from that very stack, so that lock never
+-- stops a listing.
+local function InUse(itemID)
+    local cursor = rawget(_G, "GetCursorInfo")
+    if type(cursor) == "function" then
+        local ok, kind, id = pcall(cursor)
+        if ok and kind == "item" and id == itemID then return true end
+    end
+    local multisell = rawget(_G, "AuctionHouseMultisellProgressFrame")
+    if type(multisell) == "table" and type(multisell.IsShown) == "function" then
+        local ok, shown = pcall(multisell.IsShown, multisell)
+        if ok and shown then return true end
+    end
+    return false
+end
+
+--- A place in the bags that holds the item `key` now, or nil. An unlocked
+--- stack first. With `orLocked`, a locked one when no other holds it,
+--- unless it is truly in use (on the cursor, or the game listing several).
+function Bags:Find(key, orLocked)
     local api = Api()
-    local found
+    local found, locked, lockedID
     Each(function(bag, slot, info, loc)
         local itemKey = Call(api, "GetItemKeyFromItem", loc)
         local here = Bags.Key(type(itemKey) == "table" and itemKey or { itemID = info.itemID })
-        if here == key and not info.isLocked then
+        if here ~= key then return end
+        if not info.isLocked then
             found = loc
             return true
         end
+        if not locked then locked, lockedID = loc, info.itemID end
     end)
-    return found
+    if found then return found end
+    if orLocked and locked and not InUse(lockedID) then return locked end
+    return nil
 end
 
 --- The row for the item at bag, slot, from the last read.

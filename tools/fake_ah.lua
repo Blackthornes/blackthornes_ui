@@ -171,7 +171,16 @@ function fake.Install(env)
     title._rect = { 10 + 60, 300 + 540 - 24, 680, 20 }
     title._level = 512
     frame.TitleContainer = title
-    function frame:SetPostItem(location) Note("Game:SetPostItem", location) end
+    -- Its Sell slot locks the stack it holds in the bags, and lets go of the
+    -- one it held before, as retail's item display does (C_Item.LockItem).
+    function frame:SetPostItem(location)
+        Note("Game:SetPostItem", location)
+        local held = ItemAt(fake.gameHeld)
+        if held then held.locked = nil end
+        local item = ItemAt(location)
+        if item then item.locked = true end
+        fake.gameHeld = item and location or nil
+    end
 
     -- The auction house calls.
     local AH = {}

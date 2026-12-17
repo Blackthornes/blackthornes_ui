@@ -1145,7 +1145,8 @@ end
 --- A typing box, sunk into the glass (the new look, 2026-12-15): dark,
 --- with no outline, a shade inside its top and a faint light along its
 --- foot; a gold line along its foot while it has the keyboard.
---- opts: icon ("magnifier"), width, numeric, size (font).
+--- opts: icon ("magnifier"), width, numeric, size (font), pad (the room
+--- inside each end, Z.inputPad when not given).
 function Glass.Input(parent, opts)
     opts = opts or {}
     local box = CreateFrame("EditBox", nil, parent)
@@ -1189,16 +1190,17 @@ function Glass.Input(parent, opts)
     end
     box.focusLine = focus
 
-    local left = Z.inputPad
+    local pad = opts.pad or Z.inputPad
+    local left = pad
     if opts.icon then
         local icon = box:CreateTexture(nil, "ARTWORK")
         icon:SetSize(S(26), S(26))
-        icon:SetPoint("LEFT", box, "LEFT", Z.inputPad, 0)
+        icon:SetPoint("LEFT", box, "LEFT", pad, 0)
         Glass.Art(icon, opts.icon, "label", 0.6)
         box.icon = icon
-        left = Z.inputPad + S(26) + S(12)
+        left = pad + S(26) + S(12)
     end
-    box:SetTextInsets(left, Z.inputPad, 0, 0)
+    box:SetTextInsets(left, pad, 0, 0)
 
     local function Focus(self, on)
         for _, line in ipairs(self.focusLine) do line:SetShown(on) end

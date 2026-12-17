@@ -17,7 +17,8 @@
 -- ConfirmPost call with the same values goes in the same click (the player
 -- already said yes with it). Their answer is not a success flag: the game's
 -- AUCTION_HOUSE_AUCTION_CREATED says it went up. Gear takes copper on
--- Forever and is listed to the copper.
+-- Forever and is listed to the copper. A stack the game's own Sell slot
+-- holds (a right-click in the bags) is locked there, and lists all the same.
 --
 --   AuctionSelling:Pick(row)        -- a row from SellBags
 --   AuctionSelling:Listings()       -- { price, count, mine }
@@ -356,7 +357,10 @@ end
 function Selling:Post()
     if not self:CanPost() then return false end
     local item = self.item
-    local loc = Bags():Find(item.key)
+    -- A stack the game's own Sell slot holds is locked, and still lists (a
+    -- right-click in the bags puts it there). Not while a listing of ours
+    -- is going up: its stack is locked too.
+    local loc = Bags():Find(item.key, not self:Waiting())
     if not loc then return false end
     local api = Api()
     local duration, quantity, price = self:Duration(), self.quantity, self.price
