@@ -36,17 +36,17 @@ local function Selling() return ns.AuctionSelling end
 local function Sell() return ns.AuctionSell end
 
 -- A row, in the mockup's pixels from the rail's left edge.
-Ready.ROW = S(80)               -- a row with one line of name and one of note
+Ready.ROW = Z.rowTwo            -- a row with one line of name and one of note
 local NAME_LINE, NOTE_LINE = S(30), S(26)
-local ICON, ICON_LEFT, ICON_TOP = S(52), S(12), S(14)
-local TEXT_LEFT, NAME_TOP, NOTE_TOP = S(80), S(12), S(48)
+local ICON, ICON_LEFT, ICON_TOP = Z.iconTwo, S(12), S(12)
+local TEXT_LEFT, NAME_TOP, NOTE_TOP = S(72), S(9), S(40)
 local SIDE = S(14)              -- from the rail's right edge to the count
-local COUNT_TOP = S(14)
-local LIST_HEIGHT, LIST_TOP = S(40), S(8)
+local COUNT_TOP = S(11)
+local LIST_HEIGHT, LIST_TOP = Z.rowButton, S(6)
 local LIST_RIGHT = S(64)        -- from the rail's right edge to List's right
 local NAME_GAP = S(14)          -- between the name and List
 local CROSS, CROSS_HIT = S(18), S(36)
-local CROSS_RIGHT, CROSS_MID = S(35), S(28)
+local CROSS_RIGHT, CROSS_MID = S(35), S(24)
 local SKIP_GAP = S(10)
 -- The top row.
 local ROW_LEFT = S(34)

@@ -63,7 +63,7 @@ local GRAPH_LEFT, GRAPH_TOP = S(940), S(8)
 
 -- Listed Now, from its own left edge.
 local LISTED_TOP = S(104)
-local ROW = S(52)
+local ROW = Z.row
 local PRICE_RIGHT = S(354)      -- the heading's right; the coins end 34 short
 local COIN_INSET, COIN_COLUMN = S(34), S(72)
 local COUNT_WIDTH = S(146)
@@ -174,8 +174,8 @@ end
 
 -- A bag row: the icon, the name (wrapping) and the count at the right;
 -- under the name, Tradeskills' value each when it knows one.
-local BAG_ROW, BAG_LINE, BAG_TOP = S(60), S(30), S(15)
-local BAG_TEXT, BAG_COUNT = S(80), S(90)
+local BAG_ROW, BAG_LINE, BAG_TOP = S(50), S(30), S(12)
+local BAG_TEXT, BAG_COUNT = S(70), S(90)
 local BAG_VALUE = S(20)         -- what a value line adds to the row
 
 local function BagNameWidth(width)
@@ -185,7 +185,7 @@ end
 local function MakeBag(row)
     local holder = CreateFrame("Frame", nil, row)
     holder:SetSize(Z.icon, Z.icon)
-    holder:SetPoint("TOPLEFT", row, "TOPLEFT", S(17), -S(9))
+    holder:SetPoint("TOPLEFT", row, "TOPLEFT", S(17), -S(7))
     local icon = holder:CreateTexture(nil, "ARTWORK")
     icon:SetPoint("TOPLEFT", holder, "TOPLEFT", Glass.Pixel(holder), -Glass.Pixel(holder))
     icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -Glass.Pixel(holder), Glass.Pixel(holder))

@@ -102,7 +102,7 @@ end
 
 local function MakeItemRow(row)
     local ts = TS()
-    local remove = Glass.Button(row, "x", { width = S(42), height = S(42), size = Z.fontSmall })
+    local remove = Glass.Button(row, "x", { width = Z.rowButton, height = Z.rowButton, size = Z.fontSmall })
     remove:SetPoint("RIGHT", row, "RIGHT", -Z.rowPad, 0)
     remove:SetScript("OnClick", function()
         local group = Lists:Picked()
@@ -114,7 +114,7 @@ local function MakeItemRow(row)
     Hover(remove, ts:Words("Take this off the list."))
     row.remove = remove
 
-    local search = Glass.Button(row, ts:Words("Search"), { height = S(44), size = Z.fontSmall })
+    local search = Glass.Button(row, ts:Words("Search"), { height = Z.rowButton, size = Z.fontSmall })
     search:SetPoint("RIGHT", remove, "LEFT", -S(12), 0)
     search:SetScript("OnClick", function()
         if row.data then
@@ -125,7 +125,7 @@ local function MakeItemRow(row)
     row.search = search
 
     -- How many you want, a box on your own lists.
-    local want = Glass.Input(row, { numeric = true, width = S(130), height = S(44), size = Z.fontSmall })
+    local want = Glass.Input(row, { numeric = true, width = S(130), height = Z.rowButton, size = Z.fontSmall })
     want:SetJustifyH("RIGHT")
     want:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     want:HookScript("OnEditFocusLost", function(self)
@@ -201,7 +201,7 @@ end
 
 local function MakeSetRow(row)
     local ts = TS()
-    local press = Glass.Button(row, ts:Words("Confirm"), { height = S(44), size = Z.fontSmall })
+    local press = Glass.Button(row, ts:Words("Confirm"), { height = Z.rowButton, size = Z.fontSmall })
     local confirmWidth = press:GetWidth()
     press:SetLabel(ts:Words("Buy"))
     press.fixedWidth = math.max(confirmWidth, press:GetWidth())
@@ -353,6 +353,7 @@ function Lists:Build(page)
 
     local picker = Glass.List(page, {
         noHeading = true,
+        rowHeight = S(54),
         columns = {
             { key = "name", label = "" },
             { key = "count", label = "", width = S(130), align = "RIGHT" },

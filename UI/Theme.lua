@@ -334,10 +334,14 @@ Theme.sizes = {
     shadowDrop = S(22),     -- how far it sits below the panel
 
     -- Lists and controls.
-    row = S(54),
+    row = S(46),            -- a list row with one line of words
+    rowTwo = S(68),         -- a row with a smaller second line under the name
+    rowTwoLift = S(13),     -- the name's rise from that row's middle
+    rowButton = S(36),      -- a button or box inside a one-line row
     heading = S(50),
     rowPad = S(18),
-    icon = S(42),
+    icon = S(36),
+    iconTwo = S(44),        -- the icon on a two-line row
     button = S(52),
     buttonPad = S(28),
     input = S(52),

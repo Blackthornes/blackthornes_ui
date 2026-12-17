@@ -101,7 +101,7 @@ end
 
 local function Columns(kind, withTS)
     local cols = {
-        { key = "name", label = L["Item"], sort = true, y = withTS and S(16) or nil },
+        { key = "name", label = L["Item"], sort = true, y = withTS and Z.rowTwoLift or nil },
         { key = "count", label = L["Count"], width = S(140), align = "RIGHT", sort = true },
         { key = "time", label = L["Time Left"], width = S(220), align = "RIGHT", sort = true },
     }
@@ -149,7 +149,7 @@ local function Fill(row, data)
     end
     if row.detail then
         row.detail:SetText(data.tsDetail or "")
-        row.owner:SetCellY(row, "name", data.tsDetail and S(16) or 0)
+        row.owner:SetCellY(row, "name", data.tsDetail and Z.rowTwoLift or 0)
     end
     cells.bid:SetText(Glass.Coins(data.bid) or "")
     cells.buyout:SetText(Glass.Coins(data.buyout) or "")
@@ -162,7 +162,8 @@ function OwnUI:Build(kind, page)
     tab.ts = ts ~= nil
     local list = Glass.List(page, {
         icon = true,
-        rowHeight = ts and S(88) or nil,
+        rowHeight = ts and Z.rowTwo or nil,
+        iconSize = ts and Z.iconTwo or nil,
         columns = Columns(kind, ts ~= nil),
         make = ts and MakeDetail or nil,
         fill = Fill,

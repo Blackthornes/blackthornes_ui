@@ -9,8 +9,11 @@ local Glass, Theme = ns.Glass, ns.Theme
 local S = Theme.S
 
 local clicked, ended, sorted = nil, 0, nil
+-- The row height is set here, so the counts below stay the same when the
+-- default row size changes.
 local list = Glass.List(UIParent, {
     icon = true,
+    rowHeight = S(54),
     columns = {
         { key = "name", label = "Item", sort = true },
         { key = "count", label = "Count", width = S(110), align = "RIGHT", sort = true },

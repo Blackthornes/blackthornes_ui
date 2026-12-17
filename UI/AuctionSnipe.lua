@@ -88,7 +88,7 @@ end
 
 local function MakeRow(row)
     local ts = TS()
-    local ignore = Glass.Button(row, "x", { width = S(42), height = S(42), size = Z.fontSmall })
+    local ignore = Glass.Button(row, "x", { width = Z.rowButton, height = Z.rowButton, size = Z.fontSmall })
     ignore:SetPoint("RIGHT", row, "RIGHT", -Z.rowPad, 0)
     ignore:SetScript("OnClick", function()
         if row.data then TS():SnipeIgnore(row.data) end
@@ -96,7 +96,7 @@ local function MakeRow(row)
     Hover(ignore, ts:Words("Hides this from Snipe. Restore it in Settings."))
     row.ignore = ignore
 
-    local buy = Glass.Button(row, ts:Words("Buy"), { height = S(48), size = Z.fontSmall })
+    local buy = Glass.Button(row, ts:Words("Buy"), { height = S(40), size = Z.fontSmall })
     buy:SetPoint("RIGHT", ignore, "LEFT", -S(12), 0)
     buy:SetScript("OnClick", function()
         if row.data then TS():SnipeRowBuy(row.data) end
@@ -137,7 +137,7 @@ local function FillRow(row, find)
         qty = qty ~= "" and (qty .. "   " .. scan) or scan
     end
     row.detail:SetText(qty)
-    row.owner:SetCellY(row, "name", qty ~= "" and S(16) or 0)
+    row.owner:SetCellY(row, "name", qty ~= "" and Z.rowTwoLift or 0)
 
     local text, can = ts:SnipeRowState(find)
     row.buy:SetLabel(text)
@@ -291,7 +291,8 @@ function Snipe:Build(page)
 
     local finds = Glass.List(page, {
         icon = true,
-        rowHeight = S(84),
+        iconSize = Z.iconTwo,
+        rowHeight = Z.rowTwo,
         columns = {
             { key = "name", label = ts:Words("Item"), sort = true },
             { key = "average", label = ts:Words("Average"), width = S(250), align = "RIGHT", sort = true },
