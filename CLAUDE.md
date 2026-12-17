@@ -176,7 +176,7 @@ back (`ns.ResetSpots`): `UI/Settings.lua` signs it up through
 - **Made for Forever** (the owner, 2026-12-02): nothing sets Forever's
   content apart as "Forever" or "Forever's own".
 - **The client is WoW: Forever** (`## Interface: 16001`, a retail engine,
-  classic classes). Read client values inside a pcall (dungeons hand out secret
+  classic classes). Read client values inside a pcall (instances hand out secret
   values that raise an error when touched); register events
   through `ns.RegisterEvent`. Never assume an API exists: check with
   `/bui probe` and note it in `docs/FOREVER_API_FINDINGS.md`.
