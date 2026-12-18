@@ -91,11 +91,13 @@ do
 end
 suite.check("available counted", env.Plain(list.rows[4].cells.count._text) == "2,000")
 suite.check("the player's own are marked Yours", env.Plain(list.rows[3].cells.words._text) == "Yours")
-suite.check("quantity starts at the first price", Pane.quantityBox:GetText() == "20")
+suite.check("quantity starts at 1, as the game's window does", Pane.quantityBox:GetText() == "1", Pane.quantityBox:GetText())
 suite.check("the first row is marked", list.rows[1].isPicked and not list.rows[2].isPicked)
 suite.check("its count in gold", ({ list.rows[1].cells.count:GetTextColor() })[3] < 0.7
     and ({ list.rows[2].cells.count:GetTextColor() })[3] > 0.8,
     table.concat({ list.rows[1].cells.count:GetTextColor() }, ",") .. " / " .. table.concat({ list.rows[2].cells.count:GetTextColor() }, ","))
+suite.check("total for one", env.Plain(Pane.total._text) == "3s 49c", env.Plain(Pane.total._text))
+env.Type(Pane.quantityBox, "20")
 suite.check("total for 20", env.Plain(Pane.total._text) == "69s 80c", env.Plain(Pane.total._text))
 local coinSize = tonumber(Pane.total._text:match("coin_%a+:(%d+):"))
 suite.check("Total's coins smaller than its numbers", coinSize and coinSize > 0 and coinSize < Pane.total._fontSize,

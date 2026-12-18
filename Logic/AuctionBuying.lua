@@ -24,7 +24,7 @@
 --   AuctionBuying:Rows()              -- commodity: { price, count, mine, auctionID }
 --                                     -- item: { auctionID, count, bid, minBid, buyout, timeLeft, mine, mineBid, link }
 --   AuctionBuying:SetQuantity(n)      AuctionBuying:Total(n) -> copper, enough
---                                     -- a commodity starts at its first price, or at what
+--                                     -- a commodity starts at 1, or at what
 --                                     -- Tradeskills' list still needs (TS:BuyAmount),
 --                                     -- until the player sets a number
 --   AuctionBuying:BuyNow()            -- first click: the quote; second: buy
@@ -253,10 +253,12 @@ function Buying:OnCommodities(itemID)
     self.rows = ReadCommodities(itemID)
     self.state = "done"
     if self.quantity == 0 then
-        -- Start at the first price, as the game's own window does.
+        -- Start at 1, as the game's own window does, never at the whole
+        -- first row: Buy Now and Confirm without a look buy one. Nothing
+        -- to buy leaves the box empty.
         for _, row in ipairs(self.rows) do
             if not row.mine and Buyable(row) > 0 then
-                self.quantity = Buyable(row)
+                self.quantity = 1
                 break
             end
         end
