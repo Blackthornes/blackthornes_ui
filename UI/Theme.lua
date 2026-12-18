@@ -123,7 +123,9 @@ Theme.colors = {
     barBottom = RGB(20, 21, 23, 0.82),
     barSheen = White(0.07),
     barBase = Black(0.75),      -- the dark line between the glass and the XP line
-    barWords = Hex("#A39D92"),  -- a readout's words; its numbers are white
+    -- A readout's words; its numbers are white. The lighter grey of the
+    -- words in our windows since 2026-12-18 (easier to read).
+    barWords = Hex("#BEB7AA"),
     textShadow = Black(0.8),    -- the soft shadow under the bar's words
     barUnlocked = Hex("#E6BC5C", 0.06),  -- the faint gold wash over the unlocked bar
     barHover = RGB(255, 245, 225, 0.05), -- a readout under the mouse lightens

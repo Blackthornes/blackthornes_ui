@@ -23,6 +23,49 @@ suite.check("the glass is a plain smoke, rgb 40,42,45 at the top",
 suite.check("words are a warm white", Near(C.text[1], 0xF4 / 255) and Near(C.text[3], 0xE8 / 255))
 suite.check("an unknown key is white", select(4, Theme.Unpack("nope")) == 1)
 
+-- Every word 4.5 to 1 against what is behind it (easier to read,
+-- 2026-12-18): the auction house's glass near a list's top, its lighter
+-- stripe, the row under the mouse and the picked row, over a mid grey world;
+-- the bar's words over the bar's lighter top.
+do
+    local function Over(top, alpha, under)
+        return { top[1] * alpha + under[1] * (1 - alpha), top[2] * alpha + under[2] * (1 - alpha),
+            top[3] * alpha + under[3] * (1 - alpha) }
+    end
+    local function Lin(v) return v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+    local function Luma(c) return 0.2126 * Lin(c[1]) + 0.7152 * Lin(c[2]) + 0.0722 * Lin(c[3]) end
+    local function Ratio(a, b)
+        local x, y = Luma(a), Luma(b)
+        if x < y then x, y = y, x end
+        return (x + 0.05) / (y + 0.05)
+    end
+    local world = { 0.5, 0.5, 0.5 }
+    local mid = {}
+    for i = 1, 3 do mid[i] = C.bodyMid[i] + (C.bodyTop[i] - C.bodyMid[i]) * 0.15 end
+    local body = Over(mid, C.bigMidAlpha, world)
+    local stripe = Over(C.rowAlt, C.rowAlt[4], body)
+    local hover = Over(C.rowHover, C.rowHover[4], stripe)
+    local picked = Over(C.rowPickedFrom, C.rowPickedFrom[4], body)
+    local places = { { "the glass", body }, { "the stripe", stripe }, { "the row under the mouse", hover },
+        { "the picked row", picked } }
+    local words = { { "text", C.text }, { "muted", C.muted }, { "tab", C.tab }, { "label", C.label },
+        { "subLabel", C.subLabel }, { "good", C.good }, { "bad", C.bad } }
+    for _, q in ipairs({ 0, 3, 4 }) do
+        words[#words + 1] = { "item quality " .. q, { Theme.QualityColor(q) } }
+    end
+    for _, word in ipairs(words) do
+        local worst, where = math.huge, nil
+        for _, place in ipairs(places) do
+            local ratio = Ratio(word[2], place[2])
+            if ratio < worst then worst, where = ratio, place[1] end
+        end
+        suite.check(("%s reads at %.2f to 1 at worst (%s)"):format(word[1], worst, where), worst >= 4.5, worst)
+    end
+    local bar = Over(C.barTop, C.barTop[4], world)
+    suite.check("the bar's words read at 4.5 to 1 on its lighter top", Ratio(C.barWords, bar) >= 4.5,
+        Ratio(C.barWords, bar))
+end
+
 -- One screen pixel.
 _G.GetPhysicalScreenSize = function() error("no") end
 suite.check("a pixel is 1 unit when the client can't say", Glass.Pixel(UIParent) == 1)
