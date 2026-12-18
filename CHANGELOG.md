@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.7.3
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Grey words and red numbers are easier to read, on the bar and in the auction house.
+- **Fix.** Grey, blue and purple item names in the auction house lists are easier to read.
+- **Fix.** Words on the picked row and on the row under the mouse are easier to read.
+
 ## 1.7.2
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
