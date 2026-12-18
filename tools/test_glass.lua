@@ -46,8 +46,9 @@ do
     local stripe = Over(C.rowAlt, C.rowAlt[4], body)
     local hover = Over(C.rowHover, C.rowHover[4], stripe)
     local picked = Over(C.rowPickedFrom, C.rowPickedFrom[4], body)
+    local pickedStripe = Over(C.rowPickedFrom, C.rowPickedFrom[4], stripe)
     local places = { { "the glass", body }, { "the stripe", stripe }, { "the row under the mouse", hover },
-        { "the picked row", picked } }
+        { "the picked row", picked }, { "the picked row on a stripe", pickedStripe } }
     local words = { { "text", C.text }, { "muted", C.muted }, { "tab", C.tab }, { "label", C.label },
         { "subLabel", C.subLabel }, { "good", C.good }, { "bad", C.bad } }
     for _, q in ipairs({ 0, 3, 4 }) do
