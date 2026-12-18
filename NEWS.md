@@ -21,6 +21,11 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.7.2
+
+Fixes and changes:
+- On the Buy tab, a material you pick starts at a quantity of 1, as the game's own window does.
+
 ## 1.7.1
 
 Fixes and changes:
