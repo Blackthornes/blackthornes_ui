@@ -130,7 +130,7 @@ local function Widget(key)
     local hover = widget:CreateTexture(nil, "BACKGROUND")
     hover:SetPoint("TOPLEFT", widget, "TOPLEFT", 0, 0)
     hover:SetPoint("BOTTOMRIGHT", widget, "BOTTOMRIGHT", 0, Z.bar - Z.barBody)
-    Glass.Fill(hover, "rowHover")
+    Glass.Fill(hover, "barHover")
     hover:Hide()
     widget.hover = hover
     -- A big readout's words are lifted to sit on the same line as the

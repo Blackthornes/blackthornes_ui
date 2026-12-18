@@ -33,10 +33,11 @@ local function ItemInfo(itemID)
     return name, quality, icon
 end
 
+-- The game's quality color, poor, rare and epic a lighter shade on the
+-- glass (Theme.QualityColor).
 local function QualityColor(quality)
-    local colors = rawget(_G, "ITEM_QUALITY_COLORS")
-    local color = type(colors) == "table" and quality and colors[quality]
-    if type(color) == "table" and color.r then return color.r, color.g, color.b end
+    local r, g, b = Theme.QualityColor(quality)
+    if r then return r, g, b end
     return Theme.Unpack("text")
 end
 

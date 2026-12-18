@@ -52,10 +52,12 @@ Theme.colors = {
     -- The glass body (the new look, 2026-12-15): a neutral smoke, so the
     -- gold reads as metal set in it, lighter at the top. A top-to-bottom
     -- gradient through a middle stop at 45%, with a light band at the top
-    -- (lightBand to lightBandMid over bandTall, gone by bandFade).
-    bodyTop = RGB(46, 48, 52),
-    bodyMid = RGB(22, 23, 26),
-    bodyBottom = RGB(13, 14, 16),
+    -- (lightBand to lightBandMid over bandTall, gone by bandFade). A darker
+    -- smoke since 2026-12-18 (easier to read), the same as the five addons'
+    -- glass look.
+    bodyTop = RGB(40, 42, 45),
+    bodyMid = RGB(15, 16, 18),
+    bodyBottom = RGB(12, 13, 15),
     -- Panels and drop-downs; big windows (the auction house) are less
     -- see-through so their words stay easy to read.
     bodyAlpha = 0.88,
@@ -97,13 +99,15 @@ Theme.colors = {
     accent = Hex("#E6BC5C"),    -- gold
     accentHi = Hex("#FFE2A0"),  -- bright gold: picked tabs, the main button's words
 
-    text = Hex("#ECE7DE"),      -- values
-    muted = Hex("#9C968B"),     -- second words
+    -- Words (2026-12-18, easier to read): every one 4.5 to 1 or more
+    -- against the glass behind it, the five addons' glass values.
+    text = Hex("#F4F0E8"),      -- values
+    muted = Hex("#BEB7AA"),     -- second words
     label = Hex("#CDC6BA"),     -- form labels and the category list
     subLabel = Hex("#B3AC9F"),  -- subcategories
-    tab = Hex("#9C968B"),       -- a tab not picked
+    tab = Hex("#BEB7AA"),       -- a tab not picked
     good = Hex("#5FD68A"),
-    bad = Hex("#FF6B5E"),
+    bad = Hex("#FF7C6E"),
     warn = Hex("#FFB25C"),      -- a hold or a wait (Tradeskills' notes)
     waiting = Hex("#E0B25E"),   -- "Waiting" under a row
 
@@ -119,9 +123,12 @@ Theme.colors = {
     barBottom = RGB(20, 21, 23, 0.82),
     barSheen = White(0.07),
     barBase = Black(0.75),      -- the dark line between the glass and the XP line
-    barWords = Hex("#A39D92"),  -- a readout's words; its numbers are white
+    -- A readout's words; its numbers are white. The lighter grey of the
+    -- words in our windows since 2026-12-18 (easier to read).
+    barWords = Hex("#BEB7AA"),
     textShadow = Black(0.8),    -- the soft shadow under the bar's words
     barUnlocked = Hex("#E6BC5C", 0.06),  -- the faint gold wash over the unlocked bar
+    barHover = RGB(255, 245, 225, 0.05), -- a readout under the mouse lightens
     xpBack = White(0.06),
     xpTrack = Black(0.62),
     -- Earned XP, and the short line under a readout whose window is open:
@@ -140,15 +147,17 @@ Theme.colors = {
     emblemRimLow = Hex("#E7CD92"),
 
     -- Lists. Rows lie on the glass: every other one a touch lighter, a
-    -- dark line under each; the one under the mouse only lighter; the
-    -- picked one a bronze wash with a gold left edge.
-    rowAlt = RGB(255, 245, 225, 0.022),
+    -- dark line under each; the one under the mouse one near-solid shade
+    -- in place of its stripe; the picked one a bronze wash with a gold left
+    -- edge. The stripe, the shade and a softer wash since 2026-12-18
+    -- (easier to read), as in the five addons' glass look.
+    rowAlt = RGB(255, 245, 225, 0.06),
     rowLine = Black(0.32),
-    rowHover = RGB(255, 245, 225, 0.05),
+    rowHover = RGB(43, 44, 46, 0.95),
     rowHoverEdge = { 230 / 255, 188 / 255, 92 / 255, 0.35 },
-    rowPickedFrom = RGB(122, 90, 46, 0.46),
-    rowPickedMid = RGB(122, 90, 46, 0.22),
-    rowPickedTo = RGB(122, 90, 46, 0.12),
+    rowPickedFrom = RGB(122, 90, 46, 0.31),
+    rowPickedMid = RGB(122, 90, 46, 0.15),
+    rowPickedTo = RGB(122, 90, 46, 0.08),
     rowPickedShine = RGB(255, 226, 160, 0.12),
     rowPickedShade = Black(0.35),
     pickedEdgeTop = Hex("#F2D48C"),
@@ -242,6 +251,28 @@ Theme.colors = {
 
     disabled = { 0.55, 0.58, 0.62, 1 },
 }
+
+-- Item names in poor grey, rare blue and epic purple take a lighter shade
+-- on the glass (2026-12-18, easier to read), as in the five addons' glass
+-- look. Game tooltips keep the game's colors.
+Theme.QUALITY = {
+    [0] = RGB(168, 168, 168),
+    [3] = RGB(85, 164, 255),
+    [4] = RGB(196, 136, 255),
+}
+
+--- An item name's color for `quality` on the glass: r, g, b, or nil when
+--- the quality isn't known or the game has no color for it.
+function Theme.QualityColor(quality)
+    local ok, q = pcall(function() return quality + 0 end)
+    if not (ok and type(q) == "number") then return nil end
+    local lift = Theme.QUALITY[q]
+    if lift then return lift[1], lift[2], lift[3] end
+    local colors = rawget(_G, "ITEM_QUALITY_COLORS")
+    local color = type(colors) == "table" and colors[q]
+    if type(color) == "table" and type(color.r) == "number" then return color.r, color.g, color.b end
+    return nil
+end
 
 Theme.sizes = {
     -- Words, in game font sizes.
