@@ -136,7 +136,7 @@ env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2770)
 suite.check("held to the list's Most I'll Pay", Buying.quantity == 5, Buying.quantity)
 maxPay[2770] = 90
 env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2770)
-suite.check("none that cheap: the first price stays", Buying.quantity == 5, Buying.quantity)
+suite.check("none that cheap: the number stays", Buying.quantity == 5, Buying.quantity)
 maxPay[2770] = nil
 
 -- A number typed is never written over.
@@ -165,15 +165,24 @@ fake.browse = { Row(2770, 55, 100) }
 env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 env.RunTimers(0.2)
 env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2770)
-suite.check("with Tradeskills' fill off, the first price", Buying.quantity == 5, Buying.quantity)
+suite.check("with Tradeskills' fill off, starts at 1", Buying.quantity == 1, Buying.quantity)
 config.fillBuyQuantity = nil
+
+-- A new search with none at the list's Most I'll Pay: 1, as the game's box stays.
+maxPay[2770] = 90
+ts.UI:SearchAuctionHouse(2770, 12)
+env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+env.RunTimers(0.2)
+env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2770)
+suite.check("none that cheap on a new search: starts at 1", Buying.quantity == 1, Buying.quantity)
+maxPay[2770] = nil
 
 -- A search with no count fills nothing.
 ts.UI:SearchAuctionHouse(2770)
 env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 env.RunTimers(0.2)
 env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2770)
-suite.check("a plain Alt-click starts at the first price", Buying.quantity == 5, Buying.quantity)
+suite.check("a plain Alt-click starts at 1", Buying.quantity == 1, Buying.quantity)
 
 --------------------------------------------------------------------------------
 -- Someone else's search is not taken
