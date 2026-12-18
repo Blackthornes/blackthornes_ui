@@ -21,6 +21,13 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.7.3
+
+Fixes and changes:
+- Grey words and red numbers are easier to read, on the bar and in the auction house.
+- Grey, blue and purple item names in the auction house lists are easier to read.
+- Words on the picked row and on the row under the mouse are easier to read.
+
 ## 1.7.2
 
 Fixes and changes:
