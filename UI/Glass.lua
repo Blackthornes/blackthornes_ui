@@ -226,12 +226,12 @@ function Glass.IconEdges(holder)
     end
     function edge:SetQuality(quality)
         if not self.outer then self.outer = OuterLines(holder, Glass.Px(holder, 2)) end
-        local colors = rawget(_G, "ITEM_QUALITY_COLORS")
-        local c = type(quality) == "number" and quality >= 2 and type(colors) == "table" and colors[quality]
+        local cr, cg, cb
+        if type(quality) == "number" and quality >= 2 then cr, cg, cb = Theme.QualityColor(quality) end
         local thick = Glass.Px(holder, 2)
         for side, line in pairs(self.lines) do
-            if type(c) == "table" and c.r then
-                line:SetColorTexture(c.r, c.g, c.b, 0.7)
+            if cr then
+                line:SetColorTexture(cr, cg, cb, 0.7)
             elseif quality == 0 then
                 line:SetColorTexture(0.62, 0.62, 0.62, 0.55)
             else

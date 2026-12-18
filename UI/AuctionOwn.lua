@@ -47,10 +47,11 @@ local function TimeLeft(band)
     return type(words) == "string" and words or ""
 end
 
+-- The game's quality color, poor, rare and epic a lighter shade on the
+-- glass (Theme.QualityColor).
 local function QualityColor(quality)
-    local colors = rawget(_G, "ITEM_QUALITY_COLORS")
-    local c = type(colors) == "table" and colors[quality or 1]
-    if type(c) == "table" and c.r then return c.r, c.g, c.b end
+    local r, g, b = Theme.QualityColor(quality or 1)
+    if r then return r, g, b end
     return Theme.Unpack("text")
 end
 

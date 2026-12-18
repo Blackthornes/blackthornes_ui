@@ -622,9 +622,8 @@ function Pane:Draw()
     self.icon:SetTexture(item.icon)
     self.iconEdge:SetQuality(item.quality)
     self.name:SetText(item.name or "")
-    local colors = rawget(_G, "ITEM_QUALITY_COLORS")
-    local c = type(colors) == "table" and colors[item.quality or 1]
-    if type(c) == "table" and c.r then self.name:SetTextColor(c.r, c.g, c.b) else self.name:SetTextColor(Theme.Unpack("text")) end
+    local r, g, b = Theme.QualityColor(item.quality or 1)
+    if r then self.name:SetTextColor(r, g, b) else self.name:SetTextColor(Theme.Unpack("text")) end
     self:DrawValue()
     self:DrawLine()
     if item.commodity then self:DrawCommodity() else self:DrawItem() end

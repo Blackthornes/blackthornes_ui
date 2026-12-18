@@ -18,9 +18,9 @@ suite.check("gold is #E6BC5C", Near(C.accent[1], 0xE6 / 255) and Near(C.accent[2
 suite.check("bright gold is #FFE2A0", Near(C.accentHi[2], 0xE2 / 255) and Near(C.accentHi[3], 0xA0 / 255))
 suite.check("panels are 88% glass", C.bodyAlpha == 0.88)
 suite.check("big windows are 93% at the top and 95% at the foot", C.bigAlpha == 0.93 and C.bigBottomAlpha == 0.95)
-suite.check("the glass is a plain smoke, rgb 46,48,52 at the top",
-    Near(C.bodyTop[1], 46 / 255) and Near(C.bodyTop[2], 48 / 255) and Near(C.bodyTop[3], 52 / 255))
-suite.check("words are a warm white", Near(C.text[1], 0xEC / 255) and Near(C.text[3], 0xDE / 255))
+suite.check("the glass is a plain smoke, rgb 40,42,45 at the top",
+    Near(C.bodyTop[1], 40 / 255) and Near(C.bodyTop[2], 42 / 255) and Near(C.bodyTop[3], 45 / 255))
+suite.check("words are a warm white", Near(C.text[1], 0xF4 / 255) and Near(C.text[3], 0xE8 / 255))
 suite.check("an unknown key is white", select(4, Theme.Unpack("nope")) == 1)
 
 -- One screen pixel.
