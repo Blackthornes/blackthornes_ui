@@ -26,7 +26,7 @@ local L = ns.L
 -- section changes this line too, and tools/check_release.py refuses a tag it
 -- does not match. Played straight from the repository there is no packager
 -- to fill in the TOC's version, so this is the one shown.
-ns.RELEASED_VERSION = "1.7.3"
+ns.RELEASED_VERSION = "1.7.4"
 
 --- A TOC field of this addon, or nil. Never raises.
 local function GetMeta(field)

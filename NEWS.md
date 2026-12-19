@@ -21,6 +21,11 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.7.4
+
+Fixes and changes:
+- Words in the auction house, Settings and menus have the same soft shadow as in the other five addons.
+
 ## 1.7.3
 
 Fixes and changes:
