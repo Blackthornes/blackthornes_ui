@@ -69,6 +69,8 @@ Buy.localSort = nil
 Buy.category = nil
 Buy.favoritesPicked = false
 Buy.upgradesOnly = false
+-- The list reads Searching (Redraw), with the gold line under it.
+Buy.searching = false
 
 local function Window() return ns.AuctionWindow end
 
@@ -215,7 +217,19 @@ function Buy:Redraw()
     local state = Search:State()
     -- While a search waits, the old rows aren't shown: nothing is asked.
     local asking = upgrades and state ~= "waiting" and Upgrades:Ask(unknown)
-    if state == "waiting" or (asking and #rows == 0) then
+    -- Upgrades Only can leave the list short: the rest of the search is
+    -- asked for, one page at a time, while the rows still fit.
+    -- An ask the game never answered isn't sent again by itself.
+    if upgrades and state == "done" and not asking and not Search.moreLost
+        and #rows < math.max(1, list.visible or 0) then
+        Search:More()
+    end
+    -- Rows not judged yet (being asked, or a name or the item still on its
+    -- way) or more of the search on its way: still a search, not "Nothing
+    -- found." yet.
+    local judging = upgrades and state == "done" and (asking or #unknown > 0 or Search.askingMore == true)
+    self.searching = state == "waiting" or (judging and #rows == 0)
+    if self.searching then
         list.emptyText = L["Searching"]
     elseif state == "done" and #rows == 0 and covered > 0 then
         list.emptyText = ts:Words("That's everything on the list.")
@@ -227,11 +241,6 @@ function Buy:Redraw()
     list:SetData(state == "waiting" and {} or rows)
     self:DrawNote()
     if pickedGone then self:Pick(nil) end
-    -- Upgrades Only can leave the list short: the rest of the search is
-    -- asked for, one page at a time, while the rows still fit.
-    if upgrades and state == "done" and not asking and #rows < math.max(1, list.visible or 0) then
-        Search:More()
-    end
     -- A shopping list's Search: its item opens in the pane once it is found.
     if self.autoPick and state == "done" then
         local want = self.autoPick
@@ -308,7 +317,7 @@ function Buy:DrawNote()
     else
         note:SetPoint("TOPRIGHT", self.page, "TOPLEFT", RESULTS_RIGHT, -NOTE_TOP)
     end
-    local searching = note:IsShown() and Search:State() == "waiting"
+    local searching = note:IsShown() and self.searching == true
     self.glint:SetShown(searching)
     if searching then
         self.glint:ClearAllPoints()
