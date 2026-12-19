@@ -2,7 +2,10 @@
 -- names or items are still loading, or more of the search being asked for,
 -- read Searching, never "Nothing found.", and the gold line under it shows
 -- as for any search. An item the game never loads stops being asked after
--- a few tries, so the list doesn't draw itself over and over.
+-- a few tries, so the list doesn't draw itself over and over. An ask for
+-- more the game loses twice settles, one replaced at the gate by a newer
+-- one doesn't count as lost, and rows that never hear from the game are
+-- waited for a few seconds, never for good.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")
@@ -164,5 +167,56 @@ suite.check("many suffixes of one item: all still wait for it", (function()
 end)())
 suite.check("many suffixes of one item: Searching", Note() == "Searching", Note())
 fake.unloaded[6004] = nil
+
+--------------------------------------------------------------------------------
+-- An ask for more replaced at the gate by a newer one isn't counted as lost.
+--------------------------------------------------------------------------------
+
+fake.info[6006] = { name = "Harbinger Gloves", quality = 2, icon = 1, commodity = false, vendor = 50 }
+fake.info[6007] = { name = "Harbinger Belt", quality = 2, icon = 1, commodity = false, vendor = 50 }
+local gate = ns.Gate()
+asks = fake.Count("RequestMoreBrowseResults")
+SearchFor({ Row(6006) }, false)
+Wait(2)
+suite.check("replaced: the first ask for more went", fake.Count("RequestMoreBrowseResults") == asks + 1,
+    fake.Count("RequestMoreBrowseResults") - asks)
+-- No answer: it is asked once more, and that ask waits at the gate.
+gate:Yield(30)
+Wait(7)
+-- The first ask's answer comes late: no upgrade, and still more to come.
+fake.browse = { Row(6006), Row(6007) }
+env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED")
+env.RunTimers(0.5)
+suite.check("replaced: still asking for more", Search.askingMore == true and not Search.moreLost)
+suite.check("replaced: still Searching", Note() == "Searching", Note())
+gate.standDownUntil = 0
+Wait(2)
+suite.check("replaced: only the newest ask went", fake.Count("RequestMoreBrowseResults") == asks + 2,
+    fake.Count("RequestMoreBrowseResults") - asks)
+fake.browseFull = true
+env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED")
+env.RunTimers(0.5)
+suite.check("replaced: then Nothing found.", Note() == "Nothing found.", Note())
+
+--------------------------------------------------------------------------------
+-- A name or an item that never comes: Searching a few seconds, then
+-- Nothing found.; a name that comes late still shows its row.
+--------------------------------------------------------------------------------
+
+fake.info[6008] = { name = "Harbinger Cloak", quality = 2, icon = 1, commodity = false, vendor = 50 }
+fake.unloaded[6007] = true          -- the game never says it loaded
+fake.unknownNames[6008] = true      -- its name never comes
+UPGRADES[6008] = true
+SearchFor({ Row(6007), Row(6008) })
+env.RunTimers(0.5)
+suite.check("never comes: Searching at first", Note() == "Searching", Note())
+Wait(Buy.JUDGE_WAIT + 1)
+suite.check("never comes: Nothing found. after a few seconds", Note() == "Nothing found.", Note())
+suite.check("never comes: no gold line then", not Buy.glint:IsShown())
+fake.unknownNames = {}
+env.Fire("ITEM_KEY_ITEM_INFO_RECEIVED", 6008)
+env.RunTimers(0.5)
+suite.check("a name that comes late still shows its upgrade", Names(Buy.results) == "Harbinger Cloak", Names(Buy.results))
+fake.unloaded[6007] = nil
 
 suite.done()

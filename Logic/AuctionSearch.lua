@@ -293,6 +293,10 @@ function Search:More()
     if not self.ours or self.state ~= "done" or self.askingMore then return false end
     if Call("HasFullBrowseResults") ~= false then return false end
     local token = self.token
+    -- This ask: a newer one replaces it at the gate, and only the newest
+    -- may say none is on its way.
+    local ask = {}
+    self.moreAsk = ask
     self.askingMore = true
     self.moreSent = nil
     ns.Gate():Request({
@@ -301,7 +305,7 @@ function Search:More()
         priority = Priority("normal"),
         send = function()
             if token ~= Search.token or not Search.ours then
-                Search.askingMore = false
+                if Search.moreAsk == ask then Search.askingMore = false end
                 return true
             end
             local api = Api()
@@ -314,6 +318,8 @@ function Search:More()
             return true
         end,
         onGiveUp = function()
+            -- Replaced by a newer ask, or a new search went out: that one stands.
+            if Search.moreAsk ~= ask or token ~= Search.token then return end
             Search.askingMore, Search.moreLost = false, true
             Tell("more")
         end,

@@ -72,6 +72,10 @@ Buy.upgradesOnly = false
 -- The list reads Searching (Redraw), with the gold line under it.
 Buy.searching = false
 
+-- Seconds Upgrades Only waits, once nothing is being asked, for rows whose
+-- name or item hasn't come, before it says what it has.
+Buy.JUDGE_WAIT = 5
+
 local function Window() return ns.AuctionWindow end
 
 -- A value from the game's Enum tables, or nil.
@@ -226,8 +230,15 @@ function Buy:Redraw()
     end
     -- Rows not judged yet (being asked, or a name or the item still on its
     -- way) or more of the search on its way: still a search, not "Nothing
-    -- found." yet.
-    local judging = upgrades and state == "done" and (asking or #unknown > 0 or Search.askingMore == true)
+    -- found." yet. Rows only waiting for the game are waited for a few
+    -- seconds a page of answers (JUDGE_WAIT), so the list can't read
+    -- Searching for good.
+    local more = Search.askingMore == true
+    local coming = #unknown > 0 and self.judgedFor ~= Buy.JudgeStamp()
+    if upgrades and state == "done" and #rows == 0 and coming and not asking and not more then
+        self:WaitForJudging()
+    end
+    local judging = upgrades and state == "done" and (asking or more or coming)
     self.searching = state == "waiting" or (judging and #rows == 0)
     if self.searching then
         list.emptyText = L["Searching"]
@@ -249,6 +260,30 @@ function Buy:Redraw()
             if row.itemID == want then self:Pick(row) break end
         end
     end
+end
+
+-- The search and how many rows it has: a new page of answers is waited
+-- for afresh.
+function Buy.JudgeStamp()
+    return tostring(Search.token) .. ":" .. #(Search:Results() or {})
+end
+
+--- Upgrades Only has rows waiting only for the game: once JUDGE_WAIT has
+--- gone by on these answers, the list says what it has.
+function Buy:WaitForJudging()
+    local stamp = Buy.JudgeStamp()
+    if self.judgeWaitFor == stamp then return end
+    self.judgeWaitFor = stamp
+    local timer = rawget(_G, "C_Timer")
+    if not (type(timer) == "table" and type(timer.After) == "function") then
+        self.judgedFor = stamp
+        return
+    end
+    timer.After(Buy.JUDGE_WAIT, function()
+        if Buy.JudgeStamp() ~= stamp then return end
+        Buy.judgedFor = stamp
+        if Buy:UpgradesShown() and Window():Showing("buy") then Buy:Redraw() end
+    end)
 end
 
 --- Searches for exactly these items on Buy (a shopping list's Search and
