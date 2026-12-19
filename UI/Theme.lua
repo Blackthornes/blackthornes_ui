@@ -127,6 +127,8 @@ Theme.colors = {
     -- words in our windows since 2026-12-18 (easier to read).
     barWords = Hex("#BEB7AA"),
     textShadow = Black(0.8),    -- the soft shadow under the bar's words
+    wordShadow = Black(0.6),    -- the shadow under every word on the glass
+    wordShadowGold = Black(0.7), -- and under gold words
     barUnlocked = Hex("#E6BC5C", 0.06),  -- the faint gold wash over the unlocked bar
     barHover = RGB(255, 245, 225, 0.05), -- a readout under the mouse lightens
     xpBack = White(0.06),

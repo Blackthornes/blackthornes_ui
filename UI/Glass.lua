@@ -170,18 +170,17 @@ function Glass.Art(texture, name, key, alpha)
     return texture
 end
 
--- Every word on the glass has a soft shadow one pixel down and right, a
--- little firmer under gold words: the same as the five addons' glass look
--- (their UI/GlassLook.lua, FILE_VERSION 18).
-Glass.WORD_SHADOW = 0.6
-Glass.WORD_SHADOW_GOLD = 0.7
+-- Every word on the glass has a soft shadow one pixel down and right
+-- (`wordShadow`), a little firmer under gold words (`wordShadowGold`): the
+-- same as the five addons' glass look (their UI/GlassLook.lua, FILE_VERSION
+-- 18).
 Glass.GOLD_WORDS = { accent = true, accentHi = true, gold = true, goldLight = true }
 
 --- Give `fs` the word shadow for words in `colorKey`.
 function Glass.Shade(fs, colorKey)
     if type(fs) ~= "table" then return fs end
-    local a = Glass.GOLD_WORDS[colorKey] and Glass.WORD_SHADOW_GOLD or Glass.WORD_SHADOW
-    pcall(fs.SetShadowColor, fs, 0, 0, 0, a)
+    local r, g, b, a = Color(Glass.GOLD_WORDS[colorKey] and "wordShadowGold" or "wordShadow")
+    pcall(fs.SetShadowColor, fs, r, g, b, a)
     pcall(fs.SetShadowOffset, fs, 1, -1)
     return fs
 end

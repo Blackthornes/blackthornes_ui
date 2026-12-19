@@ -373,7 +373,7 @@ do
     suite.check("words with no color named have it too", plain._shadow and plain._shadow[4] == 0.6)
     local gold = Glass.Text(parent, nil, "accent")
     suite.check("gold words have a firmer one", gold._shadow and gold._shadow[4] == 0.7)
-    suite.check("the five addons' strengths", Glass.WORD_SHADOW == 0.6 and Glass.WORD_SHADOW_GOLD == 0.7)
+    suite.check("the five addons' strengths", C.wordShadow[4] == 0.6 and C.wordShadowGold[4] == 0.7)
 end
 
 suite.done()
