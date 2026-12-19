@@ -356,4 +356,24 @@ suite.near("a thin line's glow is faint", glow[1]._vertex[4], 3 / (5 * math.sqrt
 local thick = Glass.LineGlow(holder, thin, "accent", 5, "ARTWORK", 0, 40)
 suite.near("a wide line's glow tops out at the color", thick[1]._vertex[4], 1, 0.001)
 
+-- Every word on the glass has the five addons' word shadow: 0.6, a little
+-- firmer (0.7) under gold words, one pixel down and right.
+do
+    local parent = CreateFrame("Frame", nil, UIParent)
+    parent.CreateFontString = function()
+        local fs = env.Stub and env.Stub() or CreateFrame("Frame")
+        fs.SetShadowColor = function(self, r, g, b, a) self._shadow = { r, g, b, a } end
+        fs.SetShadowOffset = function(self, x, y) self._offset = { x, y } end
+        return fs
+    end
+    local words = Glass.Text(parent, nil, "muted")
+    suite.check("a word has a soft shadow down and right", words._shadow and words._shadow[4] == 0.6
+        and words._offset[1] == 1 and words._offset[2] == -1)
+    local plain = Glass.Text(parent)
+    suite.check("words with no color named have it too", plain._shadow and plain._shadow[4] == 0.6)
+    local gold = Glass.Text(parent, nil, "accent")
+    suite.check("gold words have a firmer one", gold._shadow and gold._shadow[4] == 0.7)
+    suite.check("the five addons' strengths", C.wordShadow[4] == 0.6 and C.wordShadowGold[4] == 0.7)
+end
+
 suite.done()

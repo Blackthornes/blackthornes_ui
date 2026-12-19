@@ -170,12 +170,28 @@ function Glass.Art(texture, name, key, alpha)
     return texture
 end
 
---- A font string in the game's font.
+-- Every word on the glass has a soft shadow one pixel down and right
+-- (`wordShadow`), a little firmer under gold words (`wordShadowGold`): the
+-- same as the five addons' glass look (their UI/GlassLook.lua, FILE_VERSION
+-- 18).
+Glass.GOLD_WORDS = { accent = true, accentHi = true, gold = true, goldLight = true }
+
+--- Give `fs` the word shadow for words in `colorKey`.
+function Glass.Shade(fs, colorKey)
+    if type(fs) ~= "table" then return fs end
+    local r, g, b, a = Color(Glass.GOLD_WORDS[colorKey] and "wordShadowGold" or "wordShadow")
+    pcall(fs.SetShadowColor, fs, r, g, b, a)
+    pcall(fs.SetShadowOffset, fs, 1, -1)
+    return fs
+end
+
+--- A font string in the game's font, with the word shadow.
 function Glass.Text(parent, size, colorKey, layer)
     local fs = parent:CreateFontString(nil, layer or "OVERLAY")
     Theme.Font(fs, size or Z.font, colorKey or "text")
     fs:SetJustifyH("LEFT")
     fs:SetWordWrap(false)
+    Glass.Shade(fs, colorKey or "text")
     return fs
 end
 
@@ -1215,6 +1231,7 @@ function Glass.Input(parent, opts)
     box:EnableMouse(true)
     pcall(box.SetFont, box, Theme.FontPath(), opts.size or Z.fontButton, "")
     box:SetTextColor(Color("text"))
+    Glass.Shade(box, "text")
     if opts.numeric then box:SetNumeric(true) end
 
     local well = box:CreateTexture(nil, "BACKGROUND", nil, 0)
