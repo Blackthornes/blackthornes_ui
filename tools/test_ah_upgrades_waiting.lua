@@ -248,4 +248,25 @@ suite.check("taken: Searching ends", Note() == "Nothing found." and not Search.a
 suite.check("taken: no gold line", not Buy.glint:IsShown())
 fake.browseFull = true
 
+--------------------------------------------------------------------------------
+-- Rows on screen and more the game never sends: asked twice, never again
+-- (the list's end would ask on every redraw), with Upgrades Only on or off.
+--------------------------------------------------------------------------------
+
+for _, on in ipairs({ true, false }) do
+    if Buy.upgradesOnly ~= on then
+        Click(Buy.filterButton)
+        Click(Buy.upgradesSwitch)
+        Click(Buy.filterButton)
+    end
+    local label = on and "on" or "off"
+    asks = fake.Count("RequestMoreBrowseResults")
+    SearchFor({ Row(6001), Row(6002) }, false)
+    Wait(120)
+    suite.check(label .. ", rows shown: a lost ask for more is asked twice, never again",
+        fake.Count("RequestMoreBrowseResults") - asks == 2, fake.Count("RequestMoreBrowseResults") - asks)
+    suite.check(label .. ", rows shown: the rows stay", #Buy.results.data > 0, #Buy.results.data)
+    fake.browseFull = true
+end
+
 suite.done()

@@ -290,7 +290,9 @@ end
 --- The rest of our results, once, while the game says there are more. An
 --- ask with no answer, or one the game dropped, is asked once more.
 function Search:More()
-    if not self.ours or self.state ~= "done" or self.askingMore then return false end
+    -- After an ask the game lost twice, nothing asks for more until an
+    -- answer or a new search (a redraw or the list's end would ask again).
+    if not self.ours or self.state ~= "done" or self.askingMore or self.moreLost then return false end
     if Call("HasFullBrowseResults") ~= false then return false end
     local token = self.token
     -- This ask: a newer one replaces it at the gate, and only the newest

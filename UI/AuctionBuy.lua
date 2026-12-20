@@ -223,9 +223,7 @@ function Buy:Redraw()
     local asking = upgrades and state ~= "waiting" and Upgrades:Ask(unknown)
     -- Upgrades Only can leave the list short: the rest of the search is
     -- asked for, one page at a time, while the rows still fit.
-    -- An ask the game never answered isn't sent again by itself.
-    if upgrades and state == "done" and not asking and not Search.moreLost
-        and #rows < math.max(1, list.visible or 0) then
+    if upgrades and state == "done" and not asking and #rows < math.max(1, list.visible or 0) then
         Search:More()
     end
     -- Rows not judged yet (being asked, or a name or the item still on its
