@@ -15,7 +15,9 @@
 --
 -- Answers are kept by item and suffix, and forgotten when one could change:
 -- gear put on or taken off, a level, talents, the auction house closing.
--- An item the game hasn't loaded is asked once it has. A long list is asked
+-- An item the game hasn't loaded is asked once it has; one the game can't
+-- find, or that loads with no name a few times over, is left out, so the
+-- list never draws itself over and over (as ns.WaitForItem). A long list is asked
 -- a few dozen rows a frame, so no frame stalls, and the Buy tab is told
 -- once the answers are in (BuyUpgrades.OnChange).
 --
@@ -34,9 +36,13 @@ local Upgrades = ns.NewModule("BuyUpgrades")
 -- Rows asked in one frame.
 Upgrades.PER_FRAME = 30
 
+-- Times an item may come back unloaded before it is left out.
+Upgrades.MOST_TRIES = 3
+
 local known = {}        -- [key] = true or false
 local untold = {}       -- [key] = true: a suffix Tradeskills hasn't seen
 local loading = {}      -- [itemID] = { [key] = true }: waits for the game
+local tries = {}        -- [itemID] = times it was asked and wasn't loaded
 local queue, head = {}, 1
 local queued = {}       -- [key] = true while in the queue
 local running = false
@@ -128,8 +134,15 @@ function Step()
             if not ok then answer = false end
             if answer == nil then
                 local id = tonumber(row.itemID)
-                loading[id] = loading[id] or {}
-                loading[id][key] = true
+                -- One try per load of the item, however many suffixes wait on it.
+                if not loading[id] then tries[id] = (tries[id] or 0) + 1 end
+                if tries[id] > Upgrades.MOST_TRIES then
+                    known[key] = false
+                    changed = true
+                else
+                    loading[id] = loading[id] or {}
+                    loading[id][key] = true
+                end
             elseif answer == "untold" then
                 untold[key] = true
                 changed = true
@@ -174,16 +187,20 @@ end
 
 --- Forgets every answer, so the next draw asks again.
 function Upgrades:Forget()
-    known, untold, loading = {}, {}, {}
+    known, untold, loading, tries = {}, {}, {}, {}
     queue, head, queued = {}, 1, {}
     changed = false
 end
 
 function Upgrades:OnLoad()
-    -- An item the game has loaded is asked again.
-    ns.RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, itemID)
+    -- An item the game has loaded is asked again. One it can't find is
+    -- left out.
+    ns.RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, itemID, success)
         itemID = tonumber(itemID)
         if not (itemID and loading[itemID]) then return end
+        if success == false then
+            for key in pairs(loading[itemID]) do known[key] = false end
+        end
         loading[itemID] = nil
         ns.Coalesce("buyUpgrades.loaded", 0.1, Tell)
     end)

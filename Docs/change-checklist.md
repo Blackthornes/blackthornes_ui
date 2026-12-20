@@ -104,14 +104,18 @@ Why: Another character's auctions have no sold mark, and with a few of
   them they landed among the player's own.
 
 ## Looking at an item
-Lines: GetItemInfo|GetItemIcon|GetItemCount|GetItemQualityColor|GetItemInfoInstant
+Lines: GetItemInfo|GetItemIcon|GetItemCount|GetItemQualityColor|GetItemInfoInstant|GET_ITEM_INFO_RECEIVED
 Check: Items are read through ns.ItemInfo and ns.ItemIcon (Core/Init.lua),
   never the old globals: Forever has only C_Item's. A list that can draw an
   item before the game has loaded it calls ns.WaitForItem, and its
   ns.OnItemLoaded redraw puts the name in once it comes. The fake game has
-  no GetItemInfo global either.
+  no GetItemInfo global either. Code of its own that asks again on
+  GET_ITEM_INFO_RECEIVED stops on `success == false` and after a few tries,
+  as ns.WaitForItem does.
 Why: Our auction house asked the GetItemInfo global, which Forever lacks, so
-  the Lists tab showed item numbers in place of names.
+  the Lists tab showed item numbers in place of names. Buy's Upgrades Only
+  asked again for an item the game never loaded, and drew the list five
+  times a second (2026-12-19).
 
 ## The TOC, or a file added, removed or renamed
 Files: \.toc$
@@ -146,6 +150,9 @@ Check: An ask of ours that the game drops, or that nothing answers, is
 Why: A lost search left the Buy tab on "Searching" until the player
   searched again (2026-12-13). The same miss was then found in the Sell
   listings, Auctions, Bids, Buy Now's quote and more results (2026-12-14).
+  A redraw after a lost ask for more asked again through the list's end,
+  every few seconds; `AuctionSearch:More` now refuses while `moreLost`
+  (2026-12-19).
 
 ## A box the player types in
 Files: ^UI/Auction

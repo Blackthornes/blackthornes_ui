@@ -19,7 +19,10 @@
 --   AuctionSearch:FilterGroups()     -- { { category, name, filters = { { filter, name } } } }
 --   AuctionSearch:DefaultFilters()   -- { [filter] = on }
 --   AuctionSearch:ToggleFavorite(itemKey)  AuctionSearch:IsFavorite(itemKey)  AuctionSearch:HasFavorites()
---   AuctionSearch.OnChange = function(what) end   -- "results", "names", "state", "favorites", "adopted"
+--   AuctionSearch.OnChange = function(what) end   -- "results", "names", "state", "favorites", "adopted",
+--                                                 -- "more" (an ask for more ended with no answer)
+--   AuctionSearch.askingMore     -- more of the search is on its way
+--   AuctionSearch.moreLost       -- the last ask for more had no answer
 --   AuctionSearch.adopted        -- the Tradeskills search taken last: { itemID, name } or { items }
 --
 -- Price and Name sort on the server; the Buy tab sorts Available and Value
@@ -203,7 +206,7 @@ local function Ask(kind, send)
     Search.lastSend = send
     Search.retried = false
     Search.askingMore = false
-    Search.moreSent, Search.moreRetried = nil, false
+    Search.moreSent, Search.moreRetried, Search.moreLost = nil, false, false
     ns.Gate():Request({
         name = "our auction search",
         key = KEY,
@@ -287,9 +290,15 @@ end
 --- The rest of our results, once, while the game says there are more. An
 --- ask with no answer, or one the game dropped, is asked once more.
 function Search:More()
-    if not self.ours or self.state ~= "done" or self.askingMore then return false end
+    -- After an ask the game lost twice, nothing asks for more until an
+    -- answer or a new search (a redraw or the list's end would ask again).
+    if not self.ours or self.state ~= "done" or self.askingMore or self.moreLost then return false end
     if Call("HasFullBrowseResults") ~= false then return false end
     local token = self.token
+    -- This ask: a newer one replaces it at the gate, and only the newest
+    -- may say none is on its way.
+    local ask = {}
+    self.moreAsk = ask
     self.askingMore = true
     self.moreSent = nil
     ns.Gate():Request({
@@ -298,7 +307,13 @@ function Search:More()
         priority = Priority("normal"),
         send = function()
             if token ~= Search.token or not Search.ours then
-                Search.askingMore = false
+                -- A new search went out, or someone else's took the game's
+                -- answers: none is coming for this one.
+                if Search.moreAsk == ask then
+                    Search.askingMore = false
+                    if token == Search.token then Search.moreLost = true end
+                    Tell("more")
+                end
                 return true
             end
             local api = Api()
@@ -310,7 +325,12 @@ function Search:More()
             end)
             return true
         end,
-        onGiveUp = function() Search.askingMore = false end,
+        onGiveUp = function()
+            -- Replaced by a newer ask, or a new search went out: that one stands.
+            if Search.moreAsk ~= ask or token ~= Search.token then return end
+            Search.askingMore, Search.moreLost = false, true
+            Tell("more")
+        end,
     })
     return true
 end
@@ -320,9 +340,15 @@ end
 function Search:MoreAgain()
     if not (self.askingMore and self.moreSent) then return false end
     self.askingMore, self.moreSent = false, nil
-    if self.moreRetried then return false end
-    self.moreRetried = true
-    return self:More()
+    if not self.moreRetried then
+        self.moreRetried = true
+        if self:More() then return true end
+    end
+    -- No more is on its way: a list waiting for it is drawn again, and
+    -- nothing asks for more by itself until an answer comes (moreLost).
+    self.moreLost = true
+    Tell("more")
+    return false
 end
 
 --------------------------------------------------------------------------------
@@ -408,7 +434,7 @@ function Search:Adopt(claim, query)
     self.ours = true
     self.sentToken = self.token
     self.retried = false
-    self.askingMore = false
+    self.askingMore, self.moreLost = false, false
     ns.Try(function() ns.Gate():Cancel(KEY, true) end)
     if claim.name then
         local q = { text = claim.name }
@@ -507,7 +533,7 @@ function Search:OnResults(added)
     if self.sentToken ~= self.token then return end
     self.results = ReadAll()
     self.state = "done"
-    if added then self.askingMore, self.moreSent = false, nil end
+    if added then self.askingMore, self.moreSent, self.moreLost = false, nil, false end
     Tell("results")
 end
 
@@ -556,7 +582,7 @@ function Search:Reset()
     self.state = "idle"
     self.ours = false
     self.askingMore = false
-    self.moreSent, self.moreRetried = nil, false
+    self.moreSent, self.moreRetried, self.moreLost = nil, false, false
     self.lastSend = nil
     self.lastKind, self.lastQuery = nil, nil
     self.waitingNames = {}
