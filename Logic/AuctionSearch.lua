@@ -305,7 +305,13 @@ function Search:More()
         priority = Priority("normal"),
         send = function()
             if token ~= Search.token or not Search.ours then
-                if Search.moreAsk == ask then Search.askingMore = false end
+                -- A new search went out, or someone else's took the game's
+                -- answers: none is coming for this one.
+                if Search.moreAsk == ask then
+                    Search.askingMore = false
+                    if token == Search.token then Search.moreLost = true end
+                    Tell("more")
+                end
                 return true
             end
             local api = Api()

@@ -204,12 +204,15 @@ suite.check("replaced: then Nothing found.", Note() == "Nothing found.", Note())
 --------------------------------------------------------------------------------
 
 fake.info[6008] = { name = "Harbinger Cloak", quality = 2, icon = 1, commodity = false, vendor = 50 }
-fake.unloaded[6007] = true          -- the game never says it loaded
+fake.info[6009] = { name = "Harbinger Bracers", quality = 2, icon = 1, commodity = false, vendor = 50 }
+ns.BuyUpgrades:Forget()
+fake.unloaded[6009] = true          -- the game never says it loaded
 fake.unknownNames[6008] = true      -- its name never comes
 UPGRADES[6008] = true
-SearchFor({ Row(6007), Row(6008) })
+SearchFor({ Row(6009), Row(6008) })
 env.RunTimers(0.5)
 suite.check("never comes: Searching at first", Note() == "Searching", Note())
+suite.check("never comes: the item is still waited for", ns.BuyUpgrades:Answer(Search:Results()[1]) == nil)
 Wait(Buy.JUDGE_WAIT + 1)
 suite.check("never comes: Nothing found. after a few seconds", Note() == "Nothing found.", Note())
 suite.check("never comes: no gold line then", not Buy.glint:IsShown())
@@ -217,6 +220,32 @@ fake.unknownNames = {}
 env.Fire("ITEM_KEY_ITEM_INFO_RECEIVED", 6008)
 env.RunTimers(0.5)
 suite.check("a name that comes late still shows its upgrade", Names(Buy.results) == "Harbinger Cloak", Names(Buy.results))
-fake.unloaded[6007] = nil
+fake.unloaded[6009] = nil
+
+-- Only an item that never loads, and no other row: the same.
+ns.BuyUpgrades:Forget()
+fake.unloaded[6009] = true
+SearchFor({ Row(6009) })
+env.RunTimers(0.5)
+suite.check("never loads, alone: Searching at first", Note() == "Searching", Note())
+Wait(Buy.JUDGE_WAIT + 1)
+suite.check("never loads, alone: Nothing found. after a few seconds", Note() == "Nothing found.", Note())
+fake.unloaded[6009] = nil
+
+--------------------------------------------------------------------------------
+-- Someone else's search takes the game's answers while our ask for more
+-- waits at the gate: the list stops reading Searching.
+--------------------------------------------------------------------------------
+
+SearchFor({ Row(6006) }, false)
+gate:Yield(30)
+Wait(1)
+suite.check("taken: more waits at the gate", Search.askingMore == true and Note() == "Searching", Note())
+C_AuctionHouse.SendBrowseQuery({ searchString = "linen", sorts = {}, filters = {} })
+gate.standDownUntil = 0
+Wait(2)
+suite.check("taken: Searching ends", Note() == "Nothing found." and not Search.askingMore, Note())
+suite.check("taken: no gold line", not Buy.glint:IsShown())
+fake.browseFull = true
 
 suite.done()

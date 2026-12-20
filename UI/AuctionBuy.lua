@@ -235,9 +235,7 @@ function Buy:Redraw()
     -- Searching for good.
     local more = Search.askingMore == true
     local coming = #unknown > 0 and self.judgedFor ~= Buy.JudgeStamp()
-    if upgrades and state == "done" and #rows == 0 and coming and not asking and not more then
-        self:WaitForJudging()
-    end
+    if upgrades and state == "done" and #rows == 0 and coming then self:WaitForJudging() end
     local judging = upgrades and state == "done" and (asking or more or coming)
     self.searching = state == "waiting" or (judging and #rows == 0)
     if self.searching then
@@ -268,8 +266,8 @@ function Buy.JudgeStamp()
     return tostring(Search.token) .. ":" .. #(Search:Results() or {})
 end
 
---- Upgrades Only has rows waiting only for the game: once JUDGE_WAIT has
---- gone by on these answers, the list says what it has.
+--- Upgrades Only has rows waiting for the game: once JUDGE_WAIT has gone
+--- by on these answers, it stops waiting for them and says what it has.
 function Buy:WaitForJudging()
     local stamp = Buy.JudgeStamp()
     if self.judgeWaitFor == stamp then return end
