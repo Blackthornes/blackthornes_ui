@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.7.5
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** With Upgrades Only on, the Buy tab says Searching while it is still looking, not "Nothing found."
+- **Fix.** With Upgrades Only on, an item the game can't load no longer makes the Buy list redraw over and over.
+
 ## 1.7.4
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
