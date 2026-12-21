@@ -154,7 +154,8 @@ back (`ns.ResetSpots`): `UI/Settings.lua` signs it up through
   (the X) stays.
 - **Settings use switches,** never check boxes.
 - **Clear to post.** Nothing is published or uploaded without the owner's
-  go-ahead. He tags releases himself.
+  go-ahead. Merging a release PR tags and
+  uploads it, so it waits for his word.
 - **Keep his data safe.** Never commit saved variables, tokens or anything
   from his machine (`tools/check_private_files.py` refuses them). Never ask
   him to paste a key.
