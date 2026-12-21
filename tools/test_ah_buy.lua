@@ -247,7 +247,7 @@ suite.check("a modified click links the item", fake.Count("HandleModifiedItemCli
 Click(Buy.filterButton)
 local menu = Buy.menu
 suite.check("Filter opens the menu", menu and menu:IsShown())
-suite.check("the game's names", env.HasText(menu, "Usable Only") and env.HasText(menu, "Uncommon"))
+suite.check("the game's names", env.HasText(menu, "Usable Only:") and env.HasText(menu, "Uncommon:"))
 suite.check("the game's group names", env.HasText(menu, "Rarity"))
 suite.check("one switch each", #Buy.switches == 8, #Buy.switches)
 local usable
@@ -266,6 +266,8 @@ local on = {}
 for _, f in ipairs(query.filters) do on[f] = true end
 suite.check("the switch reaches the search", on[F.UsableOnly])
 suite.check("the level range too", query.minLevel == 10 and query.maxLevel == 20)
+suite.check("Search closes the menu", not menu:IsShown())
+Click(Buy.filterButton)
 Click(Buy.resetButton)
 suite.check("Reset puts the defaults back", not usable:IsOn() and Buy.minLevel:GetText() == "" and Buy.maxLevel:GetText() == "")
 Click(Buy.filterButton)
@@ -292,7 +294,6 @@ env.RunTimers(2.5)
 query = fake.Called("SendBrowseQuery")[1]
 suite.check("Search searches with it", fake.Count("SendBrowseQuery") == sent + 1
     and query.minLevel == 20 and query.maxLevel == 0)
-Click(Buy.filterButton)
 Click(Buy.filterButton)
 suite.check("it is still there when the menu opens again", menu:IsShown() and Buy.minLevel:GetText() == "20")
 Buy.minLevel:SetFocus()

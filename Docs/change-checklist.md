@@ -219,3 +219,23 @@ Check: A tab out of sight (another tab, folded, or the game's window in
   (`AuctionWindow:OnShown`, or `IsShowing` and a stale mark).
 Why: The Sell tab searched for its item after every listing, even with
   the game's window in use (2026-12-15).
+
+## A switch and its label
+Lines: Glass\.Switch\(|kit:Switch\(
+Check: The label ends in a colon in every language (`L.Format("%s:", words)`
+  for a name the game gives without one). The row shows only while the
+  switch can do something, and what the player picked stays in the save
+  while it is out of sight.
+Why: The Filter menu's switches had no colon beside "Level Range:", and
+  Settings offered a switch for each readout of an addon that wasn't
+  loaded (2026-12-21).
+
+## A hook on a sister's call
+Lines: TS:After\(|TS:AfterArgs\(|hooksecurefunc
+Check: A hook taken from an event that fires more than once (ADDON_LOADED)
+  hands over the same function each time, or is taken once. A click in a
+  sister with no game event (a job put away, a craft queued) reaches its
+  readout through such a hook.
+Why: The craft queue's hook added a new function for every addon loaded,
+  so one change asked for its redraw dozens of times, and Butler's job
+  count kept a character's jobs after they were put away (2026-12-21).

@@ -86,7 +86,8 @@ local function Room()
     return math.max(0, (bar:GetWidth() or 0) - Z.emblemCell - Z.barFade)
 end
 
-local function Hidden(key)
+-- Has the player switched this readout off in Settings?
+local function SwitchedOff(key)
     local db = ns.DB()
     return db and db.bar and db.bar.hidden and db.bar.hidden[key] and true or false
 end
@@ -230,7 +231,7 @@ local function Read(def)
     local s = state[def.key] or {}
     state[def.key] = s
     local text, tail
-    if not Hidden(def.key) then
+    if not SwitchedOff(def.key) then
         local ok, value, rest = pcall(def.read)
         if ok and type(value) == "string" and value ~= "" then
             text = value
@@ -269,7 +270,8 @@ local function InFight()
     return ok and fighting and true or false
 end
 local function Wait(def)
-    if def.calm and InFight() then
+    -- One switched off is only put away, which reads nothing: no wait.
+    if def.calm and InFight() and not SwitchedOff(def.key) then
         waiting[def.key] = true
         return true
     end
@@ -418,6 +420,8 @@ function Readouts:CheckOpen(key)
                     self:SetOn(def.key, open)
                     widget.openWords = widget.words
                 end
+                -- Its window shows: what it counts has been looked at.
+                if open and def.seen then pcall(def.seen) end
             end
         end
     end

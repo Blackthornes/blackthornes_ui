@@ -61,3 +61,16 @@ Readouts.Register({
     click = function() Read.Call(G, "MinimapButton.Open") end,
     events = { "BAG_UPDATE_DELAYED", "MAIL_CLOSED", "BANKFRAME_CLOSED", "TRADE_SKILL_LIST_UPDATE" },
 })
+
+-- Jobs put away or brought back are a click in Butler, with no game event:
+-- its Jobs:Changed tells us. Hooked once, when Butler is there.
+local heard = false
+local function HearJobs()
+    if heard then return end
+    local jobs = Read.Field(G, "Jobs")
+    local hook = rawget(_G, "hooksecurefunc")
+    if type(jobs) ~= "table" or type(jobs.Changed) ~= "function" or type(hook) ~= "function" then return end
+    heard = pcall(hook, jobs, "Changed", function() Readouts:RefreshSoon("butler.jobs") end)
+end
+ns.RegisterEvent("PLAYER_LOGIN", HearJobs)
+ns.RegisterEvent("ADDON_LOADED", HearJobs)

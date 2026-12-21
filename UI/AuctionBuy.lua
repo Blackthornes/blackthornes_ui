@@ -128,6 +128,8 @@ function Buy:Search()
     self.favoritesPicked = false
     self.forList = false
     if self.box then self.box:ClearFocus() end
+    -- The menu would lie over the prices found.
+    if self.menu then self.menu:Hide() end
     Search:Browse(self:Query())
     self:DrawCategories()
     self:DrawStar()
@@ -560,6 +562,12 @@ function Buy:ResetFilters()
     end
 end
 
+-- A switch's label ends in a colon, each language in its own way. The
+-- game's filter names come without one.
+local function SwitchLabel(words)
+    return L.Format("%s:", words)
+end
+
 function Buy:BuildMenu(page)
     -- As solid as the window, so the results under it don't show through.
     local menu = Glass.Panel(page, { big = true })
@@ -578,7 +586,7 @@ function Buy:BuildMenu(page)
     local ours = Upgrades:Shown()
     local gameUpgrades = Enum_("AuctionHouseFilter", "UpgradesOnly")
     local function AddUpgrades()
-        local switch = Glass.Switch(menu, L["Upgrades Only"])
+        local switch = Glass.Switch(menu, SwitchLabel(L["Upgrades Only"]))
         switch:SetPoint("TOPLEFT", menu, "TOPLEFT", pad, -y)
         switch:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -pad, -y)
         switch:SetOn(self.upgradesOnly)
@@ -596,7 +604,7 @@ function Buy:BuildMenu(page)
         end
         for _, f in ipairs(group.filters) do
             if not (ours and gameUpgrades ~= nil and f.filter == gameUpgrades) then
-                local switch = Glass.Switch(menu, f.name)
+                local switch = Glass.Switch(menu, SwitchLabel(f.name))
                 switch:SetPoint("TOPLEFT", menu, "TOPLEFT", pad, -y)
                 switch:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -pad, -y)
                 switch.filter = f.filter
