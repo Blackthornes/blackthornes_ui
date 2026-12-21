@@ -103,7 +103,8 @@ end
 
 local function MakeItemRow(row)
     local ts = TS()
-    local remove = Glass.Button(row, "x", { width = Z.rowButton, height = Z.rowButton, size = Z.fontSmall })
+    local remove = Glass.Button(row, "x",
+        { width = Z.rowButton, height = Z.rowButton, size = Z.fontSmall, mark = "close_x" })
     remove:SetPoint("RIGHT", row, "RIGHT", -Z.rowPad, 0)
     remove:SetScript("OnClick", function()
         local group = Lists:Picked()

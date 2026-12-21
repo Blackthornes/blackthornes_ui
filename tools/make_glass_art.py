@@ -21,7 +21,8 @@ What each one is for (see UI/Glass.lua):
 - disc, ring, gem_shade, gem_shine, gem_light: round gems (close, fold) and
   the switch knob; gem_shine is the light inside a gem's top, gem_light the
   light in its body, over a disc in the rim's color.
-- close_x: the close gem's mark, a bold X.
+- close_x: the bold X on the close gem and on the small buttons that take a
+  row away.
 - cross: the old, thinner X. Nothing here draws it now, but the five
   addons' glass look reads it by path, so it stays.
 - emblem_fill, emblem_ring, emblem_glow: the Blackthornes diamond.

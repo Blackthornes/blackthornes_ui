@@ -89,7 +89,8 @@ end
 
 local function MakeRow(row)
     local ts = TS()
-    local ignore = Glass.Button(row, "x", { width = Z.rowButton, height = Z.rowButton, size = Z.fontSmall })
+    local ignore = Glass.Button(row, "x",
+        { width = Z.rowButton, height = Z.rowButton, size = Z.fontSmall, mark = "close_x" })
     ignore:SetPoint("RIGHT", row, "RIGHT", -Z.rowPad, 0)
     ignore:SetScript("OnClick", function()
         if row.data then TS():SnipeIgnore(row.data) end

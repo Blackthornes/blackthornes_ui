@@ -45,7 +45,8 @@ local COUNT_TOP = S(8)
 local LIST_HEIGHT, LIST_TOP = Z.rowButton, S(6)
 local LIST_RIGHT = S(64)        -- from the rail's right edge to List's right
 local NAME_GAP = S(14)          -- between the name and List
-local CROSS, CROSS_HIT = S(18), S(36)
+-- The X is as wide as the thinner one it took over from.
+local CROSS, CROSS_HIT = S(12), S(36)
 local CROSS_RIGHT, CROSS_MID = S(35), S(24)
 local SKIP_GAP = S(10)
 -- The top row.
@@ -194,15 +195,15 @@ local function MakeRow(row)
     local cross = hide:CreateTexture(nil, "ARTWORK")
     cross:SetSize(CROSS, CROSS)
     cross:SetPoint("CENTER", hide, "CENTER", 0, 0)
-    Glass.Art(cross, "cross", "text", 0.55)
+    Glass.Art(cross, "close_x", "text", 0.55)
     hide.cross = cross
     hide:SetScript("OnClick", function()
         if not row.data then return end
         TS():HideLine(row.data)
         Ready:DrawSoon()
     end)
-    hide:SetScript("OnEnter", function(self) Glass.Art(self.cross, "cross", "text", 0.95) Ready:ShowActions(row) end)
-    hide:SetScript("OnLeave", function(self) Glass.Art(self.cross, "cross", "text", 0.55) Ready:ShowActions(row) end)
+    hide:SetScript("OnEnter", function(self) Glass.Art(self.cross, "close_x", "text", 0.95) Ready:ShowActions(row) end)
+    hide:SetScript("OnLeave", function(self) Glass.Art(self.cross, "close_x", "text", 0.55) Ready:ShowActions(row) end)
     hide:Hide()
     row.hide = hide
 
