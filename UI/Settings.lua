@@ -101,6 +101,7 @@ local function Rows()
                 label = def.label,
                 lineBefore = first,
                 section = first and L["Show on the Bar:"] or nil,
+                ownHeading = first,
                 get = function() return not DB().bar.hidden[key] end,
                 set = function(on)
                     DB().bar.hidden[key] = (not on) or nil
@@ -263,8 +264,8 @@ function Settings:Build()
             self.lines[#self.lines + 1] = line
             y = y + 2 * Z.menuGap
         end
-        if row.section then
-            -- A heading over the rows that follow, as on the one window's page.
+        if row.section and row.ownHeading then
+            -- The heading over the readout switches, as on the one window's page.
             local heading = Glass.Text(frame, Z.fontRow, "accent")
             heading:SetPoint("TOPLEFT", frame, "TOPLEFT", Z.windowPad, -y)
             heading:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -Z.windowPad, -y)

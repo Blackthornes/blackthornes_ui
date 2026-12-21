@@ -73,6 +73,7 @@ suite.check("the heading sits between Bar Location and the first readout switch"
     and locationRow:GetTop() > heading:GetTop() and heading:GetTop() > Settings.switches[3]:GetTop())
 suite.check("and does not lie over that switch", heading
     and heading:GetBottom() >= Settings.switches[3]:GetTop() - 0.01)
+suite.check("its own window has that one heading only", #Settings.headings == 1, #Settings.headings)
 for _, text in ipairs(labels) do
     suite.check(text .. " ends in a colon", text:sub(-1) == ":")
 end
