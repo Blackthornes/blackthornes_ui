@@ -239,3 +239,12 @@ Check: A hook taken from an event that fires more than once (ADDON_LOADED)
 Why: The craft queue's hook added a new function for every addon loaded,
   so one change asked for its redraw dozens of times, and Butler's job
   count kept a character's jobs after they were put away (2026-12-21).
+
+## A Confirm on the same button
+Lines: \barmed\b|L\["Confirm"\]
+Check: A button that turns into Confirm after the first click ignores a
+  second click that comes as part of a double-click (`CONFIRM_WAIT`), and a
+  test clicks twice at once, then again later.
+Why: The Sell form's Confirm sat under the mouse where Post was, so a
+  double-click on Post listed a price far under value without the ask
+  (a reviewer's catch, 2026-12-21).

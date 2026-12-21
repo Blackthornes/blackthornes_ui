@@ -64,6 +64,10 @@ Selling.ANSWER_WAIT = 6
 -- refused ours, or lost it without a word.
 Selling.POSTED_WAIT = 10
 
+-- A click on Confirm this soon after the click that asked is the second
+-- half of a double-click, not a yes.
+Selling.CONFIRM_WAIT = 0.5
+
 local function Api() return rawget(_G, "C_AuctionHouse") end
 
 local function After(seconds, fn)
@@ -339,7 +343,8 @@ function Selling:Listings() return self.listings end
 --------------------------------------------------------------------------------
 
 --- `own` (byPlayer when left out): the price is the player's own, typed
---- or a listing clicked, not Tradeskills' own price for a Ready to Sell row.
+--- in. A listing clicked (taking the cheapest is how a bait works) and
+--- Tradeskills' own price for a Ready to Sell row are not.
 function Selling:SetPrice(copper, byPlayer, own)
     copper = tonumber(copper)
     if copper and copper <= 0 then copper = nil end
@@ -424,12 +429,15 @@ function Selling:Armed()
 end
 
 --- Puts the item up. From the player's click only. When Post asks, the
---- first click only arms Confirm; the click on Confirm lists it.
+--- first click only arms Confirm; the click on Confirm lists it, unless it
+--- is the second click of a double-click.
 function Selling:Post()
     if not self:CanPost() then return false end
     local item = self.item
-    if not self:Armed() and self:Asks() then
-        self.armed = { key = item.key, price = self.price, quantity = self.quantity }
+    if self:Armed() then
+        if Now() - (self.armed.at or 0) < self.CONFIRM_WAIT then return false end
+    elseif self:Asks() then
+        self.armed = { key = item.key, price = self.price, quantity = self.quantity, at = Now() }
         Tell("form")
         return false
     end

@@ -91,6 +91,11 @@ env.Type(Sell.quantityBox, "5")
 suite.check("a new amount puts Post back", PostWords() == "Post", PostWords())
 Click(Sell.postButton)
 suite.check("so the next click asks again", fake.Count("PostCommodity") == 0 and PostWords() == "Confirm")
+-- A double-click on Post is not a yes: its second click lists nothing.
+Click(Sell.postButton)
+suite.check("a double-click lists nothing", fake.Count("PostCommodity") == 0 and PostWords() == "Confirm",
+    fake.Count("PostCommodity"))
+env.time = env.time + 1
 Click(Sell.postButton)
 local post = fake.Called("PostCommodity")
 suite.check("Confirm lists it, in the same click", post and post[3] == 5 and post[4] == 1,
@@ -117,7 +122,7 @@ env.RunTimers(1)
 -- A vendor pays more: asked even for a price typed in.
 tsfake.vendor[ID] = 800
 Sell:FillForm()
-suite.check("a vendor paying more shows its words", Warning() == "A vendor pays more: 8s 0c each.", Warning())
+suite.check("a vendor paying more shows its words", Warning() == "A vendor pays more: 8s each.", Warning())
 fake.calls = {}
 Click(Sell.postButton)
 suite.check("and asks first", fake.Count("PostCommodity") == 0 and PostWords() == "Confirm", PostWords())
@@ -135,6 +140,21 @@ tsfake.config.postAnyway = nil
 fake.bags[0][1].count = 10
 env.Fire("AUCTION_HOUSE_AUCTION_CREATED", 1)
 env.RunTimers(1)
+
+-- A listing clicked in Listed Now is not a price typed in: taking the
+-- cheapest listing is how a bait catches the next seller.
+env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", ID)
+env.RunTimers(0.1)
+env.Type(Sell.price.boxes[2], "5")
+suite.check("typed again: your own price", Warning() == "Your own price, 95% under market value.", Warning())
+local top = Sell.listed.rows[1]
+suite.check("the top listing is the 1c one", top.data and top.data.price == 1 and not top.data.yours)
+Click(top)
+suite.check("a listing clicked takes its price", Selling.price == 1, Selling.price)
+suite.check("a listing clicked far under still asks", Warning() == "Far under its usual price", Warning())
+fake.calls = {}
+Click(Sell.postButton)
+suite.check("and Post asks first", fake.Count("PostCommodity") == 0 and PostWords() == "Confirm", PostWords())
 
 -- A Ready to Sell row at Tradeskills' own price is not a price typed in.
 local Ready = ns.AuctionReady

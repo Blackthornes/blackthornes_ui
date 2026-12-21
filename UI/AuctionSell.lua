@@ -910,7 +910,8 @@ function Sell:Build(page)
             -- Your own row, or a bid-only listing (its price is a bid):
             -- never a price to take.
             if data.yours or not data.price or data.bidOnly then return end
-            Selling:SetPrice(data.price, true)
+            -- Taken, not typed: Post's guard still asks about it.
+            Selling:SetPrice(data.price, true, false)
             Sell:FillForm()
         end,
     })

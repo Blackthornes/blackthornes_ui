@@ -900,9 +900,19 @@ function TS:PostGuard(itemID, price, byHand)
     return "own", (under and under >= 1) and under or nil
 end
 
+-- Money inside a line of words: only the coins it has ("8s", not "8s 0c").
+local function MoneyWords(copper)
+    local gold, silver, rest = Glass.CoinColumns(Read.Number(copper))
+    local parts = {}
+    for _, part in ipairs({ gold or false, silver or false, rest or false }) do
+        if part then parts[#parts + 1] = part end
+    end
+    return table.concat(parts, " ")
+end
+
 --- PostGuard's answer in Tradeskills' own words, or nil.
 function TS:GuardWords(kind, value)
-    if kind == "vendor" then return self:Format("A vendor pays more: %s each.", Money(value)) end
+    if kind == "vendor" then return self:Format("A vendor pays more: %s each.", MoneyWords(value)) end
     if kind == "far" then return Words("Far under its usual price") end
     if kind == "own" and value then return self:Format("Your own price, %d%% under market value.", value) end
     return nil
