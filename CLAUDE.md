@@ -12,10 +12,9 @@ It never ships: `.pkgmeta` leaves it out of the zip and
 
 ## What this addon may and may not touch
 
-- **The five addons take the glass look only when this addon is loaded.**
-  Step two (each of the five's `UI/GlassLook.lua`, merged 2026-12-11 on
-  the owner's word) swaps their look when Blackthornes UI is there; without
-  it they look and work exactly as before. A change here that the glass
+- **The five addons draw the glass look themselves.** It is a Window Style
+  of their own and the default for a new save (2026-12-17), with or without
+  this addon (`UI/GlassLook.lua` in each). A change here that the glass
   look leans on (the pictures below, `Glass.CLOSE_MARK`) belongs in their
   `UI/GlassLook.lua` too, the same file in all five.
 - **Every read of a sister goes through `Read/<Addon>.lua`** and
@@ -179,7 +178,7 @@ back (`ns.ResetSpots`): `UI/Settings.lua` signs it up through
   classic classes). Read client values inside a pcall (instances hand out secret
   values that raise an error when touched); register events
   through `ns.RegisterEvent`. Never assume an API exists: check with
-  `/bui probe` and note it in `docs/FOREVER_API_FINDINGS.md`.
+  `/bui probe` and note it in Tradeskills' `docs/FOREVER_API_FINDINGS.md`.
 - **The auction house** (from Tradeskills' findings): the throttled channel
   is shared by every addon and the game's own window, so every search, buy,
   post and cancel waits behind one gate (Tradeskills' `AHQueue` when it is
