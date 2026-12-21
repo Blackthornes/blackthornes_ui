@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.7.7
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** With Tradeskills on, the Sell tab's Price Each skips a lone listing priced far under the rest.
+- **Fix.** With Tradeskills on, Post on the Sell tab asks you to confirm a price far under its usual price, or under what a vendor pays.
+
 ## 1.7.6
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
