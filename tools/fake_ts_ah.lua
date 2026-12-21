@@ -9,6 +9,11 @@ function fake.New()
     fake.calls, fake.config = calls, config
     fake.labels, fake.states, fake.notes, fake.asking = {}, {}, {}, {}
     fake.ignored, fake.queueable, fake.printed = {}, {}, nil
+    -- The posting guard, as Ready to Sell has it: fake.farBelow[id] (a
+    -- fifth of its usual price), fake.vendor[id] (what a vendor pays),
+    -- fake.market[id] (its market value), config.postAnyway (Bypass
+    -- Disallowed Postings).
+    fake.farBelow, fake.vendor, fake.market = {}, {}, {}
     local function Note(...) calls[#calls + 1] = { ... } end
 
     local ts = { L = setmetatable({}, { __index = function(_, key) return key end }) }
@@ -63,7 +68,25 @@ function fake.New()
             for _, x in ipairs(fake.ignored) do if x == id then return true end end
             return false
         end,
-        FarUnderUsual = function(_, id) return fake.farUnder == id end,
+        FarUnderUsual = function(self, id, price, byHand)
+            if fake.farUnder == id then return true end
+            if byHand or type(price) ~= "number" or self:PostsAnyway() then return false end
+            local below, vendor = fake.farBelow[id], fake.vendor[id]
+            return below ~= nil and price < below and not (vendor and price < vendor)
+        end,
+        GetPriceFloor = function(_, id, byHand)
+            local vendor, below = fake.vendor[id], not byHand and fake.farBelow[id] or nil
+            if below and (not vendor or below > vendor) then
+                return below, "that is a fraction of what it normally sells for", "market"
+            end
+            if vendor then return vendor, "a vendor pays more than that", "vendor" end
+            return nil
+        end,
+        PostsAnyway = function() return config.postAnyway == true end,
+        MarketAndLowest = function(_, id)
+            local market = fake.market[id]
+            return market and tostring(market) or "none", "none", market
+        end,
         NormalisePrice = function(_, price, commodity)
             if commodity == false then return math.floor(price / 100) * 100 end
             return math.floor(price)
@@ -76,6 +99,26 @@ function fake.New()
     ts.HiddenItemsWindow = { Toggle = function(_, anchor) Note("ToggleHidden", anchor) end }
     fake.scanWatchers = {}
     ts.Prices = { WatchScans = function(_, fn) fake.scanWatchers[#fake.scanWatchers + 1] = fn return true end }
+    -- Tradeskills' lone-low rule (Data/Prices.lua IsLoneLow), as its
+    -- Summarise answers it: only the sixth value, the lone listing's price.
+    function ts.Prices:Summarise(listings, reference)
+        fake.summarised = listings
+        table.sort(listings, function(a, b) return a.unitPrice < b.unitPrice end)
+        local total = 0
+        for _, listing in ipairs(listings) do total = total + (listing.quantity or 1) end
+        local first, second = listings[1], listings[2]
+        local lone
+        if first and second and not first.isOwn then
+            local quantity = first.quantity or 1
+            local half = quantity > 1 and quantity * 2 >= total
+            if not half and first.unitPrice < second.unitPrice / 3
+                and not (reference and reference > 0 and first.unitPrice >= reference / 3) then
+                lone = first.unitPrice
+            end
+        end
+        return nil, nil, total, nil, nil, lone, nil
+    end
+    function ts.Prices:GetScanValue(id, kind) return kind == "market" and fake.market[id] or nil end
     -- The Sell tab's price graph: fake.priceWindow(itemID, seconds, link)
     -- gives what PriceGraph:Window would; nil means Tradeskills can't say.
     fake.priceWindow = nil

@@ -13,7 +13,10 @@
 -- how many sell before it. A click on a listing takes its price. Under the
 -- list, one strip: Quantity: with Max, Price Each:, Starting Bid: (items
 -- only), Duration: in the game's words, Deposit:, then Total: in a fixed
--- column by Post.
+-- column by Post. Over Post, with Tradeskills, its own words when its
+-- Ready to Sell checks hold the price back (far under its usual price, a
+-- vendor pays more, how far under market the player's own price is); when
+-- Post asks first it reads Confirm until the second click.
 --
 -- An item dropped on the tab, or handed over by the game's own window (its
 -- SetPostItem), is picked. Logic/AuctionSelling.lua does the asking and the
@@ -87,6 +90,7 @@ local TOTAL_LEFT = S(340)       -- Total's column, from Post's left
 local TOTAL_GAP = S(60)         -- the least room between Total and Post
 local TOTAL_SPARE = S(30)       -- room Total keeps to grow a digit in place
 local TOTAL_SIZE = S(45)
+local WARNING_GAP = S(30)       -- the least room between Total's label and the words over Post
 -- Total's coins: smaller than its numbers and set off them (the mockup's).
 Sell.TOTAL_COIN = { size = TOTAL_SIZE * 0.68, room = TOTAL_SIZE * 0.1 }
 local STRIP_PAD = S(14)
@@ -552,6 +556,15 @@ function Sell:BuildStrip(page)
     post:SetPoint("RIGHT", strip, "BOTTOMRIGHT", -STRIP_PAD, Sell.MIDDLE)
     self.postButton = post
 
+    -- Over Post, on the labels' line: Tradeskills' words when its checks
+    -- hold the price back.
+    local warning = Glass.Text(strip, Z.fontHeading, "warn")
+    warning:SetPoint("TOPRIGHT", strip, "BOTTOMRIGHT", -STRIP_PAD, LABEL_TOP)
+    warning:SetJustifyH("RIGHT")
+    warning:SetWordWrap(false)
+    warning:Hide()
+    self.warning = warning
+
     local totalRow = Block(strip, L["Total:"])
     totalRow:SetWidth(TOTAL_LEFT - TOTAL_GAP)
     totalRow:SetPoint("LEFT", post, "LEFT", -TOTAL_LEFT, 0)
@@ -563,8 +576,13 @@ end
 --- How far Total starts from Post's left: its own column, or further
 --- left for money wider than the column. Also returns the least it needs.
 function Sell:TotalLeft()
-    local need = math.ceil(math.max(self.totalRow.label:GetStringWidth() or 0,
-        self.total:GetStringWidth() or 0)) + TOTAL_GAP
+    local label = self.totalRow.label:GetStringWidth() or 0
+    local need = math.ceil(math.max(label, self.total:GetStringWidth() or 0)) + TOTAL_GAP
+    -- The words over Post keep clear of Total's label.
+    if self.warning:IsShown() then
+        local words = self.warning:GetStringWidth() or 0
+        need = math.max(need, math.ceil(words + WARNING_GAP + label - POST_WIDTH))
+    end
     return math.max(TOTAL_LEFT, need), need
 end
 
@@ -700,18 +718,39 @@ function Sell:DrawForm()
     local need = math.max(S(100), math.ceil(self.deposit:GetStringWidth() or 0))
     local total = Selling.item and Selling:Total()
     self.total:SetText(total and (Glass.Coins(total, Sell.TOTAL_COIN) or "") or "")
-    -- So does a Total that would reach Post: it moves left.
+    local warned = self:DrawWarning()
+    self.postButton:SetLabel(Selling:Armed() and L["Confirm"] or L["Post"])
+    -- So does a Total that would reach Post: it moves left. Words over
+    -- Post that came, went or changed are laid out again too, so a long
+    -- line gone gives its room back.
     local _, totalNeed = self:TotalLeft()
-    if need ~= self.depositRow.content or totalNeed > (self.totalLeft or TOTAL_LEFT) then self:LayoutForm() end
+    if warned or need ~= self.depositRow.content or totalNeed > (self.totalLeft or TOTAL_LEFT) then
+        self:LayoutForm()
+    end
     if Selling:CanPost() then self.postButton:Enable() else self.postButton:Disable() end
     if Selling.item then self.maxButton:Enable() else self.maxButton:Disable() end
     ns.SellGraph:SetYourPrice(Selling.item and Selling.price)
     self:DrawListings()
 end
 
+--- Tradeskills' words over Post for the form's price. True when their
+--- width changed (they came, went or changed).
+function Sell:DrawWarning()
+    local ts = TS()
+    local words = ts and ts.GuardWords and ts:GuardWords(Selling:Guard()) or nil
+    local before = self.warning:IsShown() and math.ceil(self.warning:GetStringWidth() or 0) or 0
+    self.warning:SetText(words or "")
+    self.warning:SetShown(words ~= nil)
+    local after = words and math.ceil(self.warning:GetStringWidth() or 0) or 0
+    return before ~= after
+end
+
 function Sell:DrawItem()
     if not self.strip then return end
     local item = Selling.item
+    -- The new item's words first, so it is laid out for them, not the
+    -- last one's.
+    self:DrawWarning()
     self.holder:SetShown(item ~= nil)
     self.name:SetShown(item ~= nil)
     if item then
@@ -887,7 +926,8 @@ function Sell:Build(page)
             -- Your own row, or a bid-only listing (its price is a bid):
             -- never a price to take.
             if data.yours or not data.price or data.bidOnly then return end
-            Selling:SetPrice(data.price, true)
+            -- Taken, not typed: Post's guard still asks about it.
+            Selling:SetPrice(data.price, true, false)
             Sell:FillForm()
         end,
     })

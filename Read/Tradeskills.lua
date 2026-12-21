@@ -37,6 +37,9 @@
 --   TS:AnywayQuantity(line), TS:OpenKeepBox(line, anchor),
 --   TS:OpenPriceHistory(itemID, link), TS:KeepPrice(...), TS:KeepQuantity(...)
 --                      the Sell rows' tools
+--   TS:LoneLow(itemID, listings), TS:PostGuard(itemID, price, byHand),
+--   TS:GuardWords(kind, value)  Ready to Sell's checks against a bait
+--                      price, for our own Sell form
 --   TS:HasPriceGraph(), TS:PriceWindow(itemID, seconds, link)  the prices
 --                      the Sell tab's graph draws (PriceGraph:Window)
 --   TS:SaleTotal(), TS:CanOpenFullWindow(), TS:OpenFullWindow(),
@@ -853,6 +856,66 @@ function TS:LineDetail(line)
     if trend then text = text .. "   " .. trend end
     if line.atALoss then return text, "bad", short end
     return text, line.priceBasis == "chosen" and "accent" or "muted", short
+end
+
+-- Our own Sell form gets Ready to Sell's checks against a bait price (the
+-- owner picked it, 2026-12-21): a lone listing far under the rest is not the
+-- price to beat, and Post asks first when the price is far under the usual
+-- one or under what a vendor pays.
+
+--- The price of a lone listing far under the rest, which Ready to Sell
+--- leaves out of the price to beat (Prices:Summarise, its sixth value), or
+--- nil. `listings` as Tradeskills reads a search: { unitPrice, quantity,
+--- isOwn }, a price level shared with a rival in two. It is sorted in place.
+function TS:LoneLow(itemID, listings)
+    if not (self:Present() and type(itemID) == "number" and type(listings) == "table") then return nil end
+    if #listings < 2 then return nil end
+    local reference = Read.Number(Read.Call(G, "Prices.GetScanValue", itemID, "market"))
+    local _, _, _, _, _, lone = Read.Call(G, "Prices.Summarise", listings, reference)
+    lone = Read.Number(lone)
+    if not lone or lone <= 0 then return nil end
+    return lone
+end
+
+--- What Ready to Sell's checks say of listing one of `itemID` at `price`:
+---   "vendor", copper  a vendor pays more, this much (Posting:GetPriceFloor)
+---   "far"             far under its usual price (Posting:FarUnderUsual)
+---   "own", percent    a price the player set, far under: how far under
+---                     market value, in whole percent, or nil
+--- or nil. "vendor" and "far" ask before Post lists; "own" only says so, as
+--- a price typed in Tradeskills stands its market guard aside (the vendor
+--- one still holds). With its Bypass Disallowed Postings on, nothing.
+function TS:PostGuard(itemID, price, byHand)
+    price = Read.Number(price)
+    if not (self:Present() and type(itemID) == "number" and price and price > 0) then return nil end
+    if Read.Call(G, "Posting.PostsAnyway") == true then return nil end
+    local vendor, _, kind = Read.Call(G, "Posting.GetPriceFloor", itemID, true)
+    vendor = Read.Number(vendor)
+    if kind == "vendor" and vendor and price < vendor then return "vendor", vendor end
+    if Read.Call(G, "Posting.FarUnderUsual", itemID, price, false) ~= true then return nil end
+    if not byHand then return "far" end
+    local _, _, market = Read.Call(G, "Posting.MarketAndLowest", itemID)
+    market = Read.Number(market)
+    local under = market and market > price and math.floor((market - price) / market * 100 + 0.5) or nil
+    return "own", (under and under >= 1) and under or nil
+end
+
+-- Money inside a line of words: only the coins it has ("8s", not "8s 0c").
+local function MoneyWords(copper)
+    local gold, silver, rest = Glass.CoinColumns(Read.Number(copper))
+    local parts = {}
+    for _, part in ipairs({ gold or false, silver or false, rest or false }) do
+        if part then parts[#parts + 1] = part end
+    end
+    return table.concat(parts, " ")
+end
+
+--- PostGuard's answer in Tradeskills' own words, or nil.
+function TS:GuardWords(kind, value)
+    if kind == "vendor" then return self:Format("A vendor pays more: %s each.", MoneyWords(value)) end
+    if kind == "far" then return Words("Far under its usual price") end
+    if kind == "own" and value then return self:Format("Your own price, %d%% under market value.", value) end
+    return nil
 end
 
 --- The row's hover: Tradeskills' own List button words for it.
