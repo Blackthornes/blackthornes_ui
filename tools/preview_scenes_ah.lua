@@ -771,7 +771,11 @@ local LOOK_DE = { ["Ready to Sell"] = "Bereit zum Verkauf", ["List"] = "Einstell
     ["Potential Sale Total:"] = "Möglicher Verkaufswert:", ["Lists"] = "Listen", ["Snipe"] = "Schnappen" }
 
 -- `locale` draws another client's words (BUI's own; Tradeskills' stay English).
-local function LookScene(state, german, locale)
+-- `guard` draws Ready to Sell's checks over Post (the bait guard,
+-- 2026-12-21): "far" (far under its usual price), "confirm" (Post asked),
+-- "vendor" (a vendor pays more) or "own" (the player's own price, far
+-- under); `words` are Tradeskills' words in that client.
+local function LookScene(state, german, locale, guard, words)
     -- "deposit": gear nobody else sells, with a deposit in gold.
     local deposit = state == "deposit"
     if deposit then state = "nobody" end
@@ -784,7 +788,9 @@ local function LookScene(state, german, locale)
         build = function(env)
             env.money = 1195892
             local ns, fake, tsfake = Load(env, function(ts)
-                if german then
+                if words then
+                    ts.L = setmetatable(words, { __index = function(_, key) return key end })
+                elseif german then
                     ts.L = setmetatable(LOOK_DE, { __index = function(_, key) return key end })
                     -- The game's own words in a German client.
                     _G.AUCTION_DURATION_ONE, _G.AUCTION_DURATION_TWO, _G.AUCTION_DURATION_THREE =
@@ -853,8 +859,17 @@ local function LookScene(state, german, locale)
                     ns.AuctionSelling:SetPrice(12500, true)
                 end
                 if deposit then ns.AuctionSelling.Deposit = function() return 123456 end end
+                if guard then
+                    tsfake.farBelow[id], tsfake.market[id] = 1000, 5000
+                    if guard == "vendor" then tsfake.vendor[id] = 300 end
+                    ns.AuctionSelling:SetPrice(249, true, guard == "own")
+                end
                 ns.AuctionSell:FillForm()
                 env.RunTimers(0.2)
+                if guard == "confirm" then
+                    local post = ns.AuctionSell.postButton
+                    post:GetScript("OnClick")(post, "LeftButton")
+                end
                 local box = ns.AuctionSell.price.boxes[3]
                 box:GetScript("OnEditFocusGained")(box)
             end
@@ -885,6 +900,20 @@ scenes["ah-sell-look-ru"] = LookScene("lowest", false, "ruRU")
 scenes["ah-sell-look-empty-ru"] = LookScene("empty", false, "ruRU")
 scenes["ah-sell-look-fr"] = LookScene("list", false, "frFR")
 scenes["ah-sell-look-zh"] = LookScene("list", false, "zhCN")
+-- Ready to Sell's checks over Post, and the longest of Tradeskills' words.
+scenes["ah-sell-guard-far"] = LookScene("lowest", false, nil, "far")
+scenes["ah-sell-guard-confirm"] = LookScene("lowest", false, nil, "confirm")
+scenes["ah-sell-guard-vendor"] = LookScene("lowest", false, nil, "vendor")
+scenes["ah-sell-guard-own"] = LookScene("lowest", false, nil, "own")
+local GUARD_DE = { ["Far under its usual price"] = "Weit unter dem üblichen Preis",
+    ["Your own price, %d%% under market value."] = "Dein eigener Preis, %d%% unter dem Marktwert.",
+    ["A vendor pays more: %s each."] = "Ein Händler zahlt mehr: %s pro Stück." }
+for key, words in pairs(LOOK_DE) do GUARD_DE[key] = GUARD_DE[key] or words end
+scenes["ah-sell-guard-confirm-de"] = LookScene("lowest", true, nil, "confirm", GUARD_DE)
+scenes["ah-sell-guard-own-es"] = LookScene("lowest", false, "esES", "own",
+    { ["Your own price, %d%% under market value."] = "Tu propio precio, %d%% por debajo del valor de mercado." })
+scenes["ah-sell-guard-vendor-ru"] = LookScene("lowest", false, "ruRU", "vendor",
+    { ["A vendor pays more: %s each."] = "Торговец платит больше: %s за штуку." })
 
 -- The new Buy tab (the new look, 2026-12-15) over the mockup's own
 -- picture: bui-look-ideas 3-ah-buy-nobars and its states.
