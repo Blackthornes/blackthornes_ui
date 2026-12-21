@@ -13,7 +13,8 @@
 -- it, 2026-12-11: a turn with Red Wolf Meat picked only said nothing was
 -- worth listing). With nothing picked a turn lists the next stack. A notch
 -- right after our listing, or while it is on its way, does nothing, so a
--- flick posts once and never lists a stack of something else.
+-- flick posts once and never lists a stack of something else. A price
+-- Post asks about is never listed by a turn.
 --
 -- How: the game takes a real click or key press for each listing, cancel
 -- and buy, and a wheel turn bound to a button is one. On Sell, Tradeskills'
@@ -134,6 +135,10 @@ function Wheel:PostTurn()
     if self.postedAt and now - self.postedAt < TS():WheelGap() then return true end
     if selling:Waiting() then return true end
     if not selling:CanPost() then return false end
+    -- A price Post asks about (far under its usual price, or under what a
+    -- vendor pays) waits for a click on Confirm: the turn lists nothing,
+    -- and the form says why.
+    if selling.Asks and selling:Asks() then return true end
     self.postedAt = now
     selling:Post()
     return true

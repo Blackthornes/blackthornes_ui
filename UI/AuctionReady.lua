@@ -587,7 +587,9 @@ function Ready:Pick(line)
     local selling = Selling()
     selling:Pick(row)
     if line.postQuantity then selling:SetQuantity(line.postQuantity) end
-    if line.unitPrice then selling:SetPrice(line.unitPrice, true) end
+    -- Its own price, unless the player set it in Tradeskills: Post's
+    -- guard treats it as Ready to Sell does.
+    if line.unitPrice then selling:SetPrice(line.unitPrice, true, line.priceBasis == "chosen") end
     Sell():FillForm()
     self.list:Refresh()
 end

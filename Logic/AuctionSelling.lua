@@ -5,6 +5,12 @@
 -- Picking an item asks for its listings through the gate. Price Each starts
 -- at the lowest listing that is not the player's own, else Tradeskills'
 -- value, else blank, and stays as the player typed it once they type.
+-- With Tradeskills, its Ready to Sell checks guard the price against bait
+-- (the owner picked it, 2026-12-21): a lone listing far under the rest is
+-- not the price to beat, and Post asks first (it reads Confirm, and the
+-- second click lists) when the price is far under the usual one or under
+-- what a vendor pays. A price the player set stands the first of those
+-- aside, as one typed in Tradeskills does. The wheel never confirms.
 -- Quantity starts at all of a commodity and one of an item. A price level
 -- only partly the player's counts as a rival's. A listings search that gets
 -- no answer is asked once more. After a listing goes up the form keeps its
@@ -26,6 +32,8 @@
 --   AuctionSelling:SetQuantity(n)   :Max()      :SetDuration(value)
 --   AuctionSelling:Durations()      -- { { value, label } } from the game's words
 --   AuctionSelling:Deposit()        :Total()    :CanPost()   :Post()
+--   AuctionSelling:Guard()          -- kind, value (TS:PostGuard), or nil
+--   AuctionSelling:Asks()           :Armed()    -- Post asks first; Confirm is up
 --   AuctionSelling:Waiting()        -- a listing sent, not gone up yet
 --   AuctionSelling.OnChange = function(what) end   -- "item", "listings", "form", "posted"
 --------------------------------------------------------------------------------
@@ -161,6 +169,8 @@ function Selling:Pick(row)
     self.listings = {}
     self.state = nil
     self.priceTouched = false
+    self.priceOwn = false
+    self.armed = nil
     self.bid = nil
     self.price = nil
     if not row then
@@ -274,10 +284,40 @@ local function ReadItems(key)
     return rows
 end
 
---- The lowest price to buy one at that is not the player's own.
-local function Lowest(rows)
+-- The rows as Tradeskills reads a search: a price level shared with a
+-- rival in two parts, the player's and the rival's; bid-only ones left out.
+local function AsListings(rows)
+    local out = {}
     for _, row in ipairs(rows) do
-        if not row.mine and not row.bidOnly and row.price and row.price > 0 then return row.price end
+        if row.price and row.price > 0 and not row.bidOnly then
+            local count = row.count or 1
+            local own = row.mine and count or math.min(count, row.mineCount or 0)
+            if own > 0 and own < count then
+                out[#out + 1] = { unitPrice = row.price, quantity = own, isOwn = true }
+                out[#out + 1] = { unitPrice = row.price, quantity = count - own, isOwn = false }
+            else
+                out[#out + 1] = { unitPrice = row.price, quantity = count, isOwn = row.mine == true }
+            end
+        end
+    end
+    return out
+end
+
+--- The lowest price to buy one at that is not the player's own. With
+--- Tradeskills, a lone listing far under the rest is passed over, as its
+--- Ready to Sell does (TS:LoneLow). It is always the cheapest, and a
+--- rival's.
+local function Lowest(rows, itemID)
+    local ts = TS()
+    local lone = ts and ts.LoneLow and ts:LoneLow(itemID, AsListings(rows)) or nil
+    for _, row in ipairs(rows) do
+        if not row.mine and not row.bidOnly and row.price and row.price > 0 then
+            if row.price == lone then
+                lone = nil
+            else
+                return row.price
+            end
+        end
     end
     return nil
 end
@@ -286,7 +326,7 @@ function Selling:OnListings(rows)
     self.listings = rows
     self.state = "done"
     if not self.priceTouched then
-        local lowest = Lowest(rows)
+        local lowest = Lowest(rows, self.item and self.item.itemID)
         if lowest then self.price = lowest end
     end
     Tell("listings")
@@ -298,11 +338,16 @@ function Selling:Listings() return self.listings end
 -- The form
 --------------------------------------------------------------------------------
 
-function Selling:SetPrice(copper, byPlayer)
+--- `own` (byPlayer when left out): the price is the player's own, typed
+--- or a listing clicked, not Tradeskills' own price for a Ready to Sell row.
+function Selling:SetPrice(copper, byPlayer, own)
     copper = tonumber(copper)
     if copper and copper <= 0 then copper = nil end
     self.price = copper
     if byPlayer then self.priceTouched = true end
+    if own == nil then own = byPlayer end
+    self.priceOwn = own == true
+    self.armed = nil
     Tell("form")
 end
 
@@ -316,6 +361,7 @@ end
 function Selling:SetQuantity(n)
     n = math.max(0, math.floor(tonumber(n) or 0))
     self.quantity = n
+    self.armed = nil
     Tell("form")
 end
 
@@ -353,10 +399,41 @@ function Selling:CanPost()
     return quantity > 0 and quantity <= self:Available()
 end
 
---- Puts the item up. From the player's click only.
+--- What Tradeskills' Ready to Sell checks say of the form's price, as
+--- TS:PostGuard answers: kind and value, or nil. Nothing without it.
+function Selling:Guard()
+    local item, price = self.item, self.price
+    if not (item and price) then return nil end
+    local ts = TS()
+    if not (ts and ts.PostGuard) then return nil end
+    return ts:PostGuard(item.itemID, price, self.priceOwn == true)
+end
+
+--- Does Post ask first: a vendor pays more, or far under its usual price?
+function Selling:Asks()
+    local kind = self:Guard()
+    return kind == "vendor" or kind == "far"
+end
+
+--- Did Post ask, for the item, price and amount the form holds now? Then
+--- Post reads Confirm, and the next click lists it.
+function Selling:Armed()
+    local armed, item = self.armed, self.item
+    return armed ~= nil and item ~= nil and armed.key == item.key
+        and armed.price == self.price and armed.quantity == self.quantity
+end
+
+--- Puts the item up. From the player's click only. When Post asks, the
+--- first click only arms Confirm; the click on Confirm lists it.
 function Selling:Post()
     if not self:CanPost() then return false end
     local item = self.item
+    if not self:Armed() and self:Asks() then
+        self.armed = { key = item.key, price = self.price, quantity = self.quantity }
+        Tell("form")
+        return false
+    end
+    self.armed = nil
     -- A stack the game's own Sell slot holds is locked, and still lists (a
     -- right-click in the bags puts it there). Not while a listing of ours
     -- is going up: its stack is locked too.
@@ -474,6 +551,7 @@ end
 
 function Selling:Reset()
     self.sentAt = nil
+    self.armed = nil
     self.posted = nil
     self.behind = nil
     self.token = self.token + 1
