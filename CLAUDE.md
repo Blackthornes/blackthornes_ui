@@ -12,10 +12,9 @@ It never ships: `.pkgmeta` leaves it out of the zip and
 
 ## What this addon may and may not touch
 
-- **The five addons take the glass look only when this addon is loaded.**
-  Step two (each of the five's `UI/GlassLook.lua`, merged 2026-12-11 on
-  the owner's word) swaps their look when Blackthornes UI is there; without
-  it they look and work exactly as before. A change here that the glass
+- **The five addons draw the glass look themselves.** It is a Window Style
+  of their own and the default for a new save (2026-12-17), with or without
+  this addon (`UI/GlassLook.lua` in each). A change here that the glass
   look leans on (the pictures below, `Glass.CLOSE_MARK`) belongs in their
   `UI/GlassLook.lua` too, the same file in all five.
 - **Every read of a sister goes through `Read/<Addon>.lua`** and
@@ -179,7 +178,7 @@ back (`ns.ResetSpots`): `UI/Settings.lua` signs it up through
   classic classes). Read client values inside a pcall (instances hand out secret
   values that raise an error when touched); register events
   through `ns.RegisterEvent`. Never assume an API exists: check with
-  `/bui probe` and note it in `docs/FOREVER_API_FINDINGS.md`.
+  `/bui probe` and note it in Tradeskills' `docs/FOREVER_API_FINDINGS.md`.
 - **The auction house** (from Tradeskills' findings): the throttled channel
   is shared by every addon and the game's own window, so every search, buy,
   post and cancel waits behind one gate (Tradeskills' `AHQueue` when it is
@@ -260,6 +259,23 @@ These hold for every job in every addon, so a brief need not repeat them
   Español, Русский and 简体中文.
 - **Big features start switched off.** Never change a player's settings,
   overwrite saved data, rename a saved variable or delete an item.
+- **Test once, then all once** (the owner, 2026-12-21): run the tests for
+  what you changed once, then the full suite once at the end. After a
+  failure, run only what failed until it is fixed. Check hard bugs and risky
+  changes as much as they need. The fresh review above stays.
+- **Do what was asked** (the owner, 2026-12-21). List other ideas at the end
+  instead of building them.
+- **Effort** (the owner, 2026-12-21, on trial): small fixes start at Medium;
+  go higher if that falls short. Visual work stays at High or better, and
+  all Blackthornes UI work, small fixes too, at Extra High.
+- **A marked-up screenshot** (the owner, 2026-12-21): whatever is not marked
+  stays as it was.
+- **Speed work** (the owner, 2026-12-21): measure first and fix the biggest
+  cause. Keep the change only if it is clearly faster and all tests pass.
+  Show the times before and after.
+- **The art review panel gets at most two rounds** (the owner, 2026-12-21,
+  on trial). If a design still does not pass, show the owner what is left
+  instead of running more rounds.
 - **Commit and push each step,** so a new session can pick up from the
   branch.
 
