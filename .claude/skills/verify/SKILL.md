@@ -18,7 +18,7 @@ Before changing the code, write a test (or add to the suite nearest the
 bug) that fails the way the game failed: the same steps, the same wrong
 result. Run it and watch it fail:
 
-    python tools/runtests.py <suite word>
+    python tools/runtests.py -q <suite word>
 
 Then fix the code and watch the same test pass. A test that never failed
 has not shown it would catch the bug. If the bug cannot be shown in the
@@ -39,7 +39,7 @@ old save.
 
 ## 3. Run the quick checks
 
-    python tools/runtests.py <words for the suites you touched>
+    python tools/runtests.py -q <words for the suites you touched>
     python tools/syntaxcheck.py -q
     python tools/check_house_rules.py
     python tools/checklist_for_change.py
@@ -58,7 +58,7 @@ person.
 this change touches. Make sure of each one, or say in the PR why it does not
 apply.
 
-Then run the whole suite once (`python tools/runtests.py`) before the PR.
+Then run the whole suite once (`python tools/runtests.py -q`) before the PR.
 
 ## 4. Three tries, then ask
 
