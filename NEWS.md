@@ -21,6 +21,12 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.7.7
+
+Fixes and changes:
+- With Tradeskills on, the Sell tab's Price Each skips a lone listing priced far under the rest.
+- With Tradeskills on, Post on the Sell tab asks you to confirm a price far under its usual price, or under what a vendor pays.
+
 ## 1.7.6
 
 Fixes and changes:
