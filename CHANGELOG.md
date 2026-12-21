@@ -4,6 +4,13 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.7.8
+
+For WoW: Forever (interface 16001). Restart the game fully after updating.
+
+- **Look.** The marks on the auction window's round buttons and the bar's lock are drawn in one style with the other Blackthornes addons, and read better over a bright world.
+- **Look.** The menu arrow, the search glass and the small x buttons match them.
+
 ## 1.7.7
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
