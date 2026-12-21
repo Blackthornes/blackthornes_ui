@@ -326,13 +326,51 @@ suite.check("lit a calm red in its body", gem.light:GetTexture():find("gem_light
 local fold = Glass.Gem(UIParent, "fold")
 suite.check("the fold gem is faint glass, lit the same way", fold.light:GetTexture():find("gem_light") ~= nil
     and fold.fill._vertex[4] < fold.light._vertex[4])
-suite.near("its dash is 16 by 3, as the mockups'", fold.mark:GetWidth() * Theme.PIXELS_PER_UNIT, 16, 0.01)
 fold:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 100, -100)
-local _, foldBottom, _, foldH = env.Rect(fold)
-local _, dashBottom, _, dashH = env.Rect(fold.mark)
-suite.near("its top 19 pixels down, on a whole pixel",
-    foldBottom + foldH - dashBottom - dashH, Glass.Px(fold, 19), 1e-6)
-local _, _, foldW = env.Rect(fold)
+-- The gem marks (2026-12-21): a bar with round ends over the whole gem, in
+-- the close X's white, on a smoky dark disc a pixel wider than the gem.
+suite.check("its bar is our round-ended art", fold.mark:GetTexture():find("mark_fold") ~= nil)
+local _, _, foldW, foldH = env.Rect(fold)
+local _, _, markW, markH = env.Rect(fold.mark)
+suite.check("drawn over the whole gem", math.abs(markW - foldW) < 1e-6 and math.abs(markH - foldH) < 1e-6)
+suite.check("in the close X's white", Near(fold.mark._vertex[1], C.gemMark[1]) and Near(fold.mark._vertex[3], C.gemMark[3]))
+local _, _, backW = env.Rect(fold.backing)
+suite.check("a smoky dark disc under it", fold.backing:GetTexture():find("disc") ~= nil
+    and fold.backing._vertex[1] < 0.05 and Near(fold.backing._vertex[4], 0.45))
+suite.near("a pixel wider than the gem each side", backW - foldW, 2 * Glass.Px(fold, 1), 1e-6)
+local backLayer, backSub = fold.backing:GetDrawLayer()
+local fillLayer, fillSub = fold.fill:GetDrawLayer()
+suite.check("under the gem's own disc", backLayer == "BACKGROUND" and fillLayer == "BACKGROUND"
+    and (backSub or 0) < (fillSub or 0))
+suite.check("none under the red close gem", gem.backing == nil)
+local lock = Glass.Gem(UIParent, "lock")
+suite.check("the lock gem shows the open padlock, the bar's state now",
+    lock.mark:GetTexture():find("mark_lock_open") ~= nil and lock.backing ~= nil)
+suite.check("in the close X's white", Near(lock.mark._vertex[1], C.gemMark[1]))
+lock:GetScript("OnEnter")(lock)
+suite.check("under the mouse its ring lights, the padlock stays white", Near(lock.mark._vertex[1], C.gemMark[1])
+    and Near(lock.ring._vertex[2], 0xE2 / 255))
+lock:GetScript("OnLeave")(lock)
+
+-- A client not restarted since the marks came keeps the old dash and the
+-- gold padlock.
+do
+    local hasArt = Glass.HasArt
+    Glass.HasArt = function() return false end
+    local old = Glass.Gem(UIParent, "fold")
+    suite.near("without the art, the old dash is 16 by 3", old.mark:GetWidth() * Theme.PIXELS_PER_UNIT, 16, 0.01)
+    old:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 100, -100)
+    local _, oldBottom, _, oldH = env.Rect(old)
+    local _, dashBottom, _, dashH = env.Rect(old.mark)
+    suite.near("its top 19 pixels down, on a whole pixel",
+        oldBottom + oldH - dashBottom - dashH, Glass.Px(old, 19), 1e-6)
+    local oldLock = Glass.Gem(UIParent, "lock")
+    suite.check("and the old padlock in gold", oldLock.mark:GetTexture():find("lock_open") ~= nil
+        and oldLock.mark:GetTexture():find("mark_lock_open") == nil and Near(oldLock.mark._vertex[1], C.accent[1]))
+    oldLock:GetScript("OnEnter")(oldLock)
+    suite.check("which brightens under the mouse", Near(oldLock.mark._vertex[1], C.accentHi[1]))
+    Glass.HasArt = hasArt
+end
 local _, _, ringW = env.Rect(fold.ring)
 local _, _, innerW = env.Rect(fold.innerRing)
 suite.check("its ring lies outside it, two pixels wide", ringW > innerW and innerW > foldW, ringW)

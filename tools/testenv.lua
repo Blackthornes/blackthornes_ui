@@ -520,6 +520,19 @@ function Object:SetTexture(path, wrapH, wrapV)
     self._wrap = (wrapH or wrapV) and { wrapH, wrapV } or nil
 end
 function Object:GetTexture() return self._texture end
+--- The game's file id for the texture: a number for our own art that is in
+--- Media/, nil for a file it lacks (one added since the game started), as
+--- Glass.HasArt asks. Paths outside our folder are taken as found.
+function Object:GetTextureFileID()
+    local path = self._texture
+    if type(path) ~= "string" then return nil end
+    local name = path:match("^Interface\\AddOns\\Blackthornes_UI\\Media\\(.+)$")
+    if not name then return 1 end
+    local handle = io.open(ROOT .. "/Media/" .. name:gsub("\\", "/") .. ".tga", "rb")
+    if not handle then return nil end
+    handle:close()
+    return 1
+end
 function Object:SetAtlas(atlas) self._atlas = atlas end
 function Object:SetTexCoord(...) self._texCoord = { ... } end
 function Object:GetTexCoord() return unpack(self._texCoord or { 0, 1, 0, 1 }) end

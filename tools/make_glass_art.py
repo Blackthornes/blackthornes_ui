@@ -27,8 +27,12 @@ What each one is for (see UI/Glass.lua):
 - emblem_fill, emblem_ring, emblem_glow: the Blackthornes diamond.
 - magnifier, star, star_fill, arrow_up, arrow_right: small marks for the
   search box, Favorites, sorting and the menu.
-- lock_open: an open padlock, the mark on the bar's lock gem while the bar
-  is unlocked.
+- lock_open: the old open padlock. Nothing here draws it now unless the
+  client lacks mark_lock_open (not restarted since that art came), so it
+  stays as it was.
+- mark_fold, mark_lock_open: the gem marks (2026-12-21), each over the
+  whole gem: the fold gem's bar and the bar's lock gem's open padlock,
+  drawn from the same numbers as the five addons' tools/make_gem_marks.py.
 - cut_fill, shadow_cut: the new look's cut corners (2026-12-15), a window's
   corner and the soft shadow that follows it.
 - grain: a faint speckle that tiles over the glass.
@@ -47,6 +51,68 @@ SAMPLES = 4  # per side, so 16 samples a pixel
 # The close gem's X is drawn this much of the gem's width (UI/Glass.lua and
 # the five addons' UI/GlassLook.lua use the same number).
 CLOSE_MARK = 0.66
+
+
+# The gem marks: a grid of 24 squares across the gem, one stroke three
+# squares wide (the close X's weight) with round ends. The five addons'
+# tools/make_gem_marks.py draws the same marks from these numbers, so the
+# gems match everywhere; change both together.
+GEM_GRID = 24.0
+GEM_HALF = 1.5
+# The shackle's legs stand this far either side of the middle: wide enough
+# that the hole under a shut shackle stays clear down to a gem 14 pixels
+# across.
+GEM_LEG = 3.25
+
+
+def gem_capsule(u, v, ax, ay, bx, by, half=GEM_HALF):
+    """Within `half` of the segment a-b: a stroke with round ends."""
+    dx, dy = bx - ax, by - ay
+    length = dx * dx + dy * dy
+    t = 0.0 if length == 0 else max(0.0, min(1.0, ((u - ax) * dx + (v - ay) * dy) / length))
+    return math.hypot(u - (ax + t * dx), v - (ay + t * dy)) <= half
+
+
+def gem_rounded(u, v, x0, y0, x1, y1, r):
+    """Inside a box with its corners rounded by r."""
+    if not (x0 <= u <= x1 and y0 <= v <= y1):
+        return False
+    qu = min(max(u, x0 + r), x1 - r)
+    qv = min(max(v, y0 + r), y1 - r)
+    return math.hypot(u - qu, v - qv) <= r
+
+
+def mark_fold(u, v):
+    """The fold gem's bar, about as wide as the lock's body."""
+    return gem_capsule(u, v, 6.75, 12, 17.25, 12)
+
+
+def mark_lock(shut):
+    """One body for both, with a small keyhole cut clear. The shackle is an
+    arch on two legs: down into the body when shut; lifted when open, its
+    right leg ending in a round end three squares over the body."""
+    top = 9.0 if shut else 6.0
+    left, right = 12 - GEM_LEG, 12 + GEM_LEG
+
+    def cover(u, v):
+        if gem_rounded(u, v, 6.5, 12.5, 17.5, 19.75, 1.75):
+            if math.hypot(u - 12, v - 15.5) <= 1.15 or gem_rounded(u, v, 11.45, 15.5, 12.55, 17.8, 0.3):
+                return False
+            return True
+        if v <= top and abs(math.hypot(u - 12, v - top) - GEM_LEG) <= GEM_HALF:
+            return True
+        if abs(u - left) <= GEM_HALF and top <= v <= 13.5:
+            return True
+        if shut:
+            return abs(u - right) <= GEM_HALF and top <= v <= 13.5
+        return (abs(u - right) <= GEM_HALF and top <= v <= 7.5) or math.hypot(u - right, v - 7.5) <= GEM_HALF
+    return cover
+
+
+def gem_mark(cover, size=64):
+    """A mark over the whole gem, `size` pixels across."""
+    scale = GEM_GRID / size
+    return render(size, size, lambda x, y: 1.0 if cover(x * scale, y * scale) else 0.0)
 
 
 def tga_bytes(width, height, pixels):
@@ -349,6 +415,11 @@ def make_all():
             return 1.0
         return 0.0
     art["lock_open"] = (32, 32, render(32, 32, lock_open))
+
+    # The gem marks (2026-12-21): new files, so a client or a sister that
+    # reads lock_open still finds the old padlock there.
+    art["mark_fold"] = (64, 64, gem_mark(mark_fold))
+    art["mark_lock_open"] = (64, 64, gem_mark(mark_lock(False)))
 
     # Full at the left, gone at the right, in a straight line: the bar's
     # fading end, tinted top to bottom in code.
