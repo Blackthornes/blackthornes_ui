@@ -100,6 +100,8 @@ local function Rows()
             rows[#rows + 1] = {
                 label = def.label,
                 lineBefore = first,
+                section = first and L["Show on the Bar:"] or nil,
+                ownHeading = first,
                 get = function() return not DB().bar.hidden[key] end,
                 set = function(on)
                     DB().bar.hidden[key] = (not on) or nil
@@ -252,6 +254,7 @@ function Settings:Build()
     frame.close = close
 
     self.lines = {}
+    self.headings = {}
     local y = Z.titleTop + Z.fontTitle + Z.windowPad
     for _, row in ipairs(Rows()) do
         if row.lineBefore then
@@ -260,6 +263,17 @@ function Settings:Build()
             line:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -Z.windowPad, -(y + Z.menuGap))
             self.lines[#self.lines + 1] = line
             y = y + 2 * Z.menuGap
+        end
+        if row.section and row.ownHeading then
+            -- The heading over the readout switches, as on the one window's page.
+            local heading = Glass.Text(frame, Z.fontRow, "accent")
+            heading:SetPoint("TOPLEFT", frame, "TOPLEFT", Z.windowPad, -y)
+            heading:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -Z.windowPad, -y)
+            heading:SetHeight(Z.switchRow)
+            heading:SetJustifyH("LEFT")
+            heading:SetText(row.section)
+            self.headings[#self.headings + 1] = heading
+            y = y + Z.switchRow
         end
         local control
         if row.kind == "button" then

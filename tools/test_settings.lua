@@ -66,6 +66,14 @@ suite.check("a switch per readout", all:find("Kills & Loot:", 1, true) and all:f
     and all:find("Goblin Gold:", 1, true) and all:find("Craft Queue:", 1, true) and all:find("Sales:", 1, true)
     and all:find("My Gear:", 1, true) and all:find("Pet:", 1, true) and all:find("Butler:", 1, true), all)
 suite.check("the auction house switch is last", labels[#labels] == "Use the Game's Auction House:", labels[#labels])
+local heading = Settings.headings and Settings.headings[1]
+suite.check("its own window heads the readout switches with Show on the Bar:",
+    heading ~= nil and env.Plain(heading._text) == "Show on the Bar:", heading and heading._text)
+suite.check("the heading sits between Bar Location and the first readout switch", heading and locationRow
+    and locationRow:GetTop() > heading:GetTop() and heading:GetTop() > Settings.switches[3]:GetTop())
+suite.check("and does not lie over that switch", heading
+    and heading:GetBottom() >= Settings.switches[3]:GetTop() - 0.01)
+suite.check("its own window has that one heading only", #Settings.headings == 1, #Settings.headings)
 for _, text in ipairs(labels) do
     suite.check(text .. " ends in a colon", text:sub(-1) == ":")
 end
@@ -194,6 +202,13 @@ do
     suite.check("the auction house last, under its own heading",
         list[#list - 1] == "section:Auction House" and list[#list] == "switch:Use the Game's Auction House:", all)
     suite.check("no See-Through row", not all:find("See", 1, true), all)
+    local headingAt, firstReadout
+    for i, text in ipairs(list) do
+        if text == "section:Show on the Bar:" then headingAt = i end
+        if not firstReadout and i > 3 and text:find("^switch:") then firstReadout = i end
+    end
+    suite.check("Show on the Bar: heads the readout switches",
+        headingAt ~= nil and firstReadout == headingAt + 1, all)
     local hovers = false
     for _, row in ipairs(rows) do if row.kind == "switch" and row.hover then hovers = true end end
     suite.check("no hover words on the switches", not hovers)
