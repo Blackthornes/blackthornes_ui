@@ -161,6 +161,28 @@ function Glass.Horizontal(texture, left, right, leftAlpha, rightAlpha)
     return texture
 end
 
+--- Does the client have this file of Media? Asked once a file; a client
+--- that cannot say is taken at its word. A file added since the game
+--- started is missing until a full restart, and the caller then draws what
+--- it drew before.
+local known, tester = {}, nil
+function Glass.HasArt(name)
+    if known[name] ~= nil then return known[name] end
+    local found = true
+    pcall(function()
+        tester = tester or CreateFrame("Frame")
+        local texture = tester:CreateTexture()
+        if texture:SetTexture(MEDIA .. name) == false then found = false return end
+        if type(texture.GetTextureFileID) == "function" then
+            local id = texture:GetTextureFileID()
+            if id == nil or id == 0 then found = false end
+        end
+        texture:SetTexture(nil)
+    end)
+    known[name] = found
+    return found
+end
+
 --- Our own art, tinted with a color key.
 function Glass.Art(texture, name, key, alpha)
     texture:SetTexture(MEDIA .. name)
@@ -1305,8 +1327,12 @@ end
 --- How much of the close gem's width its X is drawn.
 Glass.CLOSE_MARK = 0.66
 
---- A round gem: "close" (red, with an X), "fold" (glass, with a dash) or
---- "lock" (glass, with an open padlock in gold: the unlocked bar's lock).
+--- A round gem: "close" (red, with an X), "fold" (glass, with a bar) or
+--- "lock" (glass, with an open padlock: the bar is unlocked now). The grey
+--- gems' marks are the close X's white over the whole gem, one stroke the
+--- X's weight with round ends (mark_fold, mark_lock_open, 2026-12-21), on a
+--- smoky dark disc just under the gem. A client not restarted since that
+--- art came draws the old dash and the gold padlock.
 function Glass.Gem(parent, kind, onClick)
     local gem = CreateFrame("Button", nil, parent)
     gem:SetSize(Z.gem, Z.gem)
@@ -1316,6 +1342,15 @@ function Glass.Gem(parent, kind, onClick)
     local fill = gem:CreateTexture(nil, "BACKGROUND")
     fill:SetAllPoints(gem)
     Glass.Art(fill, "disc", close and "closeRim" or "foldRim")
+    if not close then
+        -- The smoky disc a pixel wider than the gem, under all of it.
+        local backing = gem:CreateTexture(nil, "BACKGROUND", nil, -1)
+        local px = Glass.Px(gem, 1)
+        backing:SetPoint("TOPLEFT", gem, "TOPLEFT", -px, px)
+        backing:SetPoint("BOTTOMRIGHT", gem, "BOTTOMRIGHT", px, -px)
+        Glass.Art(backing, "disc", "foldBacking")
+        gem.backing = backing
+    end
     local light = gem:CreateTexture(nil, "BACKGROUND", nil, 1)
     light:SetAllPoints(gem)
     Glass.Art(light, "gem_light", close and "closeLight" or "foldLight")
@@ -1350,31 +1385,40 @@ function Glass.Gem(parent, kind, onClick)
         gem.outline = outline
     end
     local mark = gem:CreateTexture(nil, "ARTWORK")
+    local art = (kind == "lock" and "mark_lock_open") or (not close and "mark_fold") or nil
+    -- The old gold padlock brightens under the mouse; the white marks stay
+    -- white (gold means on).
+    local goldLock = false
     if close then
         -- The X's art spans 46% of the gem when drawn at this size
         -- (tools/make_glass_art.py, CLOSE_MARK).
         mark:SetSize(Z.gem * Glass.CLOSE_MARK, Z.gem * Glass.CLOSE_MARK)
         Glass.Art(mark, "close_x", "gemMark")
+        mark:SetPoint("CENTER", gem, "CENTER", 0, 0)
+    elseif Glass.HasArt(art) then
+        mark:SetAllPoints(gem)
+        Glass.Art(mark, art, "gemMark")
     elseif kind == "lock" then
+        goldLock = true
         mark:SetSize(Z.lockMark, Z.lockMark)
         Glass.Art(mark, "lock_open", "accent")
+        mark:SetPoint("CENTER", gem, "CENTER", 0, 0)
     else
         -- Its top on a whole pixel: centred, three pixels would straddle two.
         mark:SetSize(Z.foldDash, Glass.Px(gem, 3))
         Glass.Fill(mark, "foldMark")
         mark:SetPoint("TOP", gem, "TOP", 0, -Glass.Px(gem, 19))
     end
-    if close or kind == "lock" then mark:SetPoint("CENTER", gem, "CENTER", 0, 0) end
     gem.fill, gem.light, gem.ring, gem.mark = fill, light, ring, mark
     gem:SetScript("OnEnter", function(self)
         self.ring:SetVertexColor(Color("accentHi"))
         if self.innerRing then self.innerRing:SetVertexColor(Color("accentHi")) end
-        if kind == "lock" then self.mark:SetVertexColor(Color("accentHi")) end
+        if goldLock then self.mark:SetVertexColor(Color("accentHi")) end
     end)
     gem:SetScript("OnLeave", function(self)
         self.ring:SetVertexColor(Color(kind == "close" and "closeEdge" or "foldEdge"))
         if self.innerRing then self.innerRing:SetVertexColor(Color("foldEdge")) end
-        if kind == "lock" then self.mark:SetVertexColor(Color("accent")) end
+        if goldLock then self.mark:SetVertexColor(Color("accent")) end
     end)
     if onClick then gem:SetScript("OnClick", onClick) end
     return gem

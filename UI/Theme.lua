@@ -249,7 +249,10 @@ Theme.colors = {
     foldEdge = RGB(255, 245, 225, 0.18),
     foldShine = White(0.10),
     gemMark = Hex("#EEF1F4"),
-    foldMark = Hex("#CFD6DC"),
+    foldMark = Hex("#CFD6DC"),      -- the old fold dash, for a client without mark_fold
+    -- A smoky dark disc just under each grey gem, so its mark reads over a
+    -- bright world (the five addons' glass look has the same, 2026-12-21).
+    foldBacking = RGB(8, 7, 6, 0.45),
 
     disabled = { 0.55, 0.58, 0.62, 1 },
 }
