@@ -105,7 +105,7 @@ suite.check("Equipment can judge", Upgrades:Shown())
 Click(Buy.filterButton)
 local menu = Buy.menu
 local switch = Buy.upgradesSwitch
-suite.check("the switch shows", switch ~= nil and switch:IsShown() and env.HasText(menu, "Upgrades Only"))
+suite.check("the switch shows", switch ~= nil and switch:IsShown() and env.HasText(menu, "Upgrades Only:"))
 suite.check("off at the start", not switch:IsOn() and not Buy.upgradesOnly)
 local usable
 for _, s in ipairs(Buy.switches) do

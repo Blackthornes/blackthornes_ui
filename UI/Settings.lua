@@ -7,7 +7,8 @@
 --   Show the Bar:                  db.bar.shown (true)
 --   Unlock Bar:                    db.bar.unlocked (false; UI/Bar.lua)
 --   Bar Location: Set Default      clears db.bar.spot and db.bar.width
---   one switch per readout         db.bar.hidden[readoutKey] (nil = shown)
+--   one switch per readout         db.bar.hidden[readoutKey] (nil = shown),
+--                                  for the addons that are loaded
 --   Use the Game's Auction House:  db.useGameAH (false; our auction house
 --                                  reads it)
 --
@@ -40,6 +41,22 @@ local NAME = "BlackthornesUISettings"
 Settings.KEY, Settings.ORDER, Settings.PAGE = "ui", 6, "settings"
 
 local function DB() return ns.DB() end
+
+-- The read file for each readout group (Read/<Name>.lua).
+local READ_FOR = {
+    farmer = "Farmer", tradeskills = "Tradeskills", equipment = "Equipment",
+    pets = "Pets", butler = "Butler",
+}
+
+-- Is the addon a readout reads loaded? Its switch shows only then: with
+-- the addon away the readout never shows, so the switch would do nothing.
+-- What the player picked stays in the save either way.
+local function Loaded(def)
+    local reader = ns.Read and ns.Read[READ_FOR[def.group] or ""]
+    if type(reader) ~= "table" or type(reader.Present) ~= "function" then return true end
+    local ok, present = pcall(reader.Present, reader)
+    return not ok or present == true
+end
 
 -- Each row: a switch; its label, how it reads the save and what a change
 -- does. A row with kind "button" is a button instead: its words (text),
@@ -78,7 +95,7 @@ local function Rows()
     local readouts = ns.Readouts and ns.Readouts.list or {}
     local first = true
     for _, def in ipairs(readouts) do
-        if def.label then
+        if def.label and Loaded(def) then
             local key = def.key
             rows[#rows + 1] = {
                 label = def.label,
@@ -190,7 +207,7 @@ function Settings.ButtonRow(parent, row)
     control:SetHeight(Z.switchRow)
     local button = Glass.Button(control, row.text, { onClick = function() row.click() end })
     button:SetPoint("RIGHT", control, "RIGHT", 0, 0)
-    local text = Glass.Text(control, Z.fontRow, "text")
+    local text = Glass.Text(control, Z.fontRow, "label")
     text:SetPoint("LEFT", control, "LEFT", 0, 0)
     text:SetPoint("RIGHT", button, "LEFT", -Z.rowPad, 0)
     text:SetWordWrap(true)

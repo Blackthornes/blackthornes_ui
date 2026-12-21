@@ -162,8 +162,9 @@ Readouts.Register({
 
 -- A craft queued or cleared is a click in Tradeskills, with no game event:
 -- its Queue:Notify tells us.
+local function QueueChanged() Readouts:RefreshSoon("tradeskills.queue") end
 local function HearQueue()
-    TS:After("Queue", "Notify", function() Readouts:RefreshSoon("tradeskills.queue") end)
+    TS:After("Queue", "Notify", QueueChanged)
 end
 ns.RegisterEvent("PLAYER_LOGIN", HearQueue)
 ns.RegisterEvent("ADDON_LOADED", HearQueue)
@@ -178,6 +179,10 @@ Readouts.Register({
         return Readouts.Format("%d sold", Theme.Paint("text", count))
     end,
     window = function() return Read.Field(G, "UI.tabs.sales.container") end,
+    -- The Sales tab shown any way (not only by a click here) is a look.
+    seen = function()
+        if ns.Sold and ns.Sold:Count() > 0 then ns.Sold:Clear() end
+    end,
     hover = function() return Words("Sales") end,
     click = function()
         TS:OpenTab("sales")

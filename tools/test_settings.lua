@@ -6,12 +6,17 @@
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("settings")
 
+-- Farmer with its numbers; the other four only loaded, so each readout has
+-- its switch (a readout's switch shows while its addon is loaded).
 local function Farmer()
     _G.BlackthornesFarmer = {
         L = setmetatable({}, { __index = function(_, k) return k end }),
         TrackerUI = { PerHour = function() return 193000 end },
         XP = { Summary = function() return { level = 24, cap = 60, toLevel = 3840 } end },
     }
+    for _, name in ipairs({ "BlackthornesTS", "BlackthornesEquipment", "BlackthornesPets", "BlackthornesButler" }) do
+        _G[name] = {}
+    end
 end
 local ns = env.Load(nil, { before = Farmer })
 local Settings, Glass, Bar, Readouts = ns.Settings, ns.Glass, ns.Bar, ns.Readouts
