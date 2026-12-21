@@ -718,23 +718,39 @@ function Sell:DrawForm()
     local need = math.max(S(100), math.ceil(self.deposit:GetStringWidth() or 0))
     local total = Selling.item and Selling:Total()
     self.total:SetText(total and (Glass.Coins(total, Sell.TOTAL_COIN) or "") or "")
-    local ts = TS()
-    local words = ts and ts.GuardWords and ts:GuardWords(Selling:Guard()) or nil
-    self.warning:SetText(words or "")
-    self.warning:SetShown(words ~= nil)
+    local warned = self:DrawWarning()
     self.postButton:SetLabel(Selling:Armed() and L["Confirm"] or L["Post"])
-    -- So does a Total that would reach Post: it moves left.
+    -- So does a Total that would reach Post: it moves left. Words over
+    -- Post that came, went or changed are laid out again too, so a long
+    -- line gone gives its room back.
     local _, totalNeed = self:TotalLeft()
-    if need ~= self.depositRow.content or totalNeed > (self.totalLeft or TOTAL_LEFT) then self:LayoutForm() end
+    if warned or need ~= self.depositRow.content or totalNeed > (self.totalLeft or TOTAL_LEFT) then
+        self:LayoutForm()
+    end
     if Selling:CanPost() then self.postButton:Enable() else self.postButton:Disable() end
     if Selling.item then self.maxButton:Enable() else self.maxButton:Disable() end
     ns.SellGraph:SetYourPrice(Selling.item and Selling.price)
     self:DrawListings()
 end
 
+--- Tradeskills' words over Post for the form's price. True when their
+--- width changed (they came, went or changed).
+function Sell:DrawWarning()
+    local ts = TS()
+    local words = ts and ts.GuardWords and ts:GuardWords(Selling:Guard()) or nil
+    local before = self.warning:IsShown() and math.ceil(self.warning:GetStringWidth() or 0) or 0
+    self.warning:SetText(words or "")
+    self.warning:SetShown(words ~= nil)
+    local after = words and math.ceil(self.warning:GetStringWidth() or 0) or 0
+    return before ~= after
+end
+
 function Sell:DrawItem()
     if not self.strip then return end
     local item = Selling.item
+    -- The new item's words first, so it is laid out for them, not the
+    -- last one's.
+    self:DrawWarning()
     self.holder:SetShown(item ~= nil)
     self.name:SetShown(item ~= nil)
     if item then

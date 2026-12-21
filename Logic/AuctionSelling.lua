@@ -64,8 +64,9 @@ Selling.ANSWER_WAIT = 6
 -- refused ours, or lost it without a word.
 Selling.POSTED_WAIT = 10
 
--- A click on Confirm this soon after the click that asked is the second
--- half of a double-click, not a yes.
+-- A click on Confirm this soon after the click before it is part of a
+-- double-click or a quick run of clicks, not a yes. Each one starts the
+-- wait again.
 Selling.CONFIRM_WAIT = 0.5
 
 local function Api() return rawget(_G, "C_AuctionHouse") end
@@ -430,18 +431,22 @@ end
 
 --- Puts the item up. From the player's click only. When Post asks, the
 --- first click only arms Confirm; the click on Confirm lists it, unless it
---- is the second click of a double-click.
+--- comes right after another click (CONFIRM_WAIT). Confirm stays up until
+--- the listing is sent.
 function Selling:Post()
     if not self:CanPost() then return false end
     local item = self.item
     if self:Armed() then
-        if Now() - (self.armed.at or 0) < self.CONFIRM_WAIT then return false end
+        local armed = self.armed
+        if Now() - (armed.at or 0) < self.CONFIRM_WAIT then
+            armed.at = Now()
+            return false
+        end
     elseif self:Asks() then
         self.armed = { key = item.key, price = self.price, quantity = self.quantity, at = Now() }
         Tell("form")
         return false
     end
-    self.armed = nil
     -- A stack the game's own Sell slot holds is locked, and still lists (a
     -- right-click in the bags puts it there). Not while a listing of ours
     -- is going up: its stack is locked too.
@@ -467,6 +472,7 @@ function Selling:Post()
         ns.Debug("the game refused the listing:", tostring(needs))
         return false
     end
+    self.armed = nil
     self.posted = { key = item.key, itemID = item.itemID, quantity = quantity, price = price, at = Now() }
     self.sentAt = Now()
     Tell("posted")

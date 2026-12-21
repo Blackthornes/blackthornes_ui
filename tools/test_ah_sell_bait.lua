@@ -95,6 +95,20 @@ suite.check("so the next click asks again", fake.Count("PostCommodity") == 0 and
 Click(Sell.postButton)
 suite.check("a double-click lists nothing", fake.Count("PostCommodity") == 0 and PostWords() == "Confirm",
     fake.Count("PostCommodity"))
+-- Nor is a quick run of clicks: each one starts the wait again.
+env.time = env.time + 0.3
+Click(Sell.postButton)
+env.time = env.time + 0.3
+Click(Sell.postButton)
+suite.check("a quick run of clicks lists nothing", fake.Count("PostCommodity") == 0 and PostWords() == "Confirm",
+    fake.Count("PostCommodity"))
+-- A Confirm the game refuses stays up, for the same price.
+local postCommodity = C_AuctionHouse.PostCommodity
+C_AuctionHouse.PostCommodity = function() error("refused") end
+env.time = env.time + 1
+Click(Sell.postButton)
+C_AuctionHouse.PostCommodity = postCommodity
+suite.check("a refused Confirm stays up", Selling:Armed() and PostWords() == "Confirm", PostWords())
 env.time = env.time + 1
 Click(Sell.postButton)
 local post = fake.Called("PostCommodity")
@@ -183,6 +197,25 @@ suite.check("the words end at Post's right edge", wl and math.abs((wl + ww) - (p
     wl and ((wl + ww) .. " vs " .. (pl + pw)))
 suite.check("the words keep clear of Total's label", wl and tl and wl >= tl + env.TextWidth(Text(Sell.totalRow.label),
     Sell.totalRow.label._fontSize or 12), wl and tl and (wl .. " vs " .. tl))
+
+-- A line long enough to move Total left gives the room back when the next
+-- item has no words over Post.
+Selling:Pick(nil)
+env.RunTimers(1)
+local plain = Sell.totalLeft
+L["Your own price, %d%% under market value."] = string.rep("Many long words ", 6) .. "%d%%."
+Ready:Pick(line)
+env.RunTimers(1)
+env.Layout()
+local pushed = Sell.totalLeft
+suite.check("a long line moves Total left", pushed and plain and pushed > plain, tostring(pushed) .. " vs " .. tostring(plain))
+tsfake.farBelow[ID] = nil
+Selling:Pick(nil)
+Selling:Pick(ns.SellBags:ByItem(ID))
+env.RunTimers(1)
+suite.check("the next item without words gets the room back", Sell.totalLeft == plain,
+    tostring(Sell.totalLeft) .. " vs " .. tostring(plain))
+tsfake.farBelow[ID] = 2000
 
 -- Without the guard's calls (an older Tradeskills), the form is as before.
 local posting = _G.BlackthornesTS.Posting

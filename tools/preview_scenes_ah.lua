@@ -790,8 +790,9 @@ local function LookScene(state, german, locale, guard, words)
             local ns, fake, tsfake = Load(env, function(ts)
                 if words then
                     ts.L = setmetatable(words, { __index = function(_, key) return key end })
-                elseif german then
-                    ts.L = setmetatable(LOOK_DE, { __index = function(_, key) return key end })
+                end
+                if german then
+                    if not words then ts.L = setmetatable(LOOK_DE, { __index = function(_, key) return key end }) end
                     -- The game's own words in a German client.
                     _G.AUCTION_DURATION_ONE, _G.AUCTION_DURATION_TWO, _G.AUCTION_DURATION_THREE =
                         "2 Stunden", "8 Stunden", "24 Stunden"
