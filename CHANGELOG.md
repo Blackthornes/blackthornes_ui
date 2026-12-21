@@ -4,6 +4,18 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.7.6
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** A readout that waits out a fight, like My Gear or Butler, goes away at once when you switch it off during the fight.
+- **Fix.** Butler's job count on the bar changes as soon as jobs are put away or brought back.
+- **Fix.** The sold count on the bar clears when Tradeskills' Sales tab shows.
+- **Fix.** On the Buy tab, the Filter menu closes when you search, so it no longer covers the prices.
+- **Fix.** Every switch in the Filter menu ends in a colon.
+- **Fix.** In Settings, the bar's switches sit under "Show on the Bar:", and show only for addons you have turned on.
+- **Fix.** In Settings, "Bar Location:" has the same color as the other labels.
+
 ## 1.7.5
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.

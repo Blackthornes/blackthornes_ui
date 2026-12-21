@@ -21,6 +21,17 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.7.6
+
+Fixes and changes:
+- A readout that waits out a fight, like My Gear or Butler, goes away at once when you switch it off during the fight.
+- Butler's job count on the bar changes as soon as jobs are put away or brought back.
+- The sold count on the bar clears when Tradeskills' Sales tab shows.
+- On the Buy tab, the Filter menu closes when you search, so it no longer covers the prices.
+- Every switch in the Filter menu ends in a colon.
+- In Settings, the bar's switches sit under "Show on the Bar:", and show only for addons you have turned on.
+- In Settings, "Bar Location:" has the same color as the other labels.
+
 ## 1.7.5
 
 Fixes and changes:
