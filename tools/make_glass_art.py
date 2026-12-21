@@ -370,11 +370,12 @@ def make_all():
         return (0.07, 0.08, 0.10)
     art["emblem"] = (64, 64, render(64, 64, icon_cover, icon_color))
 
-    # A magnifying glass: a ring and a short handle down to the right.
+    # A magnifying glass: a ring and a short handle down to the right, both
+    # at the gem marks' stroke, 3 squares of 24 (4 pixels of 32).
     def magnifier(x, y):
         d = math.hypot(x - 13, y - 13)
-        ring_hit = 1.0 if 7.5 <= d <= 10 else 0.0
-        return max(ring_hit, stroke_segment(x, y, 20, 20, 27, 27, 1.7))
+        ring_hit = 1.0 if 6 <= d <= 10 else 0.0
+        return max(ring_hit, stroke_segment(x, y, 20, 20, 26.5, 26.5, 2))
     art["magnifier"] = (32, 32, render(32, 32, magnifier))
 
     points = star_points(16, 17, 14, 5.8)
@@ -390,8 +391,15 @@ def make_all():
 
     up = [(8, 3), (14, 13), (2, 13)]
     art["arrow_up"] = (16, 16, render(16, 16, lambda x, y: 1.0 if inside_polygon(x, y, up) else 0.0))
-    right = [(13, 8), (3, 2), (3, 14)]
-    art["arrow_right"] = (16, 16, render(16, 16, lambda x, y: 1.0 if inside_polygon(x, y, right) else 0.0))
+
+    # The mark on a menu row that opens another list: the five addons' right
+    # chevron (ChevronRight in their tools/make_gem_marks.py), larger in its
+    # square: the menu's square is smaller than a drop-down's, and this way
+    # the two marks are about as big and as thick on the screen.
+    def chevron_right(x, y):
+        u, v = 12 + (x - 16) * 0.6, 12 + (y - 16) * 0.6
+        return max(stroke_segment(u, v, 9, 6, 15, 12, 1.5), stroke_segment(u, v, 15, 12, 9, 18, 1.5))
+    art["arrow_right"] = (32, 32, render(32, 32, chevron_right))
 
     # An open padlock: a body with a keyhole, its shackle lifted and swung
     # to the left.

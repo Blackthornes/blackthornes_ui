@@ -300,6 +300,35 @@ suite.check("a box in use has a gold line", box.focusLine[1]:IsShown() and box.f
 box:GetScript("OnEditFocusLost")(box)
 suite.check("and loses it after", not box.focusLine[1]:IsShown())
 
+-- The search glass and the menu's chevron at the gem marks' weight
+-- (2026-12-21): drawn 32 across, each under the name it had. The glass's
+-- strokes are 4 pixels of 32 (3 squares of 24), and it keeps its size.
+do
+    local function Row(name, y)
+        local file = io.open(lfs_cwd .. "/Media/" .. name .. ".tga", "rb")
+        local data = file and file:read("*a") or ""
+        if file then file:close() end
+        if #data < 18 + 32 * 32 * 4 then return 0, 0 end
+        local width = data:byte(13) + data:byte(14) * 256
+        local solid = 0
+        for x = 0, 31 do
+            solid = solid + data:byte(18 + (y * width + x) * 4 + 4) / 255
+        end
+        return width, solid
+    end
+    -- Across the ring's middle: two walls of 4.
+    local width, solid = Row("magnifier", 12)
+    suite.check("the search glass is 32 across", width == 32, width)
+    suite.near("its ring is the family's weight", solid, 8, 0.6)
+    -- Across the chevron above its point: one arm, 5 wide on the slant,
+    -- the drop-down's weight on the screen in a smaller square.
+    width, solid = Row("arrow_right", 11)
+    suite.check("the menu's chevron is 32 across", width == 32, width)
+    suite.near("its arm is the family's weight", solid, 5 * math.sqrt(2), 0.6)
+    suite.near("the search glass keeps its size", box.icon:GetWidth() * Theme.PIXELS_PER_UNIT, 26, 0.01)
+    suite.near("both ways", box.icon:GetHeight() * Theme.PIXELS_PER_UNIT, 26, 0.01)
+end
+
 -- The emblem and gems.
 local emblem = Glass.Emblem(UIParent)
 suite.check("the emblem says B, in our bold art", emblem.letter:GetTexture():find("emblem_b") ~= nil)
