@@ -90,8 +90,9 @@ def mark_fold(u, v):
 def mark_lock(shut):
     """One body for both, with a small keyhole cut clear. The shackle is an
     arch on two legs: down into the body when shut; lifted when open, its
-    right leg ending in a round end three squares over the body."""
-    top = 9.0 if shut else 6.0
+    top as far in from the gem's edge as the other marks', its right leg
+    ending in a round end three squares over the body."""
+    top = 9.0 if shut else 6.5
     left, right = 12 - GEM_LEG, 12 + GEM_LEG
 
     def cover(u, v):
@@ -105,7 +106,7 @@ def mark_lock(shut):
             return True
         if shut:
             return abs(u - right) <= GEM_HALF and top <= v <= 13.5
-        return (abs(u - right) <= GEM_HALF and top <= v <= 7.5) or math.hypot(u - right, v - 7.5) <= GEM_HALF
+        return (abs(u - right) <= GEM_HALF and top <= v <= 8.0) or math.hypot(u - right, v - 8.0) <= GEM_HALF
     return cover
 
 
