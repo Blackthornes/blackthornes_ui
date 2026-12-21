@@ -21,6 +21,12 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.7.8
+
+Fixes and changes:
+- The marks on the auction window's round buttons and the bar's lock are drawn in one style with the other Blackthornes addons, and read better over a bright world.
+- The menu arrow, the search glass and the small x buttons match them.
+
 ## 1.7.7
 
 Fixes and changes:
