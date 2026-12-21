@@ -66,6 +66,7 @@ suite.check("under the mouse: List and the x in the count's place", first.list:I
 first.list._mouseOver = true
 first._mouseOver = true
 first:GetScript("OnLeave")(first)
+suite.check("the hide button wears the close gem's X", first.hide.cross:GetTexture():find("close_x") ~= nil)
 suite.check("onto List itself: they stay", first.list:IsShown() and first.hide:IsShown())
 first.list._mouseOver, first._mouseOver = false, false
 first.list:GetScript("OnLeave")(first.list)

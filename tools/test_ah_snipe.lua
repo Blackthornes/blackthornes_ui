@@ -54,6 +54,8 @@ suite.check("Buy It ready, Start Sniping", Text(Snipe.buyTop.label) == "Buy It" 
 suite.check("what was spent", Text(Snipe.summary) == "Spent: 0 of 50000")
 
 -- A row's Buy and x go to Snipe's own code.
+suite.check("the x is the close gem's bold X", rows[2].ignore.mark
+    and rows[2].ignore.mark:GetTexture():find("close_x") ~= nil)
 Click(rows[1].buy)
 suite.check("Buy goes to Snipe's own row buy", tsfake.Called("RowBuy") and tsfake.Called("RowBuy")[2] == 2840)
 Click(rows[2].ignore)

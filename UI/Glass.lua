@@ -971,7 +971,9 @@ local BUTTON_STYLES = {
 Glass.DIM = 0.42
 
 --- A glass button. opts: main (the bronze one), width (else it fits its
---- words), height, size (font), onClick.
+--- words), height, size (font), onClick, mark (one of our pictures, drawn in
+--- place of the words, in their spot and color; a client without the file
+--- shows the words).
 function Glass.Button(parent, label, opts)
     opts = opts or {}
     local button = CreateFrame("Button", nil, parent)
@@ -1036,6 +1038,15 @@ function Glass.Button(parent, label, opts)
     text:SetShadowOffset(1, -1)
     button.label = text
     button.fixedWidth = opts.width
+    if opts.mark and Glass.HasArt(opts.mark) then
+        -- Held to the hidden words, so it drops with them while held.
+        text:Hide()
+        local mark = button:CreateTexture(nil, "OVERLAY")
+        mark:SetSize(Z.buttonMark, Z.buttonMark)
+        mark:SetPoint("CENTER", text, "CENTER", 0, 0)
+        Glass.Art(mark, opts.mark, "accent")
+        button.mark = mark
+    end
 
     --- Paints the button in `style` ("plain", "picked" or "main"), lit while
     --- the mouse is on it, sunk while it is held.
@@ -1083,6 +1094,7 @@ function Glass.Button(parent, label, opts)
         local words = down and style == "plain" and "downText" or (on and look.litText or look.text)
         local wr, wg, wb, wa = Color(words)
         self.label:SetTextColor(wr, wg, wb, wa * dim)
+        if self.mark then self.mark:SetVertexColor(wr, wg, wb, wa * dim) end
     end
 
     function button:SetLabel(words)

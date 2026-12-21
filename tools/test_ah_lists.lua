@@ -63,6 +63,8 @@ suite.check("its tools", Lists.tools.rename:IsShown() and Lists.tools.copy:IsSho
 suite.check("Want is a box", Lists.items.rows[1].want:IsShown() and Lists.items.rows[1].want:GetText() == "20")
 suite.check("no price yet says so", Text(Lists.items.rows[2].cells.cost) == "no price")
 suite.check("an x on each row", Lists.items.rows[1].remove:IsShown())
+suite.check("in the close gem's bold X", Lists.items.rows[1].remove.mark
+    and Lists.items.rows[1].remove.mark:GetTexture():find("close_x") ~= nil)
 suite.check("Add Item: shows", Lists.addBox:IsShown() and env.HasText(page, "Add Item:"))
 
 local want = Lists.items.rows[1].want

@@ -256,6 +256,54 @@ suite.check("a picked button is bronze too", Same(Face(pick), "pickedTop") and S
 pick:SetPicked(false)
 suite.check("and plain when let go", Same(Face(pick), "plateTop"))
 
+-- A button with a picture for its words: our bold X on the small buttons
+-- that take a thing away, in the label's place and color in every state.
+do
+    local function Tinted(b, key, dim)
+        local v, t = b.mark._vertex, b.label._textColor
+        for i = 1, 4 do if not Near(v[i], t[i]) then return false end end
+        return Same(v, key) and Near(v[4], (C[key][4] or 1) * (dim or 1))
+    end
+    local function Offset(b)
+        local bx, by, bw, bh = env.Rect(b)
+        local mx, my, mw, mh = env.Rect(b.mark)
+        return mx + mw / 2 - bx - bw / 2, my + mh / 2 - by - bh / 2
+    end
+    local opts = { width = Theme.sizes.rowButton, height = Theme.sizes.rowButton,
+        size = Theme.sizes.fontSmall, mark = "close_x" }
+    local take = Glass.Button(UIParent, "x", opts)
+    take:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 100, -100)
+    suite.check("a take-away button wears the close gem's X", take.mark
+        and take.mark:GetTexture():find("close_x") ~= nil and take.mark:IsShown())
+    suite.check("not the typed letter", not take.label:IsShown())
+    local _, _, takeW, takeH = env.Rect(take)
+    suite.check("in a button of the same size", Near(takeW, opts.width) and Near(takeH, opts.height))
+    local x, y = Offset(take)
+    suite.check("in its middle", math.abs(x) < 1e-6 and math.abs(y) < 1e-6)
+    suite.check("in the words' gold", Tinted(take, "accent"))
+    take:GetScript("OnEnter")(take)
+    suite.check("brighter under the mouse", Tinted(take, "accentHi"))
+    take:GetScript("OnMouseDown")(take)
+    suite.check("the held words' color while held", Tinted(take, "downText"))
+    x, y = Offset(take)
+    suite.check("and it drops as the words do", math.abs(x) < 1e-6 and math.abs(y + Glass.Px(take, 2)) < 1e-6, y)
+    take:GetScript("OnMouseUp")(take)
+    x, y = Offset(take)
+    suite.check("let go, it is back", math.abs(y) < 1e-6 and Tinted(take, "accentHi"), y)
+    take:GetScript("OnLeave")(take)
+    take:Disable()
+    suite.check("faded on a button that can't be pressed", Tinted(take, "accent", Glass.DIM))
+    take:Enable()
+    suite.check("and whole again after", Tinted(take, "accent"))
+    suite.check("a button with words has no picture", pick.mark == nil and pick.label:IsShown())
+    local hasArt = Glass.HasArt
+    Glass.HasArt = function() return false end
+    local typed = Glass.Button(UIParent, "x", opts)
+    suite.check("without the art, the typed x stays", typed.mark == nil and typed.label:IsShown()
+        and typed.label:GetText() == "x")
+    Glass.HasArt = hasArt
+end
+
 -- Switches: a groove with a diamond knob, gold up to the knob when on.
 local switch = Glass.Switch(UIParent, "Test:")
 suite.check("a switch that is off has a grey knob", switch.knob:GetTexture():find("knob_off") ~= nil)

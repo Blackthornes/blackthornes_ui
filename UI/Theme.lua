@@ -375,6 +375,7 @@ Theme.sizes = {
     rowTwoLift = S(15),     -- the name's rise from that row's middle
     rowTwoStep = S(30),     -- from the name's middle down to the second line's
     rowButton = S(36),      -- a button or box inside a one-line row
+    buttonMark = S(18),     -- the X on one that takes a thing away
     heading = S(50),
     rowPad = S(18),
     icon = S(36),
