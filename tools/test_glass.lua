@@ -301,8 +301,8 @@ box:GetScript("OnEditFocusLost")(box)
 suite.check("and loses it after", not box.focusLine[1]:IsShown())
 
 -- The search glass and the menu's chevron at the gem marks' weight
--- (2026-12-21): drawn 32 across, each under the name it had, its strokes 4
--- pixels of 32 (3 squares of 24). The glass keeps its size and its spot.
+-- (2026-12-21): drawn 32 across, each under the name it had. The glass's
+-- strokes are 4 pixels of 32 (3 squares of 24), and it keeps its size.
 do
     local function Row(name, y)
         local file = io.open(lfs_cwd .. "/Media/" .. name .. ".tga", "rb")
@@ -320,13 +320,13 @@ do
     local width, solid = Row("magnifier", 12)
     suite.check("the search glass is 32 across", width == 32, width)
     suite.near("its ring is the family's weight", solid, 8, 0.6)
-    -- Across the chevron above its point: one arm, 4 wide on the slant.
+    -- Across the chevron above its point: one arm, 5 wide on the slant,
+    -- the drop-down's weight on the screen in a smaller square.
     width, solid = Row("arrow_right", 11)
     suite.check("the menu's chevron is 32 across", width == 32, width)
-    suite.near("its arm is the family's weight", solid, 4 * math.sqrt(2), 0.6)
-    local _, _, iconW, iconH = env.Rect(box.icon)
-    suite.near("the search glass keeps its size", iconW * Theme.PIXELS_PER_UNIT, 26, 0.01)
-    suite.near("both ways", iconH * Theme.PIXELS_PER_UNIT, 26, 0.01)
+    suite.near("its arm is the family's weight", solid, 5 * math.sqrt(2), 0.6)
+    suite.near("the search glass keeps its size", box.icon:GetWidth() * Theme.PIXELS_PER_UNIT, 26, 0.01)
+    suite.near("both ways", box.icon:GetHeight() * Theme.PIXELS_PER_UNIT, 26, 0.01)
 end
 
 -- The emblem and gems.

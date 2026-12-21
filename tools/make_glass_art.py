@@ -393,10 +393,11 @@ def make_all():
     art["arrow_up"] = (16, 16, render(16, 16, lambda x, y: 1.0 if inside_polygon(x, y, up) else 0.0))
 
     # The mark on a menu row that opens another list: the five addons' right
-    # chevron (ChevronRight in their tools/make_gem_marks.py), the same
-    # numbers on the same 24 squares.
+    # chevron (ChevronRight in their tools/make_gem_marks.py), larger in its
+    # square: the menu's square is smaller than a drop-down's, and this way
+    # the two marks are about as big and as thick on the screen.
     def chevron_right(x, y):
-        u, v = x * 0.75, y * 0.75
+        u, v = 12 + (x - 16) * 0.6, 12 + (y - 16) * 0.6
         return max(stroke_segment(u, v, 9, 6, 15, 12, 1.5), stroke_segment(u, v, 15, 12, 9, 18, 1.5))
     art["arrow_right"] = (32, 32, render(32, 32, chevron_right))
 
