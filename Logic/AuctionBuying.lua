@@ -460,12 +460,12 @@ end
 function Buying:OnQuote(unit, total)
     local armed = self.armed
     if not self.quote or not (armed == "quote" or armed == "confirm" or armed == "buying") then return end
-    local before = self.quote.total
+    local before = self.quote.total or self:Total()
     self.quote.unit = tonumber(unit)
     self.quote.total = tonumber(total)
     self.armed = "confirm"
-    -- Another total under Confirm: a click already on its way was for the
-    -- old one.
+    -- Another total than the one on the screen: a click already on its way
+    -- was for that one.
     if before and before ~= self.quote.total then self:Hold() end
     -- The game keeps a quote a short while; it is dropped when it runs out.
     local seconds = tonumber(Call("GetQuoteDurationRemaining")) or 30

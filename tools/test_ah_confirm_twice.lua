@@ -172,6 +172,16 @@ env.RunTimers(0.1)
 Click(Pane.buyButton)
 suite.check("a run of clicks that ends on Confirm buys nothing", Bought() == buys + 2 and Buying.armed == "confirm")
 
+-- A slow first price that is not the total on the screen waits as well.
+Buying:Cancel()
+Ask()
+env.RunTimers(1)
+env.Fire("COMMODITY_PRICE_UPDATED", 5000, 100000)
+suite.check("a slow price, and not the total shown: grey", Label(Pane.buyButton) == "Confirm" and Grey(Pane.buyButton))
+Buying:Cancel()
+Ask()
+env.Fire("COMMODITY_PRICE_UPDATED", 349, 6980)
+
 -- The game can answer Confirm with a new price in place of a sale. The
 -- second click of a double-click is not a yes to that one.
 env.RunTimers(0.6)
