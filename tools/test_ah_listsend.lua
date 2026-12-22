@@ -60,6 +60,7 @@ Buying:SetQuantity(5)
 Buying:BuyNow()
 env.Fire("COMMODITY_PRICE_UPDATED", 20, 100)
 suite.check("Confirm is up", Buying.armed == "confirm")
+env.RunTimers(0.6)     -- Confirm's half second
 Buying:BuyNow()
 suite.check("the buy went to the game", Buying.armed == "buying")
 for _ = 1, 30 do env.RunTimers(0.5) end

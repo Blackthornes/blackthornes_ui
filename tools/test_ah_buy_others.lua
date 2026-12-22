@@ -15,6 +15,11 @@ local suite = env.NewSuite("buy_others")
 
 local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
 local function Click(button) button:GetScript("OnClick")(button, "LeftButton") end
+-- A click on Confirm, once its half second is over.
+local function Confirm(button)
+    env.RunTimers(0.6)
+    Click(button)
+end
 local function Wait() for _ = 1, 6 do env.RunTimers(0.5) end end
 local function Label(button) return env.Plain(button.label._text) end
 
@@ -79,7 +84,7 @@ local function Run(withTS)
     -- 3. Our own buy: the prices are asked again and the box starts over.
     Click(Pane.buyButton)
     env.Fire("COMMODITY_PRICE_UPDATED", 349, 52350)
-    Click(Pane.buyButton)
+    Confirm(Pane.buyButton)
     suite.check(tag .. "our Confirm buys", fake.Count("ConfirmCommoditiesPurchase") == 1 and Buying.armed == "buying")
     before = Searches()
     env.Fire("COMMODITY_PURCHASE_SUCCEEDED")
@@ -116,7 +121,7 @@ local function Run(withTS)
     env.RunTimers(0.1)
     Click(Pane.auctions.rows[1])
     Click(Pane.bidButton)
-    Click(Pane.bidButton)
+    Confirm(Pane.bidButton)
     suite.check(tag .. "our bid is placed", fake.Count("PlaceBid") == 1)
     before = Searches()
     env.Fire("BID_ADDED", 11)
@@ -126,7 +131,7 @@ local function Run(withTS)
     env.RunTimers(0.1)
     Click(Pane.auctions.rows[1])
     Click(Pane.buyoutButton)
-    Click(Pane.buyoutButton)
+    Confirm(Pane.buyoutButton)
     before = Searches()
     env.Fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 11)
     Wait()

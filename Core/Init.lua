@@ -171,6 +171,21 @@ function ns.RegisterEvent(event, fn)
     return true
 end
 
+--- Hears `event` for one unit alone. The game sends nothing for the others,
+--- so a raid's buffs cost nothing.
+function ns.RegisterUnitEvent(event, unit, fn)
+    local frame = CreateFrame("Frame")
+    local ok = type(frame.RegisterUnitEvent) == "function"
+        and pcall(frame.RegisterUnitEvent, frame, event, unit)
+    if not ok then
+        return ns.RegisterEvent(event, function(name, who, ...)
+            if who == unit then fn(name, who, ...) end
+        end)
+    end
+    frame:SetScript("OnEvent", function(_, name, ...) ns.Try(fn, name, ...) end)
+    return true
+end
+
 --- Stops one handler hearing the event.
 function ns.UnregisterEvent(event, fn)
     local list = handlers[event]
@@ -234,6 +249,40 @@ end
 --- Is work waiting under `key`?
 function ns.IsPending(key)
     return pending[key] == true
+end
+
+--------------------------------------------------------------------------------
+-- Confirm on the same button
+--------------------------------------------------------------------------------
+
+-- A click on Confirm this soon after the click before it is part of a
+-- double-click or a quick run of clicks, not a yes. Each one starts the
+-- wait again, and Confirm is grey until it is over.
+ns.CONFIRM_WAIT = 0.5
+
+--- Runs fn once, `seconds` from now.
+function ns.After(seconds, fn)
+    local timer = rawget(_G, "C_Timer")
+    if type(timer) == "table" and type(timer.After) == "function" then
+        pcall(timer.After, seconds, function() ns.Try(fn) end)
+    end
+end
+
+local function Clock()
+    local clock = rawget(_G, "GetTime")
+    return type(clock) == "function" and clock() or 0
+end
+
+--- Starts Confirm's wait. `armed` is the table that remembers what Confirm
+--- is for; `lit` runs when the wait is over, to draw the button again.
+function ns.HoldConfirm(armed, lit)
+    armed.at = Clock()
+    ns.After(ns.CONFIRM_WAIT + 0.01, lit)
+end
+
+--- Is Confirm still waiting? A click now is not a yes.
+function ns.ConfirmHeld(armed)
+    return armed ~= nil and armed.at ~= nil and Clock() - armed.at < ns.CONFIRM_WAIT
 end
 
 --------------------------------------------------------------------------------

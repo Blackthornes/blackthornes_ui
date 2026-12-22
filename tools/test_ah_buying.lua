@@ -17,6 +17,11 @@ local Buy, Pane, Buying, Window = ns.AuctionBuy, ns.AuctionBuyPane, ns.AuctionBu
 
 local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
 local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
+-- A click on Confirm, once its half second is over.
+local function Confirm(button)
+    env.RunTimers(0.6)
+    Click(button)
+end
 local function Wait() env.RunTimers(2.5) end
 local function Label(button) return env.Plain(button.label._text) end
 
@@ -152,11 +157,11 @@ Click(Pane.buyButton)
 local start = fake.Called("StartCommoditiesPurchase")
 suite.check("Buy Now asks for the price from the click", start and start[1] == 2840 and start[2] == 30)
 suite.check("nothing bought yet", fake.Count("ConfirmCommoditiesPurchase") == 0)
-suite.check("waiting for the price", not Pane.buyButton:IsEnabled())
+suite.check("waiting for the price: grey", Pane.buyButton.waiting == true)
 env.Fire("COMMODITY_PRICE_UPDATED", 350, 10500)
 suite.check("the button reads Confirm", Label(Pane.buyButton) == "Confirm" and Pane.buyButton:IsEnabled())
 suite.check("the total is the game's price", env.Plain(Pane.total._text) == "1g 5s", env.Plain(Pane.total._text))
-Click(Pane.buyButton)
+Confirm(Pane.buyButton)
 local confirm = fake.Called("ConfirmCommoditiesPurchase")
 suite.check("Confirm buys", confirm and confirm[1] == 2840 and confirm[2] == 30)
 local searches = fake.Count("SendSearchQuery")
@@ -247,7 +252,7 @@ suite.check("both buttons ready", Pane.bidButton:IsEnabled() and Pane.buyoutButt
 
 Click(Pane.bidButton)
 suite.check("Bid arms Confirm", Label(Pane.bidButton) == "Confirm" and fake.Count("PlaceBid") == 0)
-Click(Pane.bidButton)
+Confirm(Pane.bidButton)
 local bid = fake.Called("PlaceBid")
 suite.check("Confirm places the bid", bid and bid[1] == 11 and bid[2] == 15000)
 suite.check("back to Bid", Label(Pane.bidButton) == "Bid")
@@ -258,7 +263,7 @@ Click(Pane.bidButton)
 suite.check("the other button takes over", Label(Pane.bidButton) == "Confirm" and Label(Pane.buyoutButton) == "Buy Now"
     and fake.Count("PlaceBid") == 1)
 Click(Pane.buyoutButton)
-Click(Pane.buyoutButton)
+Confirm(Pane.buyoutButton)
 bid = fake.Called("PlaceBid")
 suite.check("Confirm buys it out", bid[1] == 11 and bid[2] == 19000 and fake.Count("PlaceBid") == 2)
 
@@ -271,7 +276,7 @@ suite.check("no buyout: Buy Now waits", not Pane.buyoutButton:IsEnabled())
 Pane.bidMoney:SetCopper(30000)
 Pane.bidMoney.OnChange(30000)
 Click(Pane.bidButton)
-Click(Pane.bidButton)
+Confirm(Pane.bidButton)
 suite.check("a bid of more than the lowest", fake.Called("PlaceBid")[2] == 30000)
 
 -- Closing the auction house mid-confirm spends nothing.

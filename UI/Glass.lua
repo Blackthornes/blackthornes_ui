@@ -1052,7 +1052,7 @@ function Glass.Button(parent, label, opts)
     --- the mouse is on it, sunk while it is held.
     function button:SetStyle(style, lit)
         self.style = style
-        local enabled = self:IsEnabled() and true or false
+        local enabled = self:IsEnabled() and not self.waiting
         local on = lit and enabled or false
         local down = self.held and enabled or false
         self.lit = lit and true or false
@@ -1107,6 +1107,15 @@ function Glass.Button(parent, label, opts)
         end
     end
 
+    --- Grey for now, and still hears its clicks: Confirm, a moment after
+    --- the click that brought it up (ns.HoldConfirm).
+    function button:SetWaiting(waiting)
+        waiting = waiting and true or false
+        if (self.waiting or false) == waiting then return end
+        self.waiting = waiting
+        self:SetStyle(self.style, self.lit)
+    end
+
     function button:SetPicked(picked)
         if self.style == "main" then return end
         self:SetStyle(picked and "picked" or "plain", self.lit)
@@ -1115,7 +1124,7 @@ function Glass.Button(parent, label, opts)
     button:SetScript("OnEnter", function(self) self:SetStyle(self.style, true) end)
     button:SetScript("OnLeave", function(self) self:SetStyle(self.style, false) end)
     button:SetScript("OnMouseDown", function(self)
-        if not self:IsEnabled() then return end
+        if not self:IsEnabled() or self.waiting then return end
         self.held = true
         self.label:SetPoint("CENTER", self, "CENTER", 0, -Glass.Px(self, 2))
         self:SetStyle(self.style, self.lit)
@@ -1147,30 +1156,9 @@ end
 -- List rows
 --------------------------------------------------------------------------------
 
---- A list row (the new look, 2026-12-15). Every other row is a touch
---- lighter, with a dark line under each; the row under the mouse only gets
---- lighter (no animation, no gold edge); the picked row has a bronze wash
---- fading right, a light line inside its top and a gold left edge.
-function Glass.Row(parent, index, opts)
-    opts = opts or {}
-    local row = CreateFrame("Button", nil, parent)
-    row:SetHeight(opts.height or Z.row)
-    local px = Glass.Pixel(row)
-
-    local band = row:CreateTexture(nil, "BACKGROUND", nil, 0)
-    band:SetAllPoints(row)
-    Glass.Fill(band, "rowAlt")
-    row.band = band
-
-    if not opts.noLine then
-        local line = row:CreateTexture(nil, "BORDER", nil, 0)
-        Glass.Fill(line, "rowLine")
-        line:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT")
-        line:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT")
-        line:SetHeight(Glass.Px(row, 2))
-        row.line = line
-    end
-
+-- What a row shows while it is picked: made the first time it is, as most
+-- rows never are.
+local function PickedArt(row)
     -- The bronze wash, in two parts: strong to 60% of the way, then fading.
     local wash = row:CreateTexture(nil, "BACKGROUND", nil, 1)
     wash:SetPoint("TOPLEFT", row, "TOPLEFT")
@@ -1201,14 +1189,40 @@ function Glass.Row(parent, index, opts)
     pickedEdge:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
     pickedEdge:SetWidth(Glass.Px(row, 4))
     row.picked, row.pickedEdge = { wash, washRest, shine, shade }, pickedEdge
-    for _, tex in ipairs(row.picked) do tex:Hide() end
-    pickedEdge:Hide()
+end
 
+-- The light under the mouse, made the first time it is there.
+local function HoverArt(row)
     local hover = row:CreateTexture(nil, "BACKGROUND", nil, 2)
     hover:SetAllPoints(row)
     Glass.Fill(hover, "rowHover")
-    hover:Hide()
     row.hover = { hover }
+end
+
+--- A list row (the new look, 2026-12-15). Every other row is a touch
+--- lighter, with a dark line under each; the row under the mouse only gets
+--- lighter (no animation, no gold edge); the picked row has a bronze wash
+--- fading right, a light line inside its top and a gold left edge.
+function Glass.Row(parent, index, opts)
+    opts = opts or {}
+    local row = CreateFrame("Button", nil, parent)
+    row:SetHeight(opts.height or Z.row)
+    local px = Glass.Pixel(row)
+
+    local band = row:CreateTexture(nil, "BACKGROUND", nil, 0)
+    band:SetAllPoints(row)
+    Glass.Fill(band, "rowAlt")
+    row.band = band
+
+    if not opts.noLine then
+        local line = row:CreateTexture(nil, "BORDER", nil, 0)
+        Glass.Fill(line, "rowLine")
+        line:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT")
+        line:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT")
+        line:SetHeight(Glass.Px(row, 2))
+        row.line = line
+    end
+
     row._px = px
 
     function row:SetIndex(i)
@@ -1218,14 +1232,21 @@ function Glass.Row(parent, index, opts)
 
     function row:SetPicked(on)
         self.isPicked = on and true or false
-        for _, tex in ipairs(self.picked) do tex:SetShown(self.isPicked) end
-        self.pickedEdge:SetShown(self.isPicked)
+        if self.isPicked and not self.picked then PickedArt(self) end
+        if self.picked then
+            for _, tex in ipairs(self.picked) do tex:SetShown(self.isPicked) end
+            self.pickedEdge:SetShown(self.isPicked)
+        end
         if self.hovered then self:SetHover(true) end
     end
 
     function row:SetHover(on)
         self.hovered = on and true or false
-        for _, tex in ipairs(self.hover) do tex:SetShown(self.hovered and not self.isPicked) end
+        local lit = self.hovered and not self.isPicked
+        if lit and not self.hover then HoverArt(self) end
+        if self.hover then
+            for _, tex in ipairs(self.hover) do tex:SetShown(lit) end
+        end
     end
 
     row:SetScript("OnEnter", function(self) self:SetHover(true) end)

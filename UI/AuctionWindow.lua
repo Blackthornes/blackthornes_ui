@@ -669,6 +669,8 @@ function Window:Open()
     frame.gold:Show()
     self.quiet = false
     self.saleShown = nil
+    -- A scan that finished right before the last visit ended is old news.
+    frame.scanLine.doneLeft = 0
     frame:Show()
     self:UpdateGold()
     self:BuildTabs()

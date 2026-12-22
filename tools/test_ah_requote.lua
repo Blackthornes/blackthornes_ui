@@ -15,6 +15,11 @@ local Buy, Pane, Buying = ns.AuctionBuy, ns.AuctionBuyPane, ns.AuctionBuying
 
 local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
 local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
+-- A click on Confirm, once its half second is over.
+local function Confirm(button)
+    env.RunTimers(0.6)
+    Click(button)
+end
 local function Wait() env.RunTimers(2.5) end
 local function Label(button) return env.Plain(button.label._text) end
 local function Total() return env.Plain(Pane.total._text) end
@@ -44,14 +49,14 @@ suite.check("the button still reads Confirm", Label(Pane.buyButton) == "Confirm"
 suite.check("nothing bought yet", fake.Count("ConfirmCommoditiesPurchase") == 0)
 
 -- The game answers the Confirm click with a new price, not a sale.
-Click(Pane.buyButton)
+Confirm(Pane.buyButton)
 suite.check("Confirm buys", fake.Count("ConfirmCommoditiesPurchase") == 1)
 env.Fire("COMMODITY_PRICE_UPDATED", 600, 12000)
 suite.check("a new price after Confirm brings Confirm back", Buying.armed == "confirm"
     and Label(Pane.buyButton) == "Confirm" and Pane.buyButton:IsEnabled(), Buying.armed)
 suite.check("with the new total", Total() == "1g 20s", Total())
 suite.check("and it was not bought again", fake.Count("ConfirmCommoditiesPurchase") == 1)
-Click(Pane.buyButton)
+Confirm(Pane.buyButton)
 suite.check("the next click buys at the price shown", fake.Count("ConfirmCommoditiesPurchase") == 2)
 env.Fire("COMMODITY_PURCHASE_SUCCEEDED")
 Wait()

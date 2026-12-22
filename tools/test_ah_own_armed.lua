@@ -16,6 +16,11 @@ local suite = env.NewSuite("own_armed")
 
 local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
 local function Click(button) button:GetScript("OnClick")(button, "LeftButton") end
+-- A click on Confirm, once its half second is over.
+local function Confirm(button)
+    env.RunTimers(0.6)
+    Click(button)
+end
 local function Label(button) return env.Plain(button.label._text) end
 
 local function Run(withTS)
@@ -47,7 +52,7 @@ local function Run(withTS)
     env.RunTimers(0.2)
     suite.check(tag .. "the player's auctions coming in keep the Confirm", Own.armed ~= nil
         and Label(bids.buyout) == "Confirm")
-    Click(bids.buyout)
+    Confirm(bids.buyout)
     suite.check(tag .. "one click on Confirm buys it out", fake.Count("PlaceBid") == 1)
     env.RunTimers(1)
 
@@ -67,7 +72,7 @@ local function Run(withTS)
     env.RunTimers(0.2)
     suite.check(tag .. "the player's bids coming in keep the Confirm", Own.armed ~= nil
         and Label(auctions.cancel) == "Confirm")
-    Click(auctions.cancel)
+    Confirm(auctions.cancel)
     suite.check(tag .. "one click on Confirm cancels it", fake.Count("CancelAuction") == 1)
 
     -- 3. Its own list without the auction: the Confirm goes, and says so.

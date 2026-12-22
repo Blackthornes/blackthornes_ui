@@ -30,6 +30,7 @@
 --   AuctionBuying:BuyNow()            -- first click: the quote; second: buy
 --   AuctionBuying:Bid(auctionID, amount, kind)  -- kind "bid" or "buyout"; first click arms
 --   AuctionBuying:Cancel()            -- drops a quote or an armed Confirm
+--   AuctionBuying:Held()              -- Confirm is grey: too soon after a click
 --   AuctionBuying.armed               -- nil, "quote", "confirm", "buying", "bid", "buyout"
 --   AuctionBuying.OnChange = function(what) end   -- "rows", "armed"
 --------------------------------------------------------------------------------
@@ -387,11 +388,29 @@ end
 
 local function NoteSend() ns.GateCall("NoteSend") end
 
+--- The click just made starts Confirm's wait (ns.HoldConfirm).
+function Buying:Hold()
+    self.hold = {}
+    ns.HoldConfirm(self.hold, function() if Buying.armed then Tell("armed") end end)
+    Tell("armed")
+end
+
+--- Too soon after a click for the next one to be a yes. While the game's
+--- answer is on its way no click is one.
+function Buying:Held()
+    if self.armed == nil then return false end
+    return self.armed == "quote" or self.armed == "buying" or ns.ConfirmHeld(self.hold)
+end
+
 --- First click: asks the game for the price; second, once it answered: buys.
 function Buying:BuyNow()
     local item = self.item
     if not (item and item.commodity) then return false end
     if self.armed == "confirm" and self.quote then
+        if self:Held() then
+            self:Hold()
+            return false
+        end
         local api = Api()
         api.ConfirmCommoditiesPurchase(item.itemID, self.quote.quantity)
         NoteSend()
@@ -407,10 +426,15 @@ function Buying:BuyNow()
                 Buying:Reload()
             end
         end)
-        Tell("armed")
+        -- The game may answer with a new price: this click is no yes to it.
+        self:Hold()
         return true
     end
-    if self.armed then return false end
+    if self.armed then
+        -- The game's answer is on its way: a click only starts the wait again.
+        self:Hold()
+        return false
+    end
     if self.quantity <= 0 then return false end
     local api = Api()
     api.StartCommoditiesPurchase(item.itemID, self.quantity)
@@ -425,7 +449,7 @@ function Buying:BuyNow()
             if Buying.quoteToken == token and Buying.armed == "quote" then Buying:Cancel() end
         end)
     end
-    Tell("armed")
+    self:Hold()
     return true
 end
 
@@ -436,9 +460,13 @@ end
 function Buying:OnQuote(unit, total)
     local armed = self.armed
     if not self.quote or not (armed == "quote" or armed == "confirm" or armed == "buying") then return end
+    local before = self.quote.total or self:Total()
     self.quote.unit = tonumber(unit)
     self.quote.total = tonumber(total)
     self.armed = "confirm"
+    -- Another total than the one on the screen: a click already on its way
+    -- was for that one.
+    if before and before ~= self.quote.total then self:Hold() end
     -- The game keeps a quote a short while; it is dropped when it runs out.
     local seconds = tonumber(Call("GetQuoteDurationRemaining")) or 30
     self.quoteToken = (self.quoteToken or 0) + 1
@@ -478,10 +506,13 @@ function Buying:Bid(kind, amount)
     if kind == "buyout" then amount = row.buyout end
     amount = tonumber(amount)
     if not amount or amount <= 0 then return false end
-    if kind == "bid" and row.buyout and amount >= row.buyout then
-        kind, amount = "buyout", row.buyout
-    end
+    -- A bid of the buyout or more pays the buyout, from the same button.
+    if kind == "bid" and row.buyout and amount >= row.buyout then amount = row.buyout end
     if self.armed == kind and self.armedAmount == amount and self.armedAuction == row.auctionID then
+        if self:Held() then
+            self:Hold()
+            return false
+        end
         local api = Api()
         api.PlaceBid(row.auctionID, amount)
         NoteSend()
@@ -493,7 +524,7 @@ function Buying:Bid(kind, amount)
     end
     self.armed = kind
     self.armedAmount, self.armedAuction = amount, row.auctionID
-    Tell("armed")
+    self:Hold()
     return true
 end
 

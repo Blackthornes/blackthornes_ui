@@ -17,6 +17,11 @@ end })
 local OwnUI, Own, Window = ns.AuctionOwnTabs, ns.AuctionOwn, ns.AuctionWindow
 local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
 local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
+-- A click on Confirm, once its half second is over.
+local function Confirm(button)
+    env.RunTimers(0.6)
+    Click(button)
+end
 local function Text(fs) return env.Plain(fs._text) end
 
 -- Two auctions are up. The game holds them (GetNumOwnedAuctions reads 2).
@@ -63,7 +68,7 @@ suite.check("the event fills the list", #list.data == 2, #list.data)
 Click(list.rows[1])
 local tab = OwnUI.tabs.auctions
 Click(tab.cancel)
-Click(tab.cancel)
+Confirm(tab.cancel)
 suite.check("the cancel goes out", fake.Count("CancelAuction") == 1)
 local gone = fake.Called("CancelAuction")[1]
 for i = #fake.owned, 1, -1 do if fake.owned[i].auctionID == gone then table.remove(fake.owned, i) end end

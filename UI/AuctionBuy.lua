@@ -171,7 +171,7 @@ end
 --------------------------------------------------------------------------------
 
 local function SortRows(rows, sort)
-    local field = sort.key == "value" and "percent" or "count"
+    local field = sort.key == "value" and "percent" or sort.key
     for i, row in ipairs(rows) do row.order = i end
     table.sort(rows, function(a, b)
         local x, y = a[field], b[field]
@@ -300,10 +300,19 @@ function Buy:SearchItems(itemIDs, forList)
         self.box:SetText(name or "")
         self.box:ClearFocus()
     end
+    self:ByPrice()
     Search:Items(itemIDs)
     self:DrawCategories()
     self:DrawStar()
     return true
+end
+
+--- A search that comes by price: Price is marked, whichever heading was
+--- clicked before.
+function Buy:ByPrice()
+    self.sort = { key = "price", reverse = false }
+    self.localSort = nil
+    if self.results then self.results:SetSort("price", false) end
 end
 
 --- Tradeskills just searched for the player (Alt-click, its tabs, a list's
@@ -320,7 +329,9 @@ function Buy:ShowTaken(claim)
     -- every time: only an item one of its lists wants can drop off.
     self.forList = true
     self.category = nil
-    self.localSort = nil
+    -- Tradeskills asks the game for no order, so the rows are put in it here.
+    self:ByPrice()
+    self.localSort = self.sort
     local items = claim.items
     self.autoPick = claim.itemID or (items and #items == 1 and items[1]) or nil
     if self.box then
@@ -870,6 +881,9 @@ function Buy:OnLoad()
         Buy.favoritesPicked = false
         Buy.forList = false
         if Buy.menu then Buy.menu:Hide() end
+        -- The rows of the last search are let go with it: a big one held
+        -- about a megabyte until the next visit.
+        if Buy.results then Buy.results:SetData({}) end
     end)
 end
 

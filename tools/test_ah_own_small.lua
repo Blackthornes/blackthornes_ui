@@ -11,6 +11,11 @@ end })
 local Own, OwnUI, Window = ns.AuctionOwn, ns.AuctionOwnTabs, ns.AuctionWindow
 local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
 local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
+-- A click on Confirm, once its half second is over.
+local function Confirm(button)
+    env.RunTimers(0.6)
+    Click(button)
+end
 local function Text(fs) return env.Plain(fs._text) end
 
 --------------------------------------------------------------------------------
@@ -69,7 +74,7 @@ suite.check("the bid starts at the lowest the game takes", btab.money:GetCopper(
 Click(btab.bid)
 suite.check("Bid arms Confirm on Bid", Text(btab.bid.label) == "Confirm",
     ("Bid reads %q, Buy Now reads %q"):format(Text(btab.bid.label), Text(btab.buyout.label)))
-Click(btab.bid)
+Confirm(btab.bid)
 local placed = fake.Called("PlaceBid")
 suite.check("the second click bids 1g 60s", placed and placed[2] == 16000,
     placed and ("PlaceBid sent " .. tostring(placed[2]) .. " copper") or "nothing sent")

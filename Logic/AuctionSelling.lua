@@ -64,10 +64,9 @@ Selling.ANSWER_WAIT = 6
 -- refused ours, or lost it without a word.
 Selling.POSTED_WAIT = 10
 
--- A click on Confirm this soon after the click before it is part of a
--- double-click or a quick run of clicks, not a yes. Each one starts the
--- wait again.
-Selling.CONFIRM_WAIT = 0.5
+-- A click on Confirm this soon after the click before it is not a yes
+-- (Core/Init.lua).
+Selling.CONFIRM_WAIT = ns.CONFIRM_WAIT
 
 local function Api() return rawget(_G, "C_AuctionHouse") end
 

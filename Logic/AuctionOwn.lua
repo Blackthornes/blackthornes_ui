@@ -14,7 +14,8 @@
 --   AuctionOwn:Cancel(auctionID) -- first call arms; second (same auction) cancels
 --   AuctionOwn:Bid(row, kind, amount)  -- kind "bid" or "buyout"; first call arms
 --   AuctionOwn:Disarm()
---   AuctionOwn.armed             -- nil or { kind, auctionID, amount }
+--   AuctionOwn:Held()            -- Confirm is grey: too soon after a click
+--   AuctionOwn.armed             -- nil or { kind, auctionID, amount, at }
 --   AuctionOwn.OnChange = function(kind) end   -- "auctions", "bids", "armed"
 --------------------------------------------------------------------------------
 
@@ -263,11 +264,24 @@ function Own:CancelCost(auctionID)
     return tonumber(Call("GetCancelCost", auctionID))
 end
 
+--- The click just made starts Confirm's wait (ns.HoldConfirm).
+function Own:Hold()
+    ns.HoldConfirm(self.armed, function() if Own.armed then Tell("armed") end end)
+    Tell("armed")
+end
+
+--- Confirm came up too soon after a click for this one to be a yes.
+function Own:Held() return ns.ConfirmHeld(self.armed) end
+
 --- First call arms Confirm; a second for the same auction cancels it.
 function Own:Cancel(auctionID)
     if not auctionID then return false end
     local armed = self.armed
     if armed and armed.kind == "cancel" and armed.auctionID == auctionID then
+        if self:Held() then
+            self:Hold()
+            return false
+        end
         local api = Api()
         api.CancelAuction(auctionID)
         ns.GateCall("NoteSend")
@@ -276,7 +290,7 @@ function Own:Cancel(auctionID)
         return true
     end
     self.armed = { kind = "cancel", auctionID = auctionID }
-    Tell("armed")
+    self:Hold()
     return true
 end
 
@@ -286,9 +300,14 @@ function Own:Bid(row, kind, amount)
     if kind == "buyout" then amount = row.buyout end
     amount = tonumber(amount)
     if not amount or amount <= 0 then return false end
-    if kind == "bid" and row.buyout and amount >= row.buyout then kind, amount = "buyout", row.buyout end
+    -- A bid of the buyout or more pays the buyout, from the same button.
+    if kind == "bid" and row.buyout and amount >= row.buyout then amount = row.buyout end
     local armed = self.armed
     if armed and armed.kind == kind and armed.auctionID == row.auctionID and armed.amount == amount then
+        if self:Held() then
+            self:Hold()
+            return false
+        end
         local api = Api()
         api.PlaceBid(row.auctionID, amount)
         ns.GateCall("NoteSend")
@@ -297,7 +316,7 @@ function Own:Bid(row, kind, amount)
         return true
     end
     self.armed = { kind = kind, auctionID = row.auctionID, amount = amount }
-    Tell("armed")
+    self:Hold()
     return true
 end
 

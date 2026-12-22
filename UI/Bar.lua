@@ -262,9 +262,7 @@ function Bar:OnLogin()
         end)
     end
     -- The buff frame grows as buffs come and go.
-    ns.RegisterEvent("UNIT_AURA", function(_, unit)
-        if unit == "player" then Bar:FitSoon() end
-    end)
+    ns.RegisterUnitEvent("UNIT_AURA", "player", function() Bar:FitSoon() end)
 end
 
 --------------------------------------------------------------------------------

@@ -264,7 +264,7 @@ stillNeeded[2589] = 1
 env.Fire("COMMODITY_PURCHASE_SUCCEEDED")
 env.RunTimers(0.3)
 env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2589)
-suite.check("bought some: still there", Shown() == "2770 2589", Shown())
+suite.check("bought some: still there, by price", Shown() == "2589 2770", Shown())
 suite.check("and the box asks for the rest", Buying.quantity == 1, Buying.quantity)
 stillNeeded[2589] = 0
 env.Fire("COMMODITY_PURCHASE_SUCCEEDED")
