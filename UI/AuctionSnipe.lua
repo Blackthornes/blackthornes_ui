@@ -396,9 +396,12 @@ function Snipe:Build(page)
     pass:SetPoint("LEFT", page, "BOTTOMLEFT", WORDS_LEFT, Sell.MIDDLE - WORDS_STEP)
     pass:SetJustifyH("LEFT")
     self.pass = pass
-    -- How far the pass is, in gold along the foot's line.
-    local fill = page:CreateTexture(nil, "OVERLAY")
-    Glass.Fill(fill, "accent")
+    -- How far the pass is, in gold over the foot's line.
+    local fill = CreateFrame("Frame", nil, page)
+    fill:SetFrameLevel((page:GetFrameLevel() or 1) + 10)
+    local gold = fill:CreateTexture(nil, "ARTWORK")
+    gold:SetAllPoints(fill)
+    Glass.Fill(gold, "accent")
     fill:SetHeight(PASS)
     fill:SetPoint("TOPLEFT", page, "BOTTOMLEFT", LIST_LEFT, Sell.FOOT_LINE + S(1))
     fill:Hide()
@@ -430,7 +433,8 @@ function Snipe:DressHold(only)
     local on = false
     for _, row in ipairs(finds.rows or {}) do
         if not only or row == only then
-            if share and row:IsShown() and row.data == find then
+            -- A row being filled (`only`) shows right after.
+            if share and (only or row:IsShown()) and row.data == find then
                 local width = (row.buy:GetWidth() or 0) - S(12)
                 row.hold:SetWidth(math.max(1, width * share))
                 row.hold:Show()

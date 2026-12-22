@@ -65,11 +65,11 @@ rows[1]:GetScript("OnClick")(rows[1], "LeftButton")
 suite.check("a click on a row asks as the drawer's does", tsfake.Called("ClickRow")
     and tsfake.Called("ClickRow")[2] == 2840 and tsfake.Called("ClickRow")[3] == "LeftButton")
 
--- A buy under way: its row shows where it stands and is picked.
-ts.Snipe.pending = { find = ts.Snipe.finds[1], phase = "quoted", total = 4000 }
+-- A deal Snipe readied by itself: its row is picked and waits for a click.
+ts.Snipe.pending = { find = ts.Snipe.finds[1], phase = "quoted", total = 4000, auto = true }
 ts.SnipeView:Changed()
 env.RunTimers(0.2)
-suite.check("the row being bought keeps its price and how far under", Text(rows[1].cells.deal) == "60% under"
+suite.check("the row waiting keeps its price and how far under", Text(rows[1].cells.deal) == "60% under"
     and env.CoinsText({ coins = rows[1].priceCoins }) == "2s" and rows[1].isPicked == true)
 suite.check("its button says Buy; the total is on the big button", Text(rows[1].buy.label) == "Buy"
     and rows[1].buy:IsEnabled() and rows[1].buy.style == "plain")
@@ -80,14 +80,15 @@ local function RowSays(change)
     env.RunTimers(0.2)
     return Text(rows[1].buy.label)
 end
-suite.check("a price the player asked for says Pay", RowSays({ fromClick = true }) == "Pay 1g 20s")
+suite.check("after the player's own click it says what the next click costs",
+    RowSays({ auto = false }) == "Buy 20 for 1g 20s" and RowSays({ fromClick = true }) == "Pay 1g 20s")
 suite.check("a price that ran out says so", RowSays({ phase = "expired" }) == "Check Price Again")
 suite.check("while the game is asked it says Checking", RowSays({ phase = "asking" }) == "Checking"
     and not rows[1].buy:IsEnabled())
 ts.Snipe.armed = ts.Snipe.pending
 suite.check("past Double Check Over it says Confirm", RowSays({ phase = "quoted" }) == "Confirm")
 ts.Snipe.armed = nil
-RowSays({ fromClick = false })
+RowSays({ fromClick = false, auto = true })
 suite.check("other rows wait", not rows[2].buy:IsEnabled())
 suite.check("Buy It follows Snipe", Text(Snipe.buyTop.label) == "Asking" and not Snipe.buyTop:IsEnabled())
 tsfake.holdShare = 0.5

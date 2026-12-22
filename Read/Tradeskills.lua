@@ -1733,13 +1733,14 @@ local function Pending(find)
 end
 
 --- What a row's own Buy button says, and whether it can be clicked. A deal
---- Snipe readied says Buy, not "Buy 20 for 42s": what it comes to is on the
---- big button at the foot.
+--- Snipe readied by itself says Buy, not "Buy 20 for 42s": what it comes to
+--- is on the big button at the foot. After the player's own click the button
+--- keeps the total, as the next click pays it.
 function TS:SnipeRowState(find)
     local text, can = Plain("SnipeView.RowBuyState", find)
     local pending, snipe = Pending(find)
-    if pending and can == true and snipe.armed ~= pending and (pending.phase == "planned"
-        or pending.phase == "quoted" and (pending.item or not pending.fromClick)) then text = nil end
+    if pending and pending.auto and can == true and snipe.armed ~= pending
+        and (pending.phase == "quoted" or pending.phase == "planned") then text = nil end
     return text or Words("Buy"), can == true
 end
 

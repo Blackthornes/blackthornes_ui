@@ -140,6 +140,10 @@ local fl, _, fr = Box(Snipe.finds)
 suite.check("the pass starts with the finds and is as far as the pass",
     math.abs(l - fl) < 0.6 and math.abs((r - l) / (fr - fl) - 412 / 1240) < 0.01, (r - l) / (fr - fl))
 
+-- A tab opened while a price is held shows its time at once.
+suite.check("the price's time shows under Buy from the first draw", Snipe.finds.rows[1].hold:IsVisible()
+    and Snipe.finds.rows[1].hold:GetWidth() > 1 and Snipe.timer:IsShown())
+
 -- The names as you type stand over Add Item:'s label, not on it.
 Check("ah-lists-suggest", "lists")
 local pop, label = ns.AuctionLists.suggest, ns.AuctionLists.addRow.label

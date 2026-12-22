@@ -420,7 +420,7 @@ scenes["ah-snipe"] = {
                 { itemID = 9012, price = 168, worth = 240, qty = 10, kind = "priced" },
                 { itemID = 9017, price = 260, worth = 394, qty = 1, kind = "priced" },
             }
-            snipe.pending = { find = snipe.finds[1], phase = "quoted", total = 4200, count = 20 }
+            snipe.pending = { find = snipe.finds[1], phase = "quoted", total = 4200, count = 20, auto = true }
             tsfake.holdShare = 0.6
             view.RowBuyState = function(find)
                 if snipe.pending.find == find then return "Buy 20 for 42s", true end
@@ -577,7 +577,7 @@ local function SnipeRun(opts)
         end
         if (opts.finds or 0) > 0 then
             snipe.finds[2].itemID = 9015
-            snipe.pending = { find = snipe.finds[2], phase = "quoted", total = 4200, count = 20, item = opts.item }
+            snipe.pending = { find = snipe.finds[2], phase = "quoted", total = 4200, count = 20, auto = true }
             view.BuyState = function() return opts.top, true end
             tsfake.holdShare = 0.6
         end
