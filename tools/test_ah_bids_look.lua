@@ -177,6 +177,49 @@ env.Fire("BIDS_UPDATED")
 env.RunTimers(0.2)
 suite.check("a bid being typed is left as it is", Pane.bidMoney:GetCopper() == typed)
 
+-- Sends the next bid; the game's words on it come in the order given.
+local function PlaceNext(minNow, minAfter)
+    fake.bids[1].minBid, Listing31().minBid = minNow, minNow
+    env.Fire("BIDS_UPDATED")
+    env.RunTimers(0.2)
+    Click(tab.list.rows[1])
+    Click(Pane.bidButton)
+    env.RunTimers(0.6)
+    Click(Pane.bidButton)
+    suite.check("a bid of " .. minNow .. " is placed", fake.Called("PlaceBid")[2] == minNow, fake.Called("PlaceBid")[2])
+    fake.bids[1].minBid, fake.bids[1].bidAmount, Listing31().minBid = minAfter, minNow, minAfter
+end
+-- The player clicks into the empty boxes before the bids come in again.
+PlaceNext(48000, 48500)
+env.Fire("BID_ADDED", 31)
+Pane.bidMoney:Clear()
+Pane.bidMoney.gold:SetFocus()
+env.Fire("BIDS_UPDATED")
+Steps(2)
+suite.check("nothing is written under the player's typing", Pane.bidMoney:GetCopper() == 0, Pane.bidMoney:GetCopper())
+Pane.bidMoney:ClearFocus()
+-- The bids come in before the game says the bid went through.
+PlaceNext(48500, 49000)
+env.Fire("BIDS_UPDATED")
+env.RunTimers(0.2)
+env.Fire("BID_ADDED", 31)
+Steps(4)
+env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
+env.RunTimers(0.2)
+suite.check("in the other order the next bid is there too", Pane.bidMoney:GetCopper() == 49000, Pane.bidMoney:GetCopper())
+-- Away right after the bid.
+PlaceNext(49000, 49500)
+Window:SelectTab("buy")
+env.Fire("BID_ADDED", 31)
+env.Fire("BIDS_UPDATED")
+Steps(2)
+Window:SelectTab("bids")
+Steps(4)
+env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
+env.RunTimers(0.2)
+suite.check("back on Bids the next bid is there, not the one placed", Buying.picked == 31
+    and Pane.bidMoney:GetCopper() == 49500, Pane.bidMoney:GetCopper())
+
 --------------------------------------------------------------------------------
 -- 6. Bought, then away before the game answers
 --------------------------------------------------------------------------------
@@ -209,6 +252,57 @@ for _, away in ipairs({ "auctions", "bids" }) do
     env.RunTimers(0.2)
     suite.check("and the one bought is gone", Ids() == "91" and Buying:PickedRow() == nil, Ids())
 end
+
+-- Materials the same way, also from Sell, which never takes the pane.
+fake.quote = nil
+for _, away in ipairs({ "auctions", "bids", "sell" }) do
+    Window:SelectTab("buy")
+    fake.commodities[2840] = { { unitPrice = 100, quantity = 60, numOwnerItems = 0 }, { unitPrice = 120, quantity = 40, numOwnerItems = 0 } }
+    Buy:Pick({ itemKey = Key(2840), itemID = 2840, name = "Copper Bar", commodity = true })
+    Steps(4)
+    env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2840)
+    env.RunTimers(0.2)
+    Pane:SetQuantity(60)
+    Buying:BuyNow()
+    Steps(3)
+    env.Fire("COMMODITY_PRICE_UPDATED", 100, 6000)
+    env.RunTimers(0.6)
+    Buying:BuyNow()
+    suite.check("60 are being bought", Buying.armed == "buying", Buying.armed)
+    Window:SelectTab(away)
+    asked = fake.Count("SendSearchQuery")
+    table.remove(fake.commodities[2840], 1)
+    env.RunTimers(0.2)
+    env.Fire("COMMODITY_PURCHASE_SUCCEEDED")
+    Steps(4)
+    -- Sell asks at once, the pane still being Buy's; the others on the way back.
+    if away ~= "sell" then asked = fake.Count("SendSearchQuery") end
+    Window:SelectTab("buy")
+    Steps(6)
+    suite.check("back from " .. away .. ": the prices are asked for again", fake.Count("SendSearchQuery") > asked)
+    env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2840)
+    env.RunTimers(0.2)
+    suite.check("and the units bought are gone, with the box started over", #Buying:Rows() == 1
+        and Buying.typed == false, #Buying:Rows())
+end
+
+-- A buyout the game refused is not waited for.
+Buy:Pick({ itemKey = Key(2852), itemID = 2852, name = "Copper Chain Pants", commodity = false })
+Steps(4)
+env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
+env.RunTimers(0.2)
+Buying:Pick(91)
+Click(Pane.buyoutButton)
+env.RunTimers(0.6)
+Click(Pane.buyoutButton)
+env.Fire("AUCTION_HOUSE_SHOW_ERROR", 1)
+asked = fake.Count("SendSearchQuery")
+Window:SelectTab("bids")
+Steps(4)
+asked = fake.Count("SendSearchQuery")
+Window:SelectTab("buy")
+Steps(6)
+suite.check("a refused one costs no search later", fake.Count("SendSearchQuery") == asked, fake.Count("SendSearchQuery") - asked)
 Window:SelectTab("bids")
 
 --------------------------------------------------------------------------------

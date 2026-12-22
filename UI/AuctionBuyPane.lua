@@ -234,6 +234,7 @@ function Pane:ShowOn(tab, slot)
         self.pane:ClearAllPoints()
         self.pane:SetAllPoints(slot)
     end
+    self:NextBid()
     self:Draw()
     -- A scan, or a view picked on Sell, while the pane was away.
     if self.graph.item then self.graph:Refresh() end
@@ -518,7 +519,10 @@ function Pane:BuildItem(pane)
     self.bidMoney = money
     local bid = Glass.Button(bidRow, L["Bid"], {
         height = k.MAX_HEIGHT,
-        onClick = function() Buying:Bid("bid", Pane.bidMoney:GetCopper()) end,
+        onClick = function()
+            -- Sent, not only armed: the boxes are free for the next bid.
+            if Buying:Bid("bid", Pane.bidMoney:GetCopper()) and not Buying.armed then Pane.bidMoney:ClearFocus() end
+        end,
     })
     bid:SetPoint("LEFT", money, "RIGHT", k.MAX_GAP, 0)
     -- As wide as its longer word, so Confirm doesn't move it.
@@ -556,6 +560,21 @@ function Pane:FillBid()
     local row = Buying:PickedRow()
     if self.bidMoney then self.bidMoney:SetCopper(row and (row.minBid or row.bid) or 0) end
     self:DrawItem()
+end
+
+--- After a bid the boxes go on to the next one the game takes, once it is
+--- known. A bid the player has typed or is typing since stays as it is.
+function Pane:NextBid()
+    local row = Buying:PickedRow()
+    local sent = row and Buying.sentBids[row.auctionID]
+    if not (sent and self.bidMoney and (row.minBid or 0) > sent.amount) then return end
+    local now = self.bidMoney:GetCopper()
+    if self.bidMoney:HasFocus() or (now ~= 0 and now ~= sent.amount and now ~= sent.filled) then
+        Buying.sentBids[row.auctionID] = nil
+    elseif now ~= row.minBid then
+        sent.filled = row.minBid
+        self.bidMoney:SetCopper(row.minBid)
+    end
 end
 
 --- Works out whether the percent shows, and the item's Auction Value.
@@ -758,6 +777,7 @@ function Pane:OnLoad()
         if what == "rows" and Buying.item and not Buying.item.commodity and Buying.picked == nil then
             if Pane.bidMoney then Pane.bidMoney:Clear() end
         end
+        if what == "rows" then Pane:NextBid() end
         Pane:Draw()
         -- Listings that came in may be new prices on the line.
         if what == "rows" and Pane.graph and Buying.state == "done" then Pane.graph:RefreshSoon() end

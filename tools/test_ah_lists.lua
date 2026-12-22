@@ -178,7 +178,7 @@ suite.check("your list with wants offers Spend Up To: and Buy Sets", Lists.spend
     and Lists.buySets:IsVisible() and env.HasText(page, "Spend Up To:") and Text(Lists.buySets.label) == "Buy Sets")
 suite.check("the box starts empty", Lists.spendBox.gold:GetText() == "")
 Click(Lists.picker.rows[1])
-suite.check("not on the queue's list", not Lists.buySets:IsVisible() and not Lists.spendRow.label:IsShown())
+suite.check("not on the queue's list", not Lists.buySets:IsVisible() and not Lists.spendRow.label:IsVisible())
 Click(Lists.picker.rows[2])
 tsfake.Clear()
 Click(Lists.buySets)

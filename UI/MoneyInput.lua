@@ -113,6 +113,14 @@ function Glass.MoneyInput(parent, opts)
         for _, box in ipairs(self.boxes) do box:SetText("") end
     end
 
+    --- Is the keyboard in one of the boxes?
+    function money:HasFocus()
+        for _, box in ipairs(self.boxes) do
+            if box:HasFocus() then return true end
+        end
+        return false
+    end
+
     function money:ClearFocus()
         for _, box in ipairs(self.boxes) do box:ClearFocus() end
     end

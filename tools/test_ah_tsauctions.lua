@@ -75,6 +75,10 @@ OwnUI:Draw("auctions")
 suite.check("with no room for it all, whose it is and how far under stay",
     Text(list.rows[5].detail) == "Maximiliana Stormfallowmere   12g 99s 99c under", Text(list.rows[5].detail))
 suite.check("on one line", detail:GetUnboundedStringWidth() <= room)
+alt.state = "unknown"
+OwnUI:Draw("auctions")
+suite.check("not undercut: the price each stays before the last scan", Text(list.rows[5].detail)
+    == "Maximiliana Stormfallowmere   123g 99s 99c each", Text(list.rows[5].detail))
 detail.GetStringWidth = nil
 tsfake.names["Player-1-0002"], alt.unit = "Brannoc Stormfallow", 9000
 alt.state = "unknown"

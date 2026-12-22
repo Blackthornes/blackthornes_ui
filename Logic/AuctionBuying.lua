@@ -70,6 +70,8 @@ Buying.token = 0
 Buying.tab = "buy"
 Buying.kept = {}
 Buying.watch = {}
+-- [auctionID] = { amount }: the player's bids sent this visit.
+Buying.sentBids = {}
 
 local function Api() return rawget(_G, "C_AuctionHouse") end
 local function TS() return ns.Read and ns.Read.Tradeskills end
@@ -169,7 +171,12 @@ local function KeepKnown(rows, known)
 end
 
 -- What each tab keeps while another one is in view.
-local KEPT = { "item", "rows", "known", "quantity", "typed", "state", "picked" }
+local KEPT = { "item", "rows", "known", "quantity", "typed", "state", "picked", "sentBidAt", "sentBuyAt" }
+
+-- Was a buy or bid sent at `at` a moment ago, so that its answer is ours?
+local function JustSent(at)
+    return at ~= nil and Now() - at < Buying.BUY_WAIT
+end
 
 --- `tab` came into view: its own item comes back as it was left. An answer
 --- it was still waiting for is asked again; it went to the other tab.
@@ -179,10 +186,11 @@ function Buying:Use(tab)
     local kept = {}
     for _, key in ipairs(KEPT) do kept[key] = self[key] end
     -- A buy or bid just sent: what is up is not known until it is asked.
-    if self.sentBidAt and kept.item then kept.state = "waiting" end
+    local bought = JustSent(self.sentBuyAt)
+    if kept.item and (bought or JustSent(self.sentBidAt)) then kept.state = "waiting" end
+    if bought then kept.quantity, kept.typed = 0, false end
     self.kept[self.tab] = kept
     self.token = self.token + 1
-    self.sentBidAt = nil
     self.askingMore = false
     self:LetGo()
     self.tab = tab
@@ -509,6 +517,7 @@ function Buying:BuyNow()
         api.ConfirmCommoditiesPurchase(item.itemID, self.quote.quantity)
         NoteSend()
         self.armed = "buying"
+        self.sentBuyAt = Now()
         -- The game may say nothing (a buy sent while the channel is busy is
         -- dropped): Buy Now comes back, and the prices are asked again.
         self.quoteToken = (self.quoteToken or 0) + 1
@@ -611,6 +620,7 @@ function Buying:Bid(kind, amount)
         api.PlaceBid(row.auctionID, amount)
         NoteSend()
         self.sentBidAt = Now()
+        self.sentBids[row.auctionID] = kind == "bid" and { amount = amount } or nil
         self.armed = nil
         self.armedAmount, self.armedAuction = nil, nil
         Tell("armed")
@@ -639,18 +649,21 @@ function Buying:Cancel()
     if was then Tell("armed") end
 end
 
---- A commodity was bought. Only ours (Confirm clicked on Buy) starts the
---- box over and asks the prices again; a buy made elsewhere (Tradeskills'
---- lists, Snipe, the game's window) leaves Buy as it is.
+--- A commodity was bought. Only ours (Confirm clicked on Buy, also when Buy
+--- was left since) starts the box over and asks the prices again; a buy made
+--- elsewhere (Tradeskills' lists, Snipe, the game's window) leaves Buy as it
+--- is.
 function Buying:OnPurchased()
-    if self.armed == "buying" then self:OnBought() end
+    local ours = self.armed == "buying" or JustSent(self.sentBuyAt)
+    self.sentBuyAt = nil
+    if ours then self:OnBought() end
 end
 
 --- A bid or buyout went through. The auctions are asked again for one sent
 --- from here, or for one on an auction shown; others (Snipe, the game's
 --- window) leave them as they are.
 function Buying:OnBidDone(auctionID)
-    local ours = self.sentBidAt ~= nil and Now() - self.sentBidAt < self.BUY_WAIT
+    local ours = JustSent(self.sentBidAt)
     self.sentBidAt = nil
     auctionID = tonumber(auctionID)
     -- What we knew of it is old now, and a buyout took it.
@@ -684,7 +697,8 @@ function Buying:Reset()
     self.picked = nil
     self.quantity = 0
     self.state = nil
-    self.sentBidAt = nil
+    self.sentBidAt, self.sentBuyAt = nil, nil
+    self.sentBids = {}
     self:LetGo()
 end
 
@@ -697,6 +711,7 @@ function Buying:OnLoad()
     ns.RegisterEvent("COMMODITY_PURCHASE_SUCCEEDED", function() Buying:OnPurchased() end)
     ns.RegisterEvent("COMMODITY_PURCHASE_FAILED", function()
         Buying.armed, Buying.quote = nil, nil
+        Buying.sentBuyAt = nil
         Tell("armed")
     end)
     -- The game has no price to give (they sold meanwhile).
@@ -705,7 +720,10 @@ function Buying:OnLoad()
     end)
     ns.RegisterEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", function(_, auctionID) Buying:OnBidDone(auctionID) end)
     ns.RegisterEvent("BID_ADDED", function(_, auctionID) Buying:OnBidDone(auctionID) end)
-    ns.RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", function() Buying:Cancel() end)
+    ns.RegisterEvent("AUCTION_HOUSE_SHOW_ERROR", function()
+        Buying:Cancel()
+        Buying.sentBidAt, Buying.sentBuyAt = nil, nil
+    end)
     ns.OnAuctionHouseClosed(function() Buying:Reset() end)
     -- The game let a request go: it may have been ours.
     ns.RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function() Buying:AskAgain() end)
