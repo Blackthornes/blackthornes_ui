@@ -21,6 +21,11 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.8.1
+
+Fixes and changes:
+- The percent of value on the Buy tab is right for gear.
+
 ## 1.8.0
 
 - Auctions: Your auctions are on the left. Pick one to see everyone's listings on the right, with yours lit and how many sell before it. With Blackthornes Tradeskills on, it opens on the one undercut the most.
