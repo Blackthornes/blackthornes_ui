@@ -4,6 +4,32 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.8.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Auctions:** Your auctions are on the left. Pick one to see everyone's listings on the right, with yours lit and how many sell before it. With Blackthornes Tradeskills on, it opens on the one undercut the most.
+- **Bids:** Pick a bid to bid again or buy out beside the list.
+- **Lists, Snipe and Favors:** They share the look of Buy and Sell, with prices in coin columns and the main buttons along the foot.
+- **More than you have:** Total turns red and Buy Now goes grey when you don't have the gold. Bids do the same.
+- **Star on Buy:** Click the star by an item's name to add it to Favorites or take it out.
+- **XP line:** Hover it for your level, XP, rested XP and quests to hand in.
+- **Open on the Last Tab:** A new switch in Settings, off to start.
+- **Fix.** A double-click no longer goes through Confirm when you buy, bid, cancel or delete.
+- **Fix.** A bid of the buyout or more asks for Confirm on the button you clicked.
+- **Fix.** After a bid, the boxes show the next bid you can make.
+- **Fix.** A list's Delete goes back after 4 seconds, on another tab and when the auction house closes.
+- **Fix.** Copy on a list closes on Escape, Cancel and a change of tab.
+- **Fix.** A list opens at its first row.
+- **Fix.** The Price heading is marked after Search All, a list's Search and a search from Tradeskills.
+- **Fix.** "Scan complete" no longer shows on your next visit.
+- **Fix.** The price line's 30 Day view says 30 days.
+- **Fix.** Gold an hour and the time to your next level on the bar stay up to date.
+- **Fix.** The bar menu's side list opens on the left when there is no room on the right.
+- **Fix.** The gold line for an open window shows as soon as a fight ends.
+- **Fix.** Auctions and Bids say when you have none.
+- **Fix.** The auction house uses less memory, and long searches show faster.
+
 ## 1.7.8
 
 For WoW: Forever (interface 16001). Restart the game fully after updating.
