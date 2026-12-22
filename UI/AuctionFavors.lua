@@ -1,11 +1,13 @@
 --------------------------------------------------------------------------------
 -- UI/AuctionFavors.lua: the Favors tab, Tradeskills' buys toward the favor
--- goal in our auction house (shown only while a favor goal is set).
+-- goal in our auction house (shown only while a favor goal is set), in the
+-- Buy and Sell look (2026-12-22).
 --
 -- One row per listing to buy, a crate then its bundle's material, for every
--- crate the goal needs; the next one has a gold edge and Got It marks those
--- in the bags or bank. At the foot: how much favor so far, the gold to go,
--- what is left, and Buy Next. A stack is bought by Tradeskills' own code
+-- crate the goal needs, with its price; the next one has a gold edge and Got
+-- It marks those in the bags or bank. Above: how much favor so far and the
+-- gold to go. At the foot: what is left, and Buy Next. A stack is bought by
+-- Tradeskills' own code
 -- from the click (Buy Next, then Pay); something sold one at a time is
 -- looked up on our Buy tab.
 --------------------------------------------------------------------------------
@@ -20,11 +22,13 @@ local S = Theme.S
 local function TS() return ns.Read and ns.Read.Tradeskills end
 local function Window() return ns.AuctionWindow end
 
-local LEFT = S(14)
-local RIGHT = S(2866)
-local TOP = S(90)
-local BOTTOM = S(1110)
-local FOOT = S(96)
+-- Where things sit, in the mockup's pixels from the window's top left (the
+-- foot from its foot), as on Buy and Sell.
+local LEFT, RIGHT, TOP = S(20), S(2860), S(202)
+local WORDS_LEFT, WORDS_RIGHT = S(34), S(2846)      -- the title, and the gold to go
+local HEAD_MIDDLE = S(148)      -- the middle of their row
+local FOOT_GAP = S(4)           -- between the rows and the foot's line
+local NOTE_WIDTH, NOTE_GAP = S(1200), S(40)
 
 local function ItemInfo(itemID)
     local name, _, quality = ns.ItemInfo(itemID)
@@ -47,11 +51,11 @@ local function TipLeave()
 end
 
 local function MakeRow(row)
-    local detail = Glass.Text(row, Z.fontSmall, "muted")
-    detail:SetPoint("LEFT", row.cells.name, "LEFT", 0, -Z.rowTwoStep)
-    detail:SetPoint("RIGHT", row.cells.name, "RIGHT", 0, -Z.rowTwoStep)
-    detail:SetJustifyH("LEFT")
-    row.detail = detail
+    row.priceCoins = ns.AuctionSell.NewCoins(row)
+end
+
+local function PriceOf(step)
+    return (step.price or 0) > 0 and step.price or nil
 end
 
 local function FillRow(row, step)
@@ -63,9 +67,10 @@ local function FillRow(row, step)
     row.icon:SetAlpha(step.done and 0.45 or 1)
     row.cells.name:SetText(name)
     row.cells.name:SetTextColor(QualityColor(quality))
-    row.detail:SetText((step.price or 0) > 0 and ts:Format("About %s", Glass.Coins(step.price) or "")
-        or ts:Words("No price yet"))
-    row.owner:SetCellY(row, "name", Z.rowTwoLift)
+    local price = PriceOf(step)
+    ns.AuctionSell.CoinsIn(row.priceCoins, row.cells.price, price, Favors.priceTrim)
+    row.cells.price:SetText(price and "" or ts:Words("No price yet"))
+    row.cells.price:SetTextColor(Theme.Unpack("muted"))
     if step.done then
         row.cells.state:SetText(ts:Words("Got It"))
         row.cells.state:SetTextColor(Theme.Unpack("good"))
@@ -86,14 +91,17 @@ end
 function Favors:Build(page)
     self.page = page
     local ts = TS()
+    local Sell = ns.AuctionSell
+    local k = Sell.STRIP
+    Sell.NewLines(page, nil, true)
 
     local title = Glass.Text(page, Z.fontItem, "text")
-    title:SetPoint("TOPLEFT", page, "TOPLEFT", LEFT + S(18), -(TOP + S(6)))
+    title:SetPoint("LEFT", page, "TOPLEFT", WORDS_LEFT, -HEAD_MIDDLE)
     title:SetText(ts:Words("Your favor goal"))
     self.title = title
     -- How much favor so far, and the gold to go, beside the title.
     local togo = Glass.Text(page, Z.fontRow, "accentHi")
-    togo:SetPoint("TOPRIGHT", page, "TOPLEFT", RIGHT - S(18), -(TOP + S(14)))
+    togo:SetPoint("RIGHT", page, "TOPLEFT", WORDS_RIGHT, -HEAD_MIDDLE)
     togo:SetJustifyH("RIGHT")
     self.togo = togo
     local have = Glass.Text(page, Z.fontRow, "text")
@@ -103,10 +111,10 @@ function Favors:Build(page)
 
     local list = Glass.List(page, {
         icon = true,
-        iconSize = Z.iconTwo,
-        rowHeight = Z.rowTwo,
+        headingAtName = true,
         columns = {
             { key = "name", label = ts:Words("Item") },
+            { key = "price", label = ts:Words("Price"), width = S(250), align = "RIGHT" },
             { key = "state", label = "", width = S(300), align = "RIGHT" },
         },
         make = MakeRow,
@@ -120,19 +128,21 @@ function Favors:Build(page)
         onEnter = RowEnter,
         onLeave = TipLeave,
     })
-    list:SetPoint("TOPLEFT", page, "TOPLEFT", LEFT, -(TOP + S(70)))
-    list:SetSize(RIGHT - LEFT, BOTTOM - TOP - S(70) - FOOT)
+    list:SetPoint("TOPLEFT", page, "TOPLEFT", LEFT, -TOP)
+    list:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", RIGHT, Sell.FOOT_LINE + FOOT_GAP)
+    Sell.CenterEmpty(list, page, LEFT, RIGHT)
     list:SetPicked(function(step) return step.isNext == true end)
     self.list = list
 
-    local buy = Glass.Button(page, ts:Words("Buy Next"), { main = true, height = S(60) })
-    buy:SetPoint("BOTTOMRIGHT", page, "TOPLEFT", RIGHT, -BOTTOM)
+    local buy = Glass.Button(page, ts:Words("Buy Next"),
+        { main = true, width = k.POST_WIDTH, height = k.POST_HEIGHT, size = S(27) })
+    buy:SetPoint("RIGHT", page, "BOTTOMLEFT", RIGHT - k.STRIP_PAD, Sell.MIDDLE)
     buy:SetScript("OnClick", function() Favors:BuyNext() end)
     self.buy = buy
     local note = Glass.Text(page, Z.fontRow, "muted")
-    note:SetPoint("LEFT", page, "TOPLEFT", LEFT + S(18), -(BOTTOM - S(30)))
-    note:SetPoint("RIGHT", buy, "LEFT", -S(28), 0)
-    note:SetJustifyH("LEFT")
+    note:SetPoint("RIGHT", buy, "LEFT", -NOTE_GAP, 0)
+    note:SetWidth(NOTE_WIDTH)
+    note:SetJustifyH("RIGHT")
     note:SetWordWrap(true)
     self.note = note
 end
@@ -153,6 +163,7 @@ function Favors:Draw()
     local ts = TS()
     local steps, left, plan, nextStep = ts:FavorSteps()
     self.nextStep = nextStep
+    self.priceTrim = ns.AuctionSell.CoinTrim(steps, PriceOf)
     self.list:SetData(steps)
     self.list:SetEmpty(#steps == 0 and ts:FavorEmpty(plan) or nil)
     local have, togo = ts:FavorSummary(plan)
@@ -193,5 +204,7 @@ Window():RegisterTab("favors", {
         TS():WatchSell(Favors.Moved)
         Favors:Draw()
     end,
-    hide = function() TipLeave() end,
+    hide = function()
+        TipLeave()
+    end,
 })

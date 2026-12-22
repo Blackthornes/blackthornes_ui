@@ -246,6 +246,7 @@ suite.check("leaving the tab lets go", Own.armed == nil and Label(auctions.cance
 --------------------------------------------------------------------------------
 
 Window:SelectTab("lists")
+env.Layout()
 local function Listed() return #tsfake.lists end
 Click(Lists.picker.rows[2])
 suite.check("Tailoring is open", env.Plain(Lists.title._text) == "Tailoring")

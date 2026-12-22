@@ -1725,9 +1725,21 @@ end
 
 function TS:SnipeBuyTop() Read.Call(G, "SnipeView.BuyTop") end
 
---- A row's own Buy button: its words, whether it can be clicked; the click.
+local function Pending(find)
+    local snipe = Read.Field(G, "Snipe")
+    local pending = type(snipe) == "table" and snipe.pending or nil
+    if type(pending) ~= "table" or pending.find ~= find then return nil, snipe end
+    return pending, snipe
+end
+
+--- What a row's own Buy button says, and whether it can be clicked. A deal
+--- Snipe readied says Buy, not "Buy 20 for 42s": what it comes to is on the
+--- big button at the foot.
 function TS:SnipeRowState(find)
     local text, can = Plain("SnipeView.RowBuyState", find)
+    local pending, snipe = Pending(find)
+    if pending and can == true and snipe.armed ~= pending and (pending.phase == "planned"
+        or pending.phase == "quoted" and (pending.item or not pending.fromClick)) then text = nil end
     return text or Words("Buy"), can == true
 end
 
@@ -1738,34 +1750,18 @@ function TS:SnipeIgnore(find)
     if type(find) == "table" and find.kind ~= "lists" then Read.Call(G, "Snipe.Ignore", find) end
 end
 
-local function Pending(find)
-    local snipe = Read.Field(G, "Snipe")
-    local pending = type(snipe) == "table" and snipe.pending or nil
-    if type(pending) ~= "table" or pending.find ~= find then return nil, snipe end
-    return pending, snipe
+--- Is Snipe asking about or paying for this find now?
+function TS:SnipeBusy(find)
+    return type(find) == "table" and Pending(find) ~= nil
 end
 
---- The row's last cell, as the drawer's row shows it: how far under, a
---- vendor's profit, or where its buy stands (Confirm, Pay 1g, Ready).
---- Returns text and whether it stands for a buy under way.
-function TS:SnipeBadge(find)
-    if type(find) ~= "table" then return "", false end
-    local pending, snipe = Pending(find)
-    if pending then
-        if pending.auto and snipe.armed ~= pending then
-            if pending.phase == "quoted" or pending.phase == "planned" then return Words("Ready"), true end
-        else
-            if snipe.armed == pending then return Words("Confirm"), true end
-            if pending.phase == "quoted" or pending.phase == "planned" then
-                return self:Format("Pay %s", Money(pending.total or pending.expected)), true
-            end
-            if pending.phase == "expired" then return Words("Check Price Again"), true end
-            return Words("Asking"), true
-        end
-    end
-    if find.kind == "vendor" then return Money(Plain("Snipe.Profit", find)), false end
+--- The row's last cell: how far under average, or on Below Vendor the
+--- profit in copper (the second value).
+function TS:SnipeDeal(find)
+    if type(find) ~= "table" then return "" end
+    if find.kind == "vendor" then return "", Read.Number(Plain("Snipe.Profit", find)) end
     local deal = Read.Number(Plain("Snipe.Deal", find.price, find.worth)) or 0
-    return self:Format("%d%% under", deal), false
+    return self:Format("%d%% under", deal)
 end
 
 --- "x20" or "3 left" under the item's name, or "".
@@ -1793,9 +1789,14 @@ function TS:SnipeEmpty()
     return Read.Call(G, "SnipeView.EmptyText") or ""
 end
 
---- "Spent: 1g of 5g", and the pass line under it while it runs.
+--- "Spent: 1g of 5g" with our coins (or what to set first), and the pass
+--- line under it while it runs.
 function TS:SnipeSummary()
     local text = Read.Call(G, "SnipeView.Summary") or ""
+    local spent, cap = Read.Number(Read.Call(G, "Snipe.Spent")), self:SnipeCap()
+    if spent and (cap > 0 or self:SnipeRunning()) then
+        text = self:Format("Spent: %1$s of %2$s", MoneyWords(spent), MoneyWords(cap))
+    end
     local line = Plain("SnipeView.ProgressText")
     return text, line
 end
@@ -1944,7 +1945,7 @@ end
 --- The line under the list: what is left to buy, or what to do next.
 function TS:FavorNote(steps, left)
     if #steps > 0 and left == 0 then return Words("All bought. Fill the crates and take them to the Supply Officer.") end
-    if left > 0 then return self:Format("%d left for your goal. One click buys one listing.", left) end
+    if left > 0 then return L["%d left for your goal."]:format(left) end
     return ""
 end
 

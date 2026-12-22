@@ -35,7 +35,6 @@ local function Window() return ns.AuctionWindow end
 local HEADER_LINE, EDGE = S(100), S(6)
 local LEFT, RIGHT, TOP = S(20), S(1700), S(106) -- the list
 local FOOT_GAP = S(4)           -- between the rows and the foot's line
-local EMPTY_TOP = S(520)        -- Searching, or You have no bids.
 local FOOT_BUTTON, FOOT_BUTTON_GAP = S(56), S(14)
 local LISTED_TOP = S(118)       -- everyone's listings, under the icon
 
@@ -225,12 +224,7 @@ function OwnUI:Build(kind, page)
     end
     tab.list = list
     -- Searching, or nothing up, larger and in the middle.
-    local empty = list.empty
-    Theme.Font(empty, Z.fontTab, "muted")
-    empty:SetJustifyH("CENTER")
-    empty:ClearAllPoints()
-    empty:SetPoint("TOPLEFT", page, "TOPLEFT", LEFT, -EMPTY_TOP)
-    empty:SetPoint("TOPRIGHT", page, "TOPLEFT", RIGHT, -EMPTY_TOP)
+    Sell.CenterEmpty(list, page, LEFT, RIGHT)
 
     -- The right side, all its own.
     local slot = CreateFrame("Frame", nil, page)
@@ -571,7 +565,6 @@ function OwnUI:OpenOnUndercut(tab, rows, ts, tsRows)
 end
 
 function OwnUI:Show(kind)
-    Window():PlaceGold(ns.AuctionSell.MIDDLE)
     if kind == "bids" then
         ns.AuctionBuyPane:ShowOn("bids", self.tabs.bids.slot)
     else
@@ -586,7 +579,6 @@ end
 
 function OwnUI:Hide(kind)
     TipLeave()
-    Window():PlaceGold(nil)
     Own:Disarm()
     if kind == "bids" then ns.AuctionBuyPane:Leave() end
 end

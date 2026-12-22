@@ -30,6 +30,7 @@ tsfake.lists = {
 fake.Open()
 env.RunTimers(16)
 Window:SelectTab("lists")
+env.Layout()
 Click(Lists.picker.rows[2])
 suite.check("Smithing shows", Lists.items.rows[1].data.itemID == 5001 and Lists.items.rows[1].want:IsShown())
 

@@ -24,6 +24,7 @@ tsfake.lists = { { name = "Big", id = 1, items = items } }
 
 fake.Open()
 Window:SelectTab("lists")
+env.Layout()
 Click(Lists.picker.rows[2])
 local list = Lists.items
 suite.check("a long list that scrolls", #list.data == 40 and list.visible < 40, list.visible)

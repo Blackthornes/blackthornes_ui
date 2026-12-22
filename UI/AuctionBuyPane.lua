@@ -400,13 +400,8 @@ function Pane:BuildCommodity(pane)
     self.buyButton = buy
 
     -- Total: by Buy Now, large.
-    local total = ns.AuctionSell.Block(strip, L["Total:"])
-    total:SetWidth(k.TOTAL_LEFT - k.TOTAL_GAP)
-    total:SetPoint("LEFT", buy, "LEFT", -k.TOTAL_LEFT, 0)
-    self.totalLeft = k.TOTAL_LEFT
-    local totalText = Glass.Text(total, k.TOTAL_SIZE, "text")
-    totalText:SetPoint("LEFT", total, "LEFT", 0, 0)
-    self.totalRow, self.total = total, totalText
+    self.totalRow = ns.AuctionSell.NewTotal(strip, buy)
+    self.total = self.totalRow.text
 
     -- Tradeskills' warning when a shopping list item costs well over what
     -- the list said, over the strip.
@@ -594,7 +589,7 @@ function Pane:DrawCommodity()
     local pays = Buying.quantity <= 0 or Buying.CanPay(total)
     self.total:SetText(Buying.quantity > 0
         and (Glass.Coins(total, ns.AuctionSell.TOTAL_COIN, not pays and "bad" or nil) or "") or "")
-    self:PlaceTotal()
+    self.totalRow:Fit()
 
     local ts = TS()
     local warning = ts and Buying.item and Buying.quantity > 0 and total and total > 0
@@ -647,21 +642,6 @@ function Pane:ListNote()
     if Buying.state == "waiting" then return L["Searching"] end
     if Buying.state == "done" and #(Buying:Rows() or {}) == 0 then return L["Nothing found."] end
     return nil
-end
-
---- Total sits in its column by Buy Now; money wider than the column (a
---- Total in the thousands of gold) moves it left instead of under Buy Now.
-function Pane:PlaceTotal()
-    local k = Strip()
-    local gap = k.TOTAL_GAP
-    local need = math.ceil(math.max(self.totalRow.label:GetStringWidth() or 0,
-        self.total:GetStringWidth() or 0)) + gap
-    local left = math.max(k.TOTAL_LEFT, need)
-    if left == self.totalLeft then return end
-    self.totalLeft = left
-    self.totalRow:ClearAllPoints()
-    self.totalRow:SetPoint("LEFT", self.buyButton, "LEFT", -left, 0)
-    self.totalRow:SetWidth(left - gap)
 end
 
 --- Tradeskills' value each, at the right of the name; the name wraps

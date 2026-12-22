@@ -10,7 +10,8 @@
 local SCENES = {
     "ah-buy-look", "ah-buy-look-ruby", "ah-sell-look", "ah-sell-look-de", "ah-sell",
     "ah-auctions", "ah-auctions-places", "ah-auctions-many-de", "ah-bids", "ah-bids-de", "ah-lists", "ah-lists-sets",
-    "ah-lists-suggest", "ah-snipe", "ah-favors",
+    "ah-lists-suggest", "ah-lists-de", "ah-lists-sets-ru", "ah-snipe", "ah-snipe-de", "ah-snipe-lists-ru",
+    "ah-favors", "ah-favors-de",
 }
 local SLACK = 0.5       -- game units
 

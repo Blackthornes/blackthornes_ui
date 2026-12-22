@@ -482,6 +482,135 @@ scenes["ah-favors"] = {
     end,
 }
 
+-- Lists, Snipe and Favors with German or Russian words (Tradeskills' own,
+-- tools/fake_ts_words.lua), long names, long lists, big money, nothing on
+-- them, and a list being named or copied.
+local TabWords = dofile(lfs_cwd .. "/tools/fake_ts_words.lua")
+local LONG_NAMES = {
+    [9015] = { deDE = "Zauberrolle: Waffe - Schwacher Wildtiertöter", ruRU = "Наголенники из грубой клепаной кожи" },
+    [9008] = { deDE = "Pläne: Runenverzierte Kupferbrustplatte", ruRU = "Чертеж: рунная медная кираса" },
+}
+
+local function TabScene(tab, opts, build)
+    return {
+        mockup = "11-glass-gold-ah-buy.png",
+        crop = { 0, 60, 2930, 1270 },
+        clear = { WINDOW },
+        build = function(env)
+            env.money = opts.money or 1246018
+            local ns, fake, tsfake = Load(env, function(ts, tsfake, fake)
+                if opts.locale then ts.L = tsfake.Words(TabWords[opts.locale]) end
+                for id, names in pairs(LONG_NAMES) do
+                    if names[opts.locale or ""] then fake.info[id].name = names[opts.locale] end
+                end
+                build(ts, tsfake, ts.L)
+            end, opts.locale)
+            ns.AuctionWindow:SelectTab(tab)
+            env.RunTimers(0.3)
+            if opts.after then opts.after(env, ns, tsfake) end
+        end,
+    }
+end
+
+local function OwnList(count)
+    return function(ts, tsfake)
+        tsfake.unit, tsfake.have = {}, { [9013] = 1200 }
+        local items = {}
+        for i = 1, count do
+            local id = 9001 + (i * 7) % 18
+            tsfake.unit[id] = 349 + i * 61137
+            items[i] = { id = id, want = i * 5 }
+        end
+        tsfake.unit[9014] = nil
+        tsfake.queueLines = {}
+        tsfake.lists = { { name = "Blacksmithing to 125", id = 1, items = items } }
+        for i = 2, count do tsfake.lists[i] = { name = "Bombs for raid night " .. i, id = i, items = {} } end
+    end
+end
+
+local function PickList(index, thenDo)
+    return function(env, ns)
+        local Lists = ns.AuctionLists
+        local row = Lists.picker.rows[index]
+        row:GetScript("OnClick")(row, "LeftButton")
+        env.RunTimers(0.2)
+        if thenDo then thenDo(Lists, env) end
+        env.RunTimers(0.2)
+    end
+end
+
+scenes["ah-lists-de"] = TabScene("lists", { locale = "deDE", money = 1234567890,
+    after = PickList(2, function(Lists) Lists:Delete() end) }, OwnList(30))
+scenes["ah-lists-ru"] = TabScene("lists", { locale = "ruRU", after = PickList(2) }, OwnList(6))
+scenes["ah-lists-copy-ru"] = TabScene("lists", { locale = "ruRU",
+    after = PickList(2, function(Lists) Lists:StartNaming("copy") end) }, OwnList(6))
+scenes["ah-lists-new"] = TabScene("lists", {
+    after = PickList(2, function(Lists) Lists:StartNaming("new") end) }, OwnList(6))
+scenes["ah-lists-empty"] = TabScene("lists", { after = PickList(2) }, function(ts, tsfake)
+    tsfake.queueLines, tsfake.lists = {}, { { name = "Blacksmithing to 125", id = 1, items = {} } }
+end)
+scenes["ah-lists-sets-ru"] = TabScene("lists", { locale = "ruRU", after = function(env, ns)
+    PickList(2)(env, ns)
+    _G.BlackthornesTS.ListSets.run = { key = 1, phase = "ready", sets = 1200, total = 123456789, rows = {
+        { itemID = 9015, buy = 3600, cost = 12345600, quote = 12564, state = "got" },
+        { itemID = 9013, buy = 2400, cost = 98765432, state = "quoted", quote = 6024 },
+        { itemID = 9012, buy = 12, cost = 2880, state = "todo" },
+        { itemID = 9014, buy = 9, cost = 2844, state = "todo", short = true },
+    } }
+    ns.AuctionLists:Draw()
+end }, OwnList(6))
+
+-- Snipe running on Below Vendor or My Lists, a long name waiting for its click.
+local function SnipeRun(opts)
+    return function(ts, tsfake, words)
+        local snipe, view = ts.Snipe, ts.SnipeView
+        snipe.running, snipe.spent = opts.running ~= false, 1234567
+        tsfake.config.snipeCap, tsfake.config.snipeConfirmOver = 123456789, 20000
+        tsfake.config.snipeWatch = opts.watch
+        tsfake.pass = { 1012, 1240 }
+        tsfake.lists = {}
+        for i = 1, opts.lists or 0 do tsfake.lists[i] = { name = "Bombs for raid night " .. i, id = i, items = {} } end
+        for i = 1, opts.finds or 0 do
+            snipe.finds[i] = { itemID = 9001 + (i * 7) % 18, price = 98 * i * i * i * 77, worth = 197 * i * i * i * 77,
+                qty = i % 3 == 0 and 1 or 20, left = i % 4 == 0 and 3 or nil, fromScan = i % 5 == 0,
+                kind = opts.watch or "priced" }
+        end
+        if (opts.finds or 0) > 0 then
+            snipe.finds[2].itemID = 9015
+            snipe.pending = { find = snipe.finds[2], phase = "quoted", total = 4200, count = 20, item = opts.item }
+            view.BuyState = function() return opts.top, true end
+            tsfake.holdShare = 0.6
+        end
+        view.ProgressText = function()
+            return snipe.running and words["Checked %d of %d. A full pass takes about %s."]:format(1012, 1240, "3m") or nil
+        end
+        view.EmptyText = function() return words["Nothing to snipe yet. Scan the auction house first."] end
+    end
+end
+
+scenes["ah-snipe-de"] = TabScene("snipe", { locale = "deDE", money = 1234567890 }, SnipeRun({ watch = "vendor", finds = 14,
+    top = "Zauberrolle: Waffe - Schwacher Wildtiertöter x20 für 1234g 56s 78c kaufen" }))
+scenes["ah-snipe-lists-ru"] = TabScene("snipe", { locale = "ruRU" }, SnipeRun({ watch = "lists", lists = 12, finds = 3,
+    top = "Купить Наголенники из грубой клепаной кожи x20 за 1234g 56s 78c" }))
+scenes["ah-snipe-empty-ru"] = TabScene("snipe", { locale = "ruRU" }, SnipeRun({ running = false }))
+
+local function FavorGoal(opts)
+    return function(ts, tsfake)
+        tsfake.favorPlan = { goal = 40, have = opts.done and 40 or 12, gold = 32412345, reached = opts.reached }
+        tsfake.favorSteps = {}
+        for i = 1, opts.steps do
+            local crate = i % 2 == 1
+            tsfake.favorSteps[i] = { itemID = crate and 9008 or 9015, count = crate and 1 or 20,
+                price = i % 5 == 0 and 0 or 1234 * i * i * i, done = opts.done or i < 3, crate = crate }
+        end
+        tsfake.favorLeft = opts.done and 0 or opts.steps
+    end
+end
+
+scenes["ah-favors-de"] = TabScene("favors", { locale = "deDE", money = 1234567890 }, FavorGoal({ steps = 26 }))
+scenes["ah-favors-done-ru"] = TabScene("favors", { locale = "ruRU" }, FavorGoal({ steps = 6, done = true }))
+scenes["ah-favors-empty"] = TabScene("favors", {}, FavorGoal({ steps = 0, reached = true }))
+
 -- A Tradeskills scan running at 42%, over a Buy list long enough to scroll.
 local function ScanScene(status, finished)
     return {

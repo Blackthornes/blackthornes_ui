@@ -833,7 +833,6 @@ function Buy:Build(page)
 end
 
 function Buy:Show()
-    ns.AuctionWindow:PlaceGold(ns.AuctionSell.MIDDLE)
     self:DrawCategories()
     -- The right side from what is picked now: nothing after the auction
     -- house was closed and opened again. Before the results, which may pick
@@ -847,7 +846,6 @@ function Buy:Show()
 end
 
 function Buy:Hide()
-    ns.AuctionWindow:PlaceGold(nil)
     if self.menu then self.menu:Hide() end
     ResultLeave()
     if self.OnHidden then pcall(self.OnHidden) end
