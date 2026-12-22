@@ -36,8 +36,6 @@ for _, locale in ipairs({ "deDE", "ruRU", "frFR", "esES", "zhCN" }) do
     Fits(Sell.postButton, "Post")
     for i, b in ipairs(Sell.durationButtons) do Fits(b, "duration " .. i) end
     Fits(Own.tabs.auctions.cancel, "Cancel")
-    Fits(Own.tabs.bids.bid, "Bid")
-    Fits(Own.tabs.bids.buyout, "Buy Now")
     Fits(Pane.buyButton, "Buy Now")
     Fits(Pane.bidButton, "the pane's Bid")
     Fits(Pane.buyoutButton, "the pane's Buy Now")

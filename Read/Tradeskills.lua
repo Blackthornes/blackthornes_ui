@@ -1324,7 +1324,7 @@ end
 function TS:HasAuctions()
     return self:Present()
         and type(Read.Field(G, "MyAuctions.Rows")) == "function"
-        and type(Read.Field(G, "AuctionsView.DetailTexts")) == "function"
+        and type(Read.Field(G, "AuctionsView.BadgeText")) == "function"
 end
 
 --- Tradeskills' rows for your auctions (undercut first, then the cheapest,
@@ -1336,11 +1336,40 @@ function TS:AuctionRows()
     return rows, type(summary) == "table" and summary or nil
 end
 
---- The row's line under its name: "20 @ 3s 48c  cheapest 3s 40c  8c under".
-function TS:AuctionDetail(row)
-    local texts = Plain("AuctionsView.DetailTexts", row)
-    if type(texts) == "table" and type(texts[1]) == "string" then return texts[1] end
-    return nil
+--- Where a cheapest auction stands in line ("First in line", "2 ahead of
+--- you", "40 more at your price"), or nil when no search has said.
+function TS:AuctionPlace(row)
+    if row.state ~= "cheapest" then return nil end
+    local text = Plain("AuctionsView.PlaceText", row)
+    return type(text) == "string" and text or nil
+end
+
+--- For an auction no scan can judge: how old the item's last one is.
+function TS:AuctionScanned(row)
+    if row.state ~= "unknown" then return nil end
+    local age = Read.Number(Read.Call(G, "Prices.GetAge", row.itemID))
+    local ago = age and Plain("Util.FormatAgeAgo", age)
+    if type(ago) == "string" then return self:Format("Scanned %s", ago) end
+    return Words("Never scanned")
+end
+
+--- The whole name of the character an auction is on.
+function TS:AuctionWho(row)
+    local name = Read.Call(G, "Recipes.GetCharacterName", row.who)
+    return type(name) == "string" and name or tostring(row.who or "")
+end
+
+--- How long an auction has left, in Tradeskills' short words ("7h").
+function TS:AuctionLeft(row)
+    local left = Read.Number(row.left)
+    local text = left and Plain("Util.FormatAge", left)
+    return type(text) == "string" and text or nil
+end
+
+--- The auction undercut the most, the one Cancel Next takes; or nil.
+function TS:NextUndercut(rows)
+    local row = Read.Call(G, "MyAuctions.NextUndercut", rows)
+    return type(row) == "table" and row or nil
 end
 
 --- The row's state at its right end ("Cheapest", "Overcut", "Cancelling",

@@ -10,6 +10,7 @@ local ns = env.Load(nil, { before = function()
     _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
 end })
 local Own, OwnUI, Window = ns.AuctionOwn, ns.AuctionOwnTabs, ns.AuctionWindow
+local Buying, Pane = ns.AuctionBuying, ns.AuctionBuyPane
 
 local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
 local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
@@ -47,15 +48,15 @@ suite.check("sold first", list.data[1].auctionID == 22)
 suite.check("sold marked", Text(list.rows[1].cells.time) == "Sold")
 suite.check("time left in the game's words", Text(list.rows[2].cells.time) == "Long")
 -- A commodity's buyout comes as the price of one: the row shows the stack.
-suite.check("buyout in coins, for the whole stack", Text(list.rows[2].cells.buyout) == "70s 0c")
-suite.check("a bid shows", Text(list.rows[3].cells.bid) == "12s 0c")
-suite.check("nothing picked: Cancel waits", not tab.cancel:IsEnabled() and not tab.cost:IsShown())
+suite.check("buyout in coins, for the whole stack", env.CoinsText({ coins = list.rows[2].buyoutCoins }) == "70s")
+suite.check("a bid shows", env.CoinsText({ coins = list.rows[3].bidCoins }) == "12s")
+suite.check("nothing picked: no Cancel and no cost", not tab.cancel:IsVisible() and not tab.cost:IsVisible())
 
 Click(list.rows[1])
 suite.check("a sold one can't be picked", tab.picked == nil)
 Click(list.rows[2])
 suite.check("picked", tab.picked == 21 and list.rows[2].isPicked)
-suite.check("the cost shows", tab.cost:IsShown() and Text(tab.cost) == "45c" and Text(tab.costLabel) == "Cost:")
+suite.check("the cost shows", tab.cost:IsVisible() and Text(tab.cost) == "45c" and Text(tab.costLabel) == "Cost:")
 suite.check("Cancel ready", tab.cancel:IsEnabled() and Label(tab.cancel) == "Cancel")
 Click(tab.cancel)
 suite.check("Cancel arms Confirm", Label(tab.cancel) == "Confirm" and fake.Count("CancelAuction") == 0)
@@ -69,7 +70,8 @@ suite.check("back to Cancel", Label(tab.cancel) == "Cancel")
 
 table.remove(fake.owned, 1)
 env.Fire("AUCTION_CANCELED", 21)
-Wait()
+-- A moment longer: the picked item's own search goes out first.
+for _ = 1, 7 do env.RunTimers(0.5) end
 suite.check("a cancel asks again", fake.Count("QueryOwnedAuctions") == 2)
 env.Fire("OWNED_AUCTIONS_UPDATED")
 suite.check("the cancelled one is gone and let go", #list.data == 2 and tab.picked == nil)
@@ -101,27 +103,27 @@ local btab = OwnUI.tabs.bids
 local blist = btab.list
 suite.check("two bids", #blist.data == 2)
 suite.check("outbid marked", Text(blist.rows[1].cells.mark) == "Outbid" and Text(blist.rows[2].cells.mark) == "")
-suite.check("nothing picked: no bidding", not btab.bid:IsEnabled() and not btab.buyout:IsEnabled() and not btab.money:IsShown())
+suite.check("nothing picked: no bidding", not (Pane.pane and Pane.pane:IsVisible()))
 Click(blist.rows[1])
-suite.check("bid starts at the lowest the game takes", btab.money:GetCopper() == 16000)
-Click(btab.bid)
-suite.check("Bid arms Confirm", Label(btab.bid) == "Confirm" and fake.Count("PlaceBid") == 0)
-Confirm(btab.bid)
+suite.check("bid starts at the lowest the game takes", Pane.bidMoney:GetCopper() == 16000)
+Click(Pane.bidButton)
+suite.check("Bid arms Confirm", Label(Pane.bidButton) == "Confirm" and fake.Count("PlaceBid") == 0)
+Confirm(Pane.bidButton)
 suite.check("Confirm bids", fake.Called("PlaceBid")[1] == 31 and fake.Called("PlaceBid")[2] == 16000)
-Click(btab.buyout)
-suite.check("Buy Now arms Confirm", Label(btab.buyout) == "Confirm" and fake.Count("PlaceBid") == 1)
-Confirm(btab.buyout)
+Click(Pane.buyoutButton)
+suite.check("Buy Now arms Confirm", Label(Pane.buyoutButton) == "Confirm" and fake.Count("PlaceBid") == 1)
+Confirm(Pane.buyoutButton)
 suite.check("Confirm buys it out", fake.Called("PlaceBid")[2] == 20000)
 Click(blist.rows[2])
-suite.check("no buyout: Buy Now waits", not btab.buyout:IsEnabled())
+suite.check("no buyout: Buy Now waits", not Pane.buyoutButton:IsEnabled())
 env.Fire("BID_ADDED", 31)
-Wait()
+for _ = 1, 7 do env.RunTimers(0.5) end
 suite.check("a bid asks again", fake.Count("QueryBids") == 2)
 
 -- An error drops an armed Confirm.
-Click(btab.bid)
+Click(Pane.bidButton)
 env.Fire("AUCTION_HOUSE_SHOW_ERROR", 1)
-suite.check("an error lets it go", Own.armed == nil and Label(btab.bid) == "Bid")
+suite.check("an error lets it go", Buying.armed == nil and Label(Pane.bidButton) == "Bid")
 
 -- Closing forgets everything.
 fake.Close()

@@ -118,6 +118,19 @@ function fake.New()
         end
         return nil, nil, total, nil, nil, lone, nil
     end
+    -- fake.scanAge[itemID]: seconds since the item's last scan.
+    fake.scanAge = {}
+    function ts.Prices:GetAge(id) return fake.scanAge[id] end
+    ts.Util = ts.Util or {}
+    function ts.Util.FormatAge(seconds)
+        if seconds < 3600 then return ("%dm"):format(math.floor(seconds / 60)) end
+        if seconds < 86400 then return ("%dh"):format(math.floor(seconds / 3600)) end
+        return ("%dd"):format(math.floor(seconds / 86400))
+    end
+    function ts.Util.FormatAgeAgo(seconds) return ts.Util.FormatAge(seconds) .. " ago" end
+    ts.Recipes = ts.Recipes or {}
+    fake.names = {}
+    function ts.Recipes:GetCharacterName(who) return fake.names[who] end
     function ts.Prices:GetScanValue(id, kind) return kind == "market" and fake.market[id] or nil end
     -- The Sell tab's price graph: fake.priceWindow(itemID, seconds, link)
     -- gives what PriceGraph:Window would; nil means Tradeskills can't say.
@@ -134,6 +147,12 @@ function fake.New()
     ts.MyAuctions = {
         Rows = function() return fake.auctionRows, { up = #fake.auctionRows, undercut = 0, worth = 0, alts = 0, read = true } end,
         CancelNext = function() Note("CancelNext") return true end,
+        -- The first row of yours undercut, as Tradeskills picks it.
+        NextUndercut = function(_, rows)
+            for _, row in ipairs(rows or fake.auctionRows) do
+                if row.mine and row.state == "undercut" and not row.cancelling then return row end
+            end
+        end,
         CanCheckPlaces = function() return fake.canCheck ~= false end,
         CheckPlaces = function() Note("CheckPlaces") end,
         OnRead = function() end,
@@ -142,10 +161,12 @@ function fake.New()
         NoteMore = function() end,
     }
     ts.AuctionsView = {
-        DetailTexts = function(row)
-            if row.state == "undercut" then return { ("%d @ %d  cheapest %d  %d under"):format(row.quantity, row.unit, row.rival, row.gap) } end
-            if row.alt then return { ("%s  %d @ %d"):format(row.who, row.quantity, row.unit) } end
-            return { ("%d @ %d"):format(row.quantity or 1, row.unit or 0) }
+        PlaceText = function(row)
+            if row.ahead then
+                return row.ahead > 0 and ("|cffffb347%d ahead of you|r"):format(row.ahead) or "|cff6fcf6fFirst in line|r"
+            end
+            if (row.more or 0) > 0 then return ("|cffffb347%d more at your price|r"):format(row.more) end
+            return nil
         end,
         BadgeText = function(row)
             if row.alt then return "Log in to cancel", "dim" end

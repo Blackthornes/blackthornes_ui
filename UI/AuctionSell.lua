@@ -282,13 +282,41 @@ function Sell.ListedRows(listings, price, quantity, searching)
 end
 
 -- Money in three columns, each lined up on its right edge.
-local function MakeCoins(row, size)
-    row.coins = {}
+local function NewCoins(row, size)
+    local coins = {}
     for i = 1, 3 do
         local text = Glass.Text(row, size or Z.fontRow, "text")
         text:SetJustifyH("RIGHT")
-        row.coins[i] = text
+        coins[i] = text
     end
+    return coins
+end
+local function MakeCoins(row, size) row.coins = NewCoins(row, size) end
+
+--- A second or third money column on a row: its coins (Sell.NewCoins)
+--- show `copper` in `cell`, `trim` columns left off at the right.
+function Sell.CoinsIn(coins, cell, copper, trim, key)
+    local parts = { Glass.CoinColumns(copper, key) }
+    for i, text in ipairs(coins) do
+        text:ClearAllPoints()
+        text:SetPoint("RIGHT", cell, "RIGHT", -((3 - i) - (trim or 0)) * COIN_COLUMN, 0)
+        text:SetText(parts[i] or "")
+    end
+end
+
+--- The coin columns no row uses at the right (no copper anywhere, or whole
+--- gold everywhere): left off, so the numbers end under their heading.
+--- `fallback`: the field that shows when a row has no `field`.
+function Sell.CoinTrim(rows, field, fallback)
+    local trim = 2
+    for _, row in ipairs(rows) do
+        local copper = row[field] or (fallback and row[fallback]) or nil
+        if type(copper) == "number" and copper > 0 then
+            if copper % 100 ~= 0 then return 0 end
+            if copper % 10000 ~= 0 then trim = 1 end
+        end
+    end
+    return trim
 end
 
 local function MakeListed(row)
@@ -347,7 +375,9 @@ local function FillListed(row, data)
     if yours then
         words:SetText(L["Your Price"])
         words:SetTextColor(Theme.Unpack("accentHi"))
-        local text = data.before > 0 and L.Format("%d sell before yours", data.before) or L["Yours sells first"]
+        -- before is nil when the rows end before yours: how many is not known.
+        local text = data.before == nil and "" or data.before > 0 and L.Format("%d sell before yours", data.before)
+            or L["Yours sells first"]
         row.before:SetText(text)
         local start = math.max(BEFORE_LEFT, PRICE_RIGHT + COUNT_WIDTH + WORDS_GAP + (words:GetStringWidth() or 0) + S(24))
         row.before:ClearAllPoints()
@@ -370,7 +400,7 @@ function Sell.FillCoins(row, copper, key)
     row.coins[3]:SetText(c or "")
 end
 
-Sell.MakeCoins, Sell.MakeListed, Sell.FillListed = MakeCoins, MakeListed, FillListed
+Sell.NewCoins, Sell.MakeCoins, Sell.MakeListed, Sell.FillListed = NewCoins, MakeCoins, MakeListed, FillListed
 Sell.LISTED_ROW, Sell.LISTED_TOP, Sell.NOTE_DROP = ROW, LISTED_TOP, NOTE_DROP
 
 --- Listed Now, the same table on Sell and Buy: Price Each in coin columns

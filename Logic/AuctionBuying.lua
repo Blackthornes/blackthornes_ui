@@ -1,6 +1,8 @@
 --------------------------------------------------------------------------------
 -- Logic/AuctionBuying.lua: the auctions of the one item picked on Buy, and
--- buying or bidding on them.
+-- buying or bidding on them. Bids and Auctions show their item's auctions
+-- through it too: each tab keeps its own item (Use), and only the tab in
+-- view has one asked for.
 --
 -- The item's search waits behind the gate. Its answer comes as
 -- COMMODITY_SEARCH_RESULTS_UPDATED(itemID) or ITEM_SEARCH_RESULTS_UPDATED
@@ -17,10 +19,14 @@
 --   items        Bid or Buy Now arms Confirm on that button -> PlaceBid with
 --                the bid or the buyout.
 -- After a buy or bid of ours the auctions are asked again. One made
--- elsewhere (the Bids tab, Tradeskills, the game's window) leaves Buy be,
--- unless it took an auction Buy shows.
+-- elsewhere (Tradeskills, the game's window) leaves them be, unless it took
+-- an auction shown.
 --
---   AuctionBuying:Load(row)           -- row from AuctionSearch: itemKey, commodity
+--   AuctionBuying:Use(tab)            -- "buy", "bids" or "auctions": its item comes back
+--   AuctionBuying:Load(row, known)    -- row from AuctionSearch: itemKey, commodity
+--                                     -- known: a listing of the item we have
+--                                     -- already (a bid), shown at once and
+--                                     -- kept when the answer leaves it out
 --   AuctionBuying:Rows()              -- commodity: { price, count, mine, auctionID }
 --                                     -- item: { auctionID, count, bid, minBid, buyout, timeLeft, mine, mineBid, link }
 --   AuctionBuying:SetQuantity(n)      AuctionBuying:Total(n) -> copper, enough
@@ -33,6 +39,7 @@
 --   AuctionBuying:Held()              -- Confirm is grey: too soon after a click
 --   AuctionBuying.armed               -- nil, "quote", "confirm", "buying", "bid", "buyout"
 --   AuctionBuying.OnChange = function(what) end   -- "rows", "armed"
+--   AuctionBuying.watch[tab] = function(what) end -- in its place for that tab
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -59,6 +66,10 @@ end
 Buying.rows = {}
 Buying.quantity = 0
 Buying.token = 0
+-- The tab whose item this is now, and what the others had.
+Buying.tab = "buy"
+Buying.kept = {}
+Buying.watch = {}
 
 local function Api() return rawget(_G, "C_AuctionHouse") end
 local function TS() return ns.Read and ns.Read.Tradeskills end
@@ -68,11 +79,12 @@ local function Now()
     return type(clock) == "function" and clock() or 0
 end
 
--- Is the Buy tab in view in our window?
+-- Is the tab whose item this is in view in our window?
 local function InView()
     local window = ns.AuctionWindow
-    return window ~= nil and window:Showing("buy") == true
+    return window ~= nil and window:Showing(Buying.tab) == true
 end
+Buying.InView = InView
 
 local function Call(name, ...)
     local api = Api()
@@ -84,8 +96,9 @@ local function Call(name, ...)
 end
 
 local function Tell(what)
-    if Buying.OnChange then
-        local ok, err = pcall(Buying.OnChange, what)
+    local fn = Buying.watch[Buying.tab] or Buying.OnChange
+    if fn then
+        local ok, err = pcall(fn, what)
         if not ok then ns.Debug("buying redraw:", tostring(err)) end
     end
 end
@@ -143,17 +156,77 @@ local function Ask(token, key)
     })
 end
 
+-- The listing we had already, where its buyout puts it (one with no buyout
+-- last), when the answer left it out: there may be more pages.
+local function KeepKnown(rows, known)
+    if not known then return end
+    local at = #rows + 1
+    for i, row in ipairs(rows) do
+        if row.auctionID == known.auctionID then return end
+        if at > #rows and known.buyout and (not row.buyout or row.buyout > known.buyout) then at = i end
+    end
+    table.insert(rows, at, known)
+end
+
+-- What each tab keeps while another one is in view.
+local KEPT = { "item", "rows", "known", "quantity", "typed", "state", "picked" }
+
+--- `tab` came into view: its own item comes back as it was left. An answer
+--- it was still waiting for is asked again; it went to the other tab.
+function Buying:Use(tab)
+    if self.tab == tab then return end
+    self:Cancel()
+    local kept = {}
+    for _, key in ipairs(KEPT) do kept[key] = self[key] end
+    self.kept[self.tab] = kept
+    self.token = self.token + 1
+    self.sentBidAt = nil
+    self.askingMore = false
+    self:LetGo()
+    self.tab = tab
+    kept = self.kept[tab] or {}
+    self.kept[tab] = nil
+    for _, key in ipairs(KEPT) do self[key] = kept[key] end
+    self.rows = self.rows or {}
+    self.quantity = self.quantity or 0
+    if self.item and self.state == "waiting" then self:Reload() end
+end
+
+--- The item `tab` has, in view or not.
+function Buying:ItemOf(tab)
+    if tab == self.tab then return self.item end
+    return self.kept[tab] and self.kept[tab].item
+end
+
+--- Fresher word on the listing we had (the player's bids came in again).
+function Buying:Know(known)
+    self.known = known
+    local at
+    for i, row in ipairs(self.rows) do
+        if row.auctionID == known.auctionID then at = i end
+    end
+    if at then self.rows[at] = known else KeepKnown(self.rows, known) end
+    Tell("rows")
+end
+
+-- Our requests still behind the gate are not wanted any more.
+function Buying:LetGo()
+    ns.Try(function() ns.Gate():Cancel(KEY, true) end)
+    ns.Try(function() ns.Gate():Cancel(MORE_KEY, true) end)
+end
+
 --- Asks for the auctions of the item on `row` (from AuctionSearch).
-function Buying:Load(row)
+function Buying:Load(row, known)
     self:Cancel()
     self.token = self.token + 1
     local token = self.token
     self.item = row
-    self.rows = {}
+    self.known = row and known or nil
+    self.rows = { self.known }
     self.quantity = 0
     self.typed = false
-    self.state = "waiting"
-    self.picked = nil
+    self.state = row and "waiting" or nil
+    self.picked = self.known and known.auctionID or nil
     self.retried = false
     Tell("rows")
     if not row then return end
@@ -178,7 +251,7 @@ function Buying:Reload()
     if not item then return end
     local picked = self.picked
     local quantity, typed = self.quantity, self.typed
-    self:Load(item)
+    self:Load(item, self.known)
     self.picked = picked
     self.quantity, self.typed = quantity, typed
 end
@@ -277,6 +350,7 @@ end
 function Buying:OnItems(key)
     if not (self.item and not self.item.commodity and Same(self.item.itemKey, key)) then return end
     self.rows = ReadItems(self.item.itemKey)
+    KeepKnown(self.rows, self.known)
     self.state = "done"
     if self.picked then
         local still = false
@@ -288,17 +362,18 @@ function Buying:OnItems(key)
     Tell("rows")
 end
 
+--- Has the game more of the item's auctions than it sent so far?
+function Buying:HasMore()
+    local item = self.item
+    if not item then return false end
+    if item.commodity then return Call("HasFullCommoditySearchResults", item.itemID) == false end
+    return Call("HasFullItemSearchResults", item.itemKey) == false
+end
+
 --- The rest of the item's auctions, once, while the game says there are more.
 function Buying:More()
     local item = self.item
-    if not item or self.state ~= "done" or self.askingMore then return false end
-    local full
-    if item.commodity then
-        full = Call("HasFullCommoditySearchResults", item.itemID)
-    else
-        full = Call("HasFullItemSearchResults", item.itemKey)
-    end
-    if full ~= false then return false end
+    if not item or self.state ~= "done" or self.askingMore or not self:HasMore() then return false end
     self.askingMore = true
     local token = self.token
     ns.Gate():Request({
@@ -570,12 +645,14 @@ function Buying:OnPurchased()
 end
 
 --- A bid or buyout went through. The auctions are asked again for one sent
---- from Buy, or for one on an auction Buy shows; others (the Bids tab,
---- Snipe, the game's window) leave Buy as it is.
+--- from here, or for one on an auction shown; others (Snipe, the game's
+--- window) leave them as they are.
 function Buying:OnBidDone(auctionID)
     local ours = self.sentBidAt ~= nil and Now() - self.sentBidAt < self.BUY_WAIT
     self.sentBidAt = nil
     auctionID = tonumber(auctionID)
+    -- What we knew of it is old now, and a buyout took it.
+    if self.known and self.known.auctionID == auctionID then self.known = nil end
     if not ours and auctionID and InView() then
         for _, row in ipairs(self.rows) do
             if row.auctionID == auctionID then
@@ -599,14 +676,14 @@ end
 function Buying:Reset()
     self:Cancel()
     self.token = self.token + 1
-    self.item = nil
+    self.kept = {}
+    self.item, self.known = nil, nil
     self.rows = {}
     self.picked = nil
     self.quantity = 0
     self.state = nil
     self.sentBidAt = nil
-    ns.Try(function() ns.Gate():Cancel(KEY, true) end)
-    ns.Try(function() ns.Gate():Cancel(MORE_KEY, true) end)
+    self:LetGo()
 end
 
 function Buying:OnLoad()

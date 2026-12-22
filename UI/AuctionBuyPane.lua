@@ -1,6 +1,8 @@
 --------------------------------------------------------------------------------
 -- UI/AuctionBuyPane.lua: the Buy tab's right side (the new look,
--- 2026-12-15: bui-look-ideas 3-ah-buy-nobars).
+-- 2026-12-15: bui-look-ideas 3-ah-buy-nobars), and the Bids tab's, for the
+-- item bid on. One pane that moves to the tab in view (Pane:ShowOn); each
+-- tab keeps its own item (AuctionBuying:Use).
 --
 -- The item picked, big, with its icon framed in its quality, and
 -- Tradeskills' value each at the right (only when Tradeskills is loaded).
@@ -30,6 +32,9 @@ local Buying = ns.AuctionBuying
 local function Buy() return ns.AuctionBuy end
 local function Window() return ns.AuctionWindow end
 local function TS() return ns.Read and ns.Read.Tradeskills end
+
+-- Is the pane in view, on the tab it moved to last?
+local function InView() return Buying.tab == Pane.tab and Buying.InView() end
 
 local PCT_WIDTH = S(110)
 
@@ -164,9 +169,10 @@ local function DrawNote(note, list, text)
     note:SetPoint("TOPRIGHT", list.body, "TOPRIGHT", 0, -drop)
 end
 
-function Pane:Build(pane)
-    self.pane = pane
-
+--- The item picked, big: its icon in its quality's edge and its name, at
+--- the top of `pane`.
+function Pane.NewHead(pane)
+    local head = {}
     local holder = CreateFrame("Frame", nil, pane)
     holder:SetSize(ICON, ICON)
     holder:SetPoint("TOPLEFT", pane, "TOPLEFT", ICON_LEFT, -ICON_TOP)
@@ -174,13 +180,80 @@ function Pane:Build(pane)
     icon:SetPoint("TOPLEFT", holder, "TOPLEFT", Glass.Pixel(holder), -Glass.Pixel(holder))
     icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -Glass.Pixel(holder), Glass.Pixel(holder))
     icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    self.iconEdge = Glass.IconEdges(holder)
-    self.holder, self.icon = holder, icon
+    head.holder, head.icon, head.iconEdge = holder, icon, Glass.IconEdges(holder)
     local name = Glass.Text(pane, Z.fontItem, "text")
     name:SetPoint("TOPLEFT", pane, "TOPLEFT", NAME_LEFT, -NAME_TOP)
     name:SetJustifyH("LEFT")
     name:SetWordWrap(true)
-    self.name = name
+    head.name = name
+    return head
+end
+
+--- Puts an item on a head, its name in `width`.
+function Pane.FillHead(head, item)
+    head.icon:SetTexture(item.icon)
+    head.iconEdge:SetQuality(item.quality)
+    head.name:SetText(item.name or "")
+    local r, g, b = Theme.QualityColor(item.quality or 1)
+    if r then head.name:SetTextColor(r, g, b) else head.name:SetTextColor(Theme.Unpack("text")) end
+end
+
+--- The room a head's name has, `taken` of the pane's width used at its
+--- right. A name too long for one line wraps a size smaller, so its two
+--- lines stay clear of the headings under it. Gives back how far it runs.
+function Pane.FitHead(head, pane, taken)
+    local name = head.name
+    local width = math.max(S(200), (pane:GetWidth() or 0) - NAME_LEFT - Strip().STRIP_PAD - (taken or 0))
+    name:SetWidth(width)
+    Theme.Font(name, Z.fontItem)
+    local measure = name.GetUnboundedStringWidth or name.GetStringWidth
+    local function Full()
+        local ok, full = pcall(measure, name)
+        return ok and tonumber(full) or 0
+    end
+    local full = Full()
+    if full > width then
+        Theme.Font(name, Z.fontTab)
+        full = Full()
+    end
+    return math.min(full, width)
+end
+
+--- Moves the pane to `slot` on the tab `tab` (a frame that is all its own),
+--- with that tab's item as it was left.
+Pane.typedBids = {}
+function Pane:ShowOn(tab, slot)
+    local old, typed = self.tab, self.bidMoney and self.bidMoney:GetCopper()
+    self.tab, self.slot = tab, slot
+    Buying:Use(tab)
+    if not self.pane then self:Build(slot) end
+    if old ~= tab then
+        if old then self.typedBids[old] = typed end
+        self.bidMoney:SetCopper(self.typedBids[tab] or 0)
+        self.pane:SetParent(slot)
+        self.pane:ClearAllPoints()
+        self.pane:SetAllPoints(slot)
+    end
+    self:Draw()
+    -- A scan, or a view picked on Sell, while the pane was away.
+    if self.graph.item then self.graph:Refresh() end
+end
+
+--- Its tab goes out of view.
+function Pane:Leave()
+    Buying:Cancel()
+    if self.graph then self.graph:HoverStop() end
+end
+
+function Pane:Build(slot)
+    local pane = CreateFrame("Frame", nil, slot)
+    pane:SetAllPoints(slot)
+    self.pane = pane
+
+    local head = Pane.NewHead(pane)
+    self.head = head
+    self.holder, self.icon, self.iconEdge, self.name = head.holder, head.icon, head.iconEdge, head.name
+    local name = self.name
 
     -- The star after it: a click makes the item a favorite, or takes it out.
     -- It hears clicks a little past its points.
@@ -220,7 +293,6 @@ function Pane:Build(pane)
 
     self:BuildCommodity(pane)
     self:BuildItem(pane)
-    self:Draw()
 end
 
 --- The price line's room over the rows: kept whenever Tradeskills can
@@ -368,40 +440,12 @@ function Pane.WarnText(quantity, warning)
     return table.concat(out)
 end
 
--- Buyout and Bid in coin columns, as Price Each is: the columns no row
--- uses at the right (no copper anywhere, or whole gold everywhere) are
--- left off, so the numbers end under their heading.
+-- Buyout and Bid in coin columns, as Price Each is, less the columns no
+-- row uses (Sell.CoinTrim).
 local COIN_COLUMN = S(72)
 
-local function Trim(rows, field)
-    local trim = 2
-    for _, row in ipairs(rows) do
-        local copper = row[field] or (field == "bid" and row.minBid) or nil
-        if type(copper) == "number" and copper > 0 then
-            if copper % 100 ~= 0 then return 0 end
-            if copper % 10000 ~= 0 then trim = 1 end
-        end
-    end
-    return trim
-end
-
 local function MakeAuction(row)
-    row.bidCoins = {}
-    for i = 1, 3 do
-        local text = Glass.Text(row, Z.fontRow, "text")
-        text:SetJustifyH("RIGHT")
-        row.bidCoins[i] = text
-    end
-end
-
-local function FillBidCoins(row, copper)
-    local parts = { Glass.CoinColumns(copper) }
-    local shift = -(Pane.bidTrim or 0) * COIN_COLUMN
-    for i, text in ipairs(row.bidCoins) do
-        text:ClearAllPoints()
-        text:SetPoint("RIGHT", row.cells.bid, "RIGHT", -(shift + (3 - i) * COIN_COLUMN), 0)
-        text:SetText(parts[i] or "")
-    end
+    row.bidCoins = ns.AuctionSell.NewCoins(row)
 end
 
 --- What bidding or paying `amount` on a listing takes from your gold.
@@ -425,7 +469,7 @@ local function FillAuction(row, data)
         and (data.link and TS():AuctionValue(Buying.item.itemID, data.link) or Pane.valueEach) or nil
     FillPercent(row, each, value)
     row.cells.bid:SetText("")
-    FillBidCoins(row, data.bid or data.minBid)
+    ns.AuctionSell.CoinsIn(row.bidCoins, row.cells.bid, data.bid or data.minBid, Pane.bidTrim)
     row.cells.time:SetText(TimeLeft(data.timeLeft))
     row.cells.time:SetTextColor(Theme.Unpack("muted"))
     local words = row.cells.words
@@ -576,7 +620,8 @@ function Pane:DrawItem()
     if not self.auctions then return end
     self:UpdatePercent(self.auctions)
     local rows = Buying:Rows()
-    self.buyoutTrim, self.bidTrim = Trim(rows, "buyout"), Trim(rows, "bid")
+    local Trim = ns.AuctionSell.CoinTrim
+    self.buyoutTrim, self.bidTrim = Trim(rows, "buyout"), Trim(rows, "bid", "minBid")
     self.auctions:SetData(rows)
     DrawNote(self.auctionsNote, self.auctions, self:ListNote())
     local row = Buying:PickedRow()
@@ -604,8 +649,6 @@ function Pane:ListNote()
     return nil
 end
 
---- Tradeskills' value each, at the right of the name; the name wraps
---- short of it.
 --- Total sits in its column by Buy Now; money wider than the column (a
 --- Total in the thousands of gold) moves it left instead of under Buy Now.
 function Pane:PlaceTotal()
@@ -621,34 +664,22 @@ function Pane:PlaceTotal()
     self.totalRow:SetWidth(left - gap)
 end
 
+--- Tradeskills' value each, at the right of the name; the name wraps
+--- short of it.
 function Pane:DrawValue()
     local ts = TS()
     local item = Buying.item
     local each = ts and ts:Present() and item and ts:Price(item.itemID) or nil
     self.valueRow:SetShown(each ~= nil)
-    local room = (self.pane:GetWidth() or 0) - NAME_LEFT - Strip().STRIP_PAD - STAR_GAP - STAR
+    local taken = STAR_GAP + STAR
     if each then
         self.value:SetText((Glass.Coins(each) or "") .. " " .. Theme.Paint("muted", L["each"]))
-        room = room - (self.value:GetStringWidth() or 0) - S(14)
-            - (self.valueLabel:GetStringWidth() or 0) - S(40)
+        taken = taken + (self.value:GetStringWidth() or 0) + S(14)
+            + (self.valueLabel:GetStringWidth() or 0) + S(40)
     end
-    local width = math.max(S(200), room)
-    self.name:SetWidth(width)
-    -- A name too long for one line wraps a size smaller, so its two lines
-    -- stay clear of the headings under it.
-    Theme.Font(self.name, Z.fontItem)
-    local measure = self.name.GetUnboundedStringWidth or self.name.GetStringWidth
-    local function Full()
-        local ok, full = pcall(measure, self.name)
-        return ok and tonumber(full) or 0
-    end
-    local full = Full()
-    if full > width then
-        Theme.Font(self.name, Z.fontTab)
-        full = Full()
-    end
+    local ends = Pane.FitHead(self.head, self.pane, taken)
     self.star:ClearAllPoints()
-    self.star:SetPoint("CENTER", self.name, "LEFT", math.min(full, width) + STAR_GAP + STAR / 2, 0)
+    self.star:SetPoint("CENTER", self.name, "LEFT", ends + STAR_GAP + STAR / 2, 0)
 end
 
 --- The star: gold for a favorite, an outline for the rest, lighter under
@@ -666,19 +697,16 @@ function Pane:Draw()
     local shown = item ~= nil
     -- Nothing picked: the pane and its line stand back, and the results'
     -- words have the room (Buy:DrawNote).
+    self.slot:SetShown(shown)
     self.pane:SetShown(shown)
     self.holder:SetShown(shown)
     self.name:SetShown(shown)
     self.star:SetShown(shown and type(item.itemKey) == "table")
     self.commodity:SetShown(shown and item.commodity == true)
     self.item:SetShown(shown and item.commodity ~= true)
-    if Buy().DrawNote then Buy():DrawNote() end
+    if self.tab == "buy" then Buy():DrawNote() end
     if not shown then return end
-    self.icon:SetTexture(item.icon)
-    self.iconEdge:SetQuality(item.quality)
-    self.name:SetText(item.name or "")
-    local r, g, b = Theme.QualityColor(item.quality or 1)
-    if r then self.name:SetTextColor(r, g, b) else self.name:SetTextColor(Theme.Unpack("text")) end
+    Pane.FillHead(self.head, item)
     self:DrawValue()
     self:DrawStar()
     self:DrawLine()
@@ -729,28 +757,24 @@ function Pane:DrawLine()
     end
 end
 
-function Pane:Pick(data)
-    Buying:Load(data)
+--- Shows `data`'s auctions. `known`: a listing of it we have already (the
+--- player's bid), picked and ready to bid on at once.
+function Pane:Pick(data, known)
+    Buying:Load(data, known)
     if self.bidMoney then self.bidMoney:Clear() end
+    if known then self:FillBid() end
     self:Draw()
 end
 
 function Pane:OnLoad()
     local buy = Buy()
-    buy.OnBuilt = function() Pane:Build(buy.pane) end
     buy.OnPick = function(data) Pane:Pick(data) end
     buy.OnFavorites = function() Pane:DrawStar() end
-    buy.OnHidden = function()
-        Buying:Cancel()
-        if Pane.graph then Pane.graph:HoverStop() end
-    end
-    buy.OnShown = function()
-        Pane:Draw()
-        -- A scan, or a view picked on Sell, while the tab was away.
-        if Pane.graph and Pane.graph.item then Pane.graph:Refresh() end
-    end
+    buy.OnHidden = function() Pane:Leave() end
+    buy.OnShown = function() Pane:ShowOn("buy", buy.pane) end
+    ns.OnAuctionHouseClosed(function() Pane.typedBids = {} end)
     Buying.OnChange = function(what)
-        if not Window():Showing("buy") then return end
+        if not InView() then return end
         if what == "rows" and Buying.item and not Buying.item.commodity and Buying.picked == nil then
             if Pane.bidMoney then Pane.bidMoney:Clear() end
         end
@@ -761,7 +785,7 @@ function Pane:OnLoad()
     -- Gold came or went: what you can pay for changed.
     Window():On("PLAYER_MONEY", function()
         ns.Coalesce("auctionBuy.money", 0.1, function()
-            if Window():Showing("buy") and Buying.item then Pane:DrawGoods() end
+            if InView() and Buying.item then Pane:DrawGoods() end
         end)
     end)
     -- Tradeskills' "Show Percent of Value:" turned on or off.
@@ -772,5 +796,5 @@ function Pane:OnLoad()
 end
 
 function Pane.ConfigChanged()
-    if Window():Showing("buy") and Buying.item then Pane:Draw() end
+    if InView() and Buying.item then Pane:Draw() end
 end
