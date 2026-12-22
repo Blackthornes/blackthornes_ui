@@ -243,8 +243,21 @@ Why: The craft queue's hook added a new function for every addon loaded,
 ## A Confirm on the same button
 Lines: \barmed\b|L\["Confirm"\]
 Check: A button that turns into Confirm after the first click ignores a
-  second click that comes as part of a double-click (`CONFIRM_WAIT`), and a
-  test clicks twice at once, then again later.
+  second click that comes as part of a double-click (`ns.HoldConfirm`,
+  `ns.ConfirmHeld`) and is grey until then (`SetWaiting`). The button that
+  was clicked is the one that reads Confirm. It lets go when its tab or the
+  auction house closes. A test clicks twice at once, then again later.
 Why: The Sell form's Confirm sat under the mouse where Post was, so a
   double-click on Post listed a price far under value without the ask
-  (a reviewer's catch, 2026-12-21).
+  (a reviewer's catch, 2026-12-21). Buy, Bids, Auctions and Lists had the
+  same gap, and a list's Delete stayed on Confirm until the next visit
+  (2026-12-22).
+
+## A number that moves with the clock
+Files: ^Read/
+Lines: Readouts\.Register
+Check: A readout whose number changes with time alone (gold an hour, the
+  time to the next level) is marked `clock`, and is read again when the
+  player moves. Nothing runs on a timer while the player stands still.
+Why: Both stood still on the bar until the next loot, an hour out of date
+  (2026-12-22).

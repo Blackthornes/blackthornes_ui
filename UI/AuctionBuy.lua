@@ -881,6 +881,9 @@ function Buy:OnLoad()
         Buy.favoritesPicked = false
         Buy.forList = false
         if Buy.menu then Buy.menu:Hide() end
+        -- The rows of the last search are let go with it: a big one held
+        -- about a megabyte until the next visit.
+        if Buy.results then Buy.results:SetData({}) end
     end)
 end
 

@@ -195,4 +195,56 @@ Click(Lists.picker.rows[2])
 suite.check("Tailoring is open", env.Plain(Lists.title._text) == "Tailoring")
 Twice("Lists, Delete", Lists.tools.delete, "Delete", function() return 2 - Listed() end)
 
+--------------------------------------------------------------------------------
+-- Lists: Buy Sets, the game's price between the two clicks
+--------------------------------------------------------------------------------
+
+local ts = _G.BlackthornesTS
+tsfake.lists = { { name = "Tailoring", id = 1, items = { { id = 2589, want = 20 } } } }
+Lists:Draw()
+Click(Lists.picker.rows[2])
+env.Type(Lists.spendBox.gold, "5")
+Click(Lists.buySets)
+local run = ts.ListSets.run
+run.phase, run.sets, run.total = "ready", 1, 500
+run.rows = { { itemID = 2589, buy = 20, cost = 500, state = "todo" } }
+local function Set(state)
+    run.rows[1].state = state
+    ts.ShoppingListsView:Refresh(true)
+    env.RunTimers(0.2)
+end
+local function Pressed() return tsfake.Count("PressSet") end
+Set("todo")
+local press = Lists.sets.rows[1].press
+suite.check("Buy Sets: Buy", press:IsVisible() and Label(press) == "Buy" and not Grey(press))
+Click(press)
+suite.check("one click asks the price", Pressed() == 1)
+Set("quoted")
+suite.check("the price is here: Confirm, grey", Label(press) == "Confirm" and Grey(press))
+Click(press)
+suite.check("a double-click buys nothing", Pressed() == 1)
+env.RunTimers(0.6)
+suite.check("then Confirm lights up", Label(press) == "Confirm" and not Grey(press))
+Click(press)
+suite.check("and a click buys it", Pressed() == 2)
+
+--------------------------------------------------------------------------------
+-- Every Confirm waits: one that never says so is a new one without the wait
+--------------------------------------------------------------------------------
+
+for _, path in ipairs(env.TocFiles()) do
+    local handle = io.open(lfs_cwd .. "/" .. path, "r")
+    local text = handle and handle:read("*a") or ""
+    if handle then handle:close() end
+    local lines = {}
+    for line in (text .. "\n"):gmatch("(.-)\n") do lines[#lines + 1] = line end
+    for i, line in ipairs(lines) do
+        -- The Sell form keeps its own wait (tools/test_ah_sell_bait.lua).
+        if line:find("SetLabel%(") and line:find('and [%w%[]*L?%[?"Confirm"') and not path:find("AuctionSell%.lua") then
+            local near = table.concat(lines, "\n", i, math.min(#lines, i + 5))
+            suite.check(path .. ":" .. i .. ": Confirm waits half a second", near:find("SetWaiting%(") ~= nil)
+        end
+    end
+end
+
 suite.done()

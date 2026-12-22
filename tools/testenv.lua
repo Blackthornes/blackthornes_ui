@@ -343,6 +343,15 @@ function Object:RegisterEvent(event)
     self._events[event] = true
     eventFrames[self] = true
 end
+
+-- One unit's events alone: the game sends the frame nothing for the others.
+function Object:RegisterUnitEvent(event, unit)
+    if env.unknownEvents and env.unknownEvents[event] then
+        error("unknown event " .. event)
+    end
+    self._events[event] = { unit = unit }
+    eventFrames[self] = true
+end
 function Object:UnregisterEvent(event) self._events[event] = nil end
 function Object:UnregisterAllEvents() self._events = {} end
 function Object:IsEventRegistered(event) return self._events[event] == true end
@@ -825,10 +834,15 @@ function env.RunTimers(seconds)
 end
 
 --- Sends an event to every frame that registered it, as the client does.
+--- Every frame that hears an event.
+function env.EventFrames() return eventFrames end
+
 function env.Fire(event, ...)
     local frames = {}
     for frame in pairs(eventFrames) do
-        if frame._events[event] then frames[#frames + 1] = frame end
+        local heard = frame._events[event]
+        if type(heard) == "table" and heard.unit ~= (...) then heard = nil end
+        if heard then frames[#frames + 1] = frame end
     end
     for _, frame in ipairs(frames) do
         local fn = frame._scripts.OnEvent

@@ -68,6 +68,12 @@ reads = 0
 env.Fire("UNIT_AURA", "target")
 env.RunTimers(1)
 suite.check("another unit's auras don't fit the bar", reads == 0, reads)
+-- The game is not even asked for them: a raid sends hundreds a second.
+local all = 0
+for frame in pairs(env.EventFrames()) do
+    if frame._events.UNIT_AURA == true then all = all + 1 end
+end
+suite.check("only the player's own are heard", all == 0, all)
 TopEdge.Blockers = real
 
 -- With no room at the top, the bar waits out of sight.

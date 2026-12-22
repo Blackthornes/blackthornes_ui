@@ -201,6 +201,12 @@ end
 -- words. The row to do next has the gold button.
 --------------------------------------------------------------------------------
 
+--- Is that row's Confirm too soon after a click on its button?
+function Lists.SetHeld(index)
+    local hold = Lists.setHold
+    return hold ~= nil and hold.index == index and ns.ConfirmHeld(hold)
+end
+
 local function MakeSetRow(row)
     local ts = TS()
     local press = Glass.Button(row, ts:Words("Confirm"), { height = Z.rowButton, size = Z.fontSmall })
@@ -211,7 +217,11 @@ local function MakeSetRow(row)
     press:SetPoint("RIGHT", row, "RIGHT", -Z.rowPad, 0)
     press:SetScript("OnClick", function()
         if not row.setIndex then return end
-        TS():PressSet(row.setIndex)
+        -- The game's price can come between the two clicks of a double-click.
+        local early = row.quoted and Lists.SetHeld(row.setIndex)
+        Lists.setHold = { index = row.setIndex }
+        ns.HoldConfirm(Lists.setHold, function() Lists:Draw() end)
+        if not early then TS():PressSet(row.setIndex) end
         Lists:Draw()
     end)
     row.press = press
@@ -235,7 +245,7 @@ local function FillSetRow(row, data)
     row.cells.buy:SetTextColor(Theme.Unpack(got and "muted" or "text"))
     row.cells.cost:SetText(Glass.Coins(data.cost or 0) or "")
     row.cells.cost:SetTextColor(Theme.Unpack(got and "muted" or "text"))
-    row.setIndex = data.index
+    row.setIndex, row.quoted = data.index, data.state == "quoted"
     row.press:Hide()
     row.tag:Hide()
     if got then
@@ -251,8 +261,9 @@ local function FillSetRow(row, data)
         row.tag:Show()
         return
     end
-    local quoted = data.state == "quoted"
+    local quoted = row.quoted
     row.press:SetLabel(ts:Words(quoted and "Confirm" or "Buy"))
+    row.press:SetWaiting(quoted and Lists.SetHeld(data.index))
     row.press:SetStyle(data.active and "main" or "plain")
     -- Waiting on the game: the button rests until it answers.
     row.press:SetEnabled(data.state == "todo" or quoted)

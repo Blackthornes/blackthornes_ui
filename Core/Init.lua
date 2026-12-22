@@ -171,6 +171,21 @@ function ns.RegisterEvent(event, fn)
     return true
 end
 
+--- Hears `event` for one unit alone. The game sends nothing for the others,
+--- so a raid's buffs cost nothing.
+function ns.RegisterUnitEvent(event, unit, fn)
+    local frame = CreateFrame("Frame")
+    local ok = type(frame.RegisterUnitEvent) == "function"
+        and pcall(frame.RegisterUnitEvent, frame, event, unit)
+    if not ok then
+        return ns.RegisterEvent(event, function(name, who, ...)
+            if who == unit then fn(name, who, ...) end
+        end)
+    end
+    frame:SetScript("OnEvent", function(_, name, ...) ns.Try(fn, name, ...) end)
+    return true
+end
+
 --- Stops one handler hearing the event.
 function ns.UnregisterEvent(event, fn)
     local list = handlers[event]

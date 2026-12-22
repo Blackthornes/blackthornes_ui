@@ -498,9 +498,8 @@ function Search:FillName(row)
     return false
 end
 
-local function ReadAll()
-    local list = Call("GetBrowseResults")
-    local rows = {}
+--- Reads the game's rows in `list` onto the end of `rows`.
+local function ReadInto(rows, list)
     for _, info in ipairs(type(list) == "table" and list or {}) do
         local row = type(info) == "table" and Read(info)
         if row then rows[#rows + 1] = row end
@@ -521,7 +520,10 @@ function Search:AskAgain()
     return true
 end
 
-function Search:OnResults(added)
+--- The game's answer. A page more comes with its own rows (`page`), and only
+--- those are read. Reading every row again made each page slower to show
+--- than the one before it.
+function Search:OnResults(added, page)
     if not self.ours then
         -- Ours was taken by someone else's search before its answer came:
         -- ask once more, then keep what we had.
@@ -531,7 +533,11 @@ function Search:OnResults(added)
     -- An answer to an older search of ours while the newest still waits
     -- its turn at the gate: not the newest's answer.
     if self.sentToken ~= self.token then return end
-    self.results = ReadAll()
+    if added and self.state == "done" and type(page) == "table" and #page > 0 then
+        ReadInto(self.results, page)
+    else
+        self.results = ReadInto({}, Call("GetBrowseResults"))
+    end
     self.state = "done"
     if added then self.askingMore, self.moreSent, self.moreLost = false, nil, false end
     Tell("results")
@@ -604,7 +610,7 @@ function Search:OnLoad()
         end
     end
     ns.RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function() Search:OnResults(false) end)
-    ns.RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", function() Search:OnResults(true) end)
+    ns.RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", function(_, page) Search:OnResults(true, page) end)
     -- The game let a request go while ours was out: it may have been ours.
     ns.RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function()
         Search:AskAgain()
