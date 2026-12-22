@@ -73,6 +73,7 @@ local COUNT_WIDTH = S(146)
 local WORDS_GAP = S(20)
 local BEFORE_LEFT = S(660)      -- "2 sell before yours"
 local NOTE_DROP = S(120)        -- Nothing found. sits this far under the rows
+local EMPTY_TOP = S(520)        -- the words for a list with no rows, on the other tabs
 
 -- The strip.
 local BOX_HEIGHT = S(60)
@@ -282,13 +283,47 @@ function Sell.ListedRows(listings, price, quantity, searching)
 end
 
 -- Money in three columns, each lined up on its right edge.
-local function MakeCoins(row, size)
-    row.coins = {}
+local function NewCoins(row, size)
+    local coins = {}
     for i = 1, 3 do
         local text = Glass.Text(row, size or Z.fontRow, "text")
         text:SetJustifyH("RIGHT")
-        row.coins[i] = text
+        coins[i] = text
     end
+    return coins
+end
+local function MakeCoins(row, size) row.coins = NewCoins(row, size) end
+
+--- A second or third money column on a row: its coins (Sell.NewCoins)
+--- show `copper` in `cell`, `trim` columns left off at the right.
+function Sell.CoinsIn(coins, cell, copper, trim, key)
+    local parts = { Glass.CoinColumns(copper, key) }
+    for i, text in ipairs(coins) do
+        text:ClearAllPoints()
+        text:SetPoint("RIGHT", cell, "RIGHT", -((3 - i) - (trim or 0)) * COIN_COLUMN, 0)
+        text:SetText(parts[i] or "")
+    end
+end
+
+--- The coin columns no row uses at the right (no copper anywhere, or whole
+--- gold everywhere): left off, so the numbers end under their heading.
+--- `field`: the row's key for the money, or a function that gives it;
+--- `fallback`: the key that shows when a row has no `field`.
+function Sell.CoinTrim(rows, field, fallback)
+    local trim = 2
+    for _, row in ipairs(rows) do
+        local copper
+        if type(field) == "function" then
+            copper = field(row)
+        else
+            copper = row[field] or (fallback and row[fallback]) or nil
+        end
+        if type(copper) == "number" and copper > 0 then
+            if copper % 100 ~= 0 then return 0 end
+            if copper % 10000 ~= 0 then trim = 1 end
+        end
+    end
+    return trim
 end
 
 local function MakeListed(row)
@@ -347,7 +382,9 @@ local function FillListed(row, data)
     if yours then
         words:SetText(L["Your Price"])
         words:SetTextColor(Theme.Unpack("accentHi"))
-        local text = data.before > 0 and L.Format("%d sell before yours", data.before) or L["Yours sells first"]
+        -- before is nil when the rows end before yours: how many is not known.
+        local text = data.before == nil and "" or data.before > 0 and L.Format("%d sell before yours", data.before)
+            or data.tie or L["Yours sells first"]
         row.before:SetText(text)
         local start = math.max(BEFORE_LEFT, PRICE_RIGHT + COUNT_WIDTH + WORDS_GAP + (words:GetStringWidth() or 0) + S(24))
         row.before:ClearAllPoints()
@@ -370,7 +407,7 @@ function Sell.FillCoins(row, copper, key)
     row.coins[3]:SetText(c or "")
 end
 
-Sell.MakeCoins, Sell.MakeListed, Sell.FillListed = MakeCoins, MakeListed, FillListed
+Sell.NewCoins, Sell.MakeCoins, Sell.MakeListed, Sell.FillListed = NewCoins, MakeCoins, MakeListed, FillListed
 Sell.LISTED_ROW, Sell.LISTED_TOP, Sell.NOTE_DROP = ROW, LISTED_TOP, NOTE_DROP
 
 --- Listed Now, the same table on Sell and Buy: Price Each in coin columns
@@ -449,18 +486,15 @@ end
 local function Block(parent, label)
     local block = CreateFrame("Frame", nil, parent)
     block:SetHeight(BOX_HEIGHT)
-    local text = Glass.Text(parent, Z.fontHeading, "label")
+    local text = Glass.Text(block, Z.fontHeading, "label")
     text:SetPoint("TOPLEFT", block, "BOTTOMLEFT", 0, LABEL_TOP - Sell.MIDDLE + BOX_HEIGHT / 2)
     text:SetText(label)
     block.label = text
-    -- Shown and hidden with its label.
-    block:SetScript("OnShow", function(self) self.label:Show() end)
-    block:SetScript("OnHide", function(self) self.label:Hide() end)
     return block
 end
 
 Sell.Block, Sell.HLine = Block, HLine
--- The strip's sizes, for the Buy tab's strip.
+-- The strip's sizes, for the other tabs' strips.
 Sell.STRIP = {
     BOX_HEIGHT = BOX_HEIGHT, QUANTITY_BOX = QUANTITY_BOX, MAX_GAP = MAX_GAP, MAX_WIDTH = MAX_WIDTH,
     MAX_HEIGHT = MAX_HEIGHT, BLOCK_GAP = BLOCK_GAP, POST_WIDTH = POST_WIDTH, POST_HEIGHT = POST_HEIGHT,
@@ -468,6 +502,65 @@ Sell.STRIP = {
     MONEY = { box = MONEY_BOX, height = BOX_HEIGHT, coin = MONEY_COIN, coinGap = MONEY_GAP,
         step = MONEY_STEP, size = Z.fontRow, pad = MONEY_PAD },
 }
+
+--- Total:, large, in its column left of the strip's big `button`. The money
+--- goes on `block.text`; block:Fit() then moves money wider than the column
+--- (a Total in the thousands of gold) left instead of under the button.
+function Sell.NewTotal(parent, button)
+    local block = Block(parent, L["Total:"])
+    local text = Glass.Text(block, TOTAL_SIZE, "text")
+    text:SetPoint("LEFT", block, "LEFT", 0, 0)
+    block.text = text
+    function block:Fit()
+        local need = math.ceil(math.max(self.label:GetStringWidth() or 0, text:GetStringWidth() or 0)) + TOTAL_GAP
+        local left = math.max(TOTAL_LEFT, need)
+        if left == self.left then return end
+        self.left = left
+        self:ClearAllPoints()
+        self:SetPoint("LEFT", button, "LEFT", -left, 0)
+        self:SetWidth(left - TOTAL_GAP)
+    end
+    block:Fit()
+    return block
+end
+
+--- The lines of a tab in this look: across under the tabs and, with `row`,
+--- under a row of its own; down at `split` (from the page's left); and over
+--- the foot, in two parts with a split.
+function Sell.NewLines(page, split, row)
+    local function Across(y)
+        local line = Glass.Etch(page)
+        line:SetPoint("TOPLEFT", page, "TOPLEFT", EDGE, -y)
+        line:SetPoint("TOPRIGHT", page, "TOPRIGHT", -EDGE, -y)
+    end
+    local function Foot(left, right)
+        local line = HLine(page)
+        line:SetPoint("TOPLEFT", page, "BOTTOMLEFT", left, Sell.FOOT_LINE)
+        line:SetPoint("TOPRIGHT", page, right and "BOTTOMLEFT" or "BOTTOMRIGHT", right or -MAIN_RIGHT, Sell.FOOT_LINE)
+    end
+    Across(HEADER_LINE)
+    if row then Across(Sell.BODY_TOP) end
+    if split then
+        local down = Glass.Etch(page, true)
+        down:SetPoint("TOPLEFT", page, "TOPLEFT", split, -(row and Sell.BODY_TOP or HEADER_LINE))
+        down:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", split, SPLIT_FOOT)
+        Foot(MAIN_RIGHT, split - S(16))
+        Foot(split + MAIN_RIGHT)
+    else
+        Foot(MAIN_RIGHT)
+    end
+end
+
+--- Words for a list with no rows (Searching, or nothing in it): larger,
+--- in the middle between `left` and `right`.
+function Sell.CenterEmpty(list, page, left, right)
+    local empty = list.empty
+    Theme.Font(empty, Z.fontTab, "muted")
+    empty:SetJustifyH("CENTER")
+    empty:ClearAllPoints()
+    empty:SetPoint("TOPLEFT", page, "TOPLEFT", left, -EMPTY_TOP)
+    empty:SetPoint("TOPRIGHT", page, "TOPLEFT", right, -EMPTY_TOP)
+end
 
 function Sell:BuildStrip(page)
     local strip = CreateFrame("Frame", nil, page)
@@ -990,7 +1083,6 @@ function Sell:Show()
     local ready = self:ShowsReady()
     self:LayBody(ready)
     self.bags:SetShown(not ready)
-    Window():PlaceGold(Sell.MIDDLE)
     if ready then
         Bags:Read()
         ns.AuctionReady:Show()
@@ -1005,7 +1097,6 @@ function Sell:Hide()
     TipLeave()
     ns.SellGraph:HoverStop()
     ns.AuctionReady:Hide()
-    Window():PlaceGold(nil)
 end
 
 function Sell:OnLoad()

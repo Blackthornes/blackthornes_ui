@@ -4,6 +4,23 @@
 
 local fake = {}
 
+--- Tradeskills' words: `words` holds a language's, any other key is itself.
+--- Its Format takes values by place ("%1$s of %2$s"), as Tradeskills' does.
+function fake.Words(words)
+    local function Format(key, ...)
+        local values = { ... }
+        local text = words[key] or key
+        if not text:find("%%%d+%$") then return text:format(...) end
+        return (text:gsub("%%(%d+)%$(%a)", function(place, kind)
+            return ("%" .. kind):format(values[tonumber(place)])
+        end))
+    end
+    return setmetatable(words, { __index = function(_, key)
+        if key == "Format" then return Format end
+        return key
+    end })
+end
+
 function fake.New()
     local calls, config = {}, { postDuration = 2 }
     fake.calls, fake.config = calls, config
@@ -16,7 +33,7 @@ function fake.New()
     fake.farBelow, fake.vendor, fake.market = {}, {}, {}
     local function Note(...) calls[#calls + 1] = { ... } end
 
-    local ts = { L = setmetatable({}, { __index = function(_, key) return key end }) }
+    local ts = { L = fake.Words({}) }
     ts.Print = function(text) fake.printed = text end
     ts.Config = {
         Get = function(_, key) return config[key] end,
@@ -118,6 +135,22 @@ function fake.New()
         end
         return nil, nil, total, nil, nil, lone, nil
     end
+    -- fake.scanAge[itemID]: seconds since the item's last scan.
+    fake.scanAge = {}
+    function ts.Prices:GetAge(id) return fake.scanAge[id] end
+    ts.Util = ts.Util or {}
+    function ts.Util.FormatAge(seconds)
+        if seconds < 60 then return "just now" end
+        if seconds < 3600 then return ("%dm"):format(math.floor(seconds / 60)) end
+        if seconds < 86400 then return ("%dh"):format(math.floor(seconds / 3600)) end
+        return ("%dd"):format(math.floor(seconds / 86400))
+    end
+    function ts.Util.FormatAgeAgo(seconds)
+        return ts.Util.FormatAge(seconds) .. (seconds < 60 and "" or " ago")
+    end
+    ts.Recipes = ts.Recipes or {}
+    fake.names = {}
+    function ts.Recipes:GetCharacterName(who) return fake.names[who] end
     function ts.Prices:GetScanValue(id, kind) return kind == "market" and fake.market[id] or nil end
     -- The Sell tab's price graph: fake.priceWindow(itemID, seconds, link)
     -- gives what PriceGraph:Window would; nil means Tradeskills can't say.
@@ -134,6 +167,12 @@ function fake.New()
     ts.MyAuctions = {
         Rows = function() return fake.auctionRows, { up = #fake.auctionRows, undercut = 0, worth = 0, alts = 0, read = true } end,
         CancelNext = function() Note("CancelNext") return true end,
+        -- The first row of yours undercut, as Tradeskills picks it.
+        NextUndercut = function(_, rows)
+            for _, row in ipairs(rows or fake.auctionRows) do
+                if row.mine and row.state == "undercut" and not row.cancelling then return row end
+            end
+        end,
         CanCheckPlaces = function() return fake.canCheck ~= false end,
         CheckPlaces = function() Note("CheckPlaces") end,
         OnRead = function() end,
@@ -142,10 +181,12 @@ function fake.New()
         NoteMore = function() end,
     }
     ts.AuctionsView = {
-        DetailTexts = function(row)
-            if row.state == "undercut" then return { ("%d @ %d  cheapest %d  %d under"):format(row.quantity, row.unit, row.rival, row.gap) } end
-            if row.alt then return { ("%s  %d @ %d"):format(row.who, row.quantity, row.unit) } end
-            return { ("%d @ %d"):format(row.quantity or 1, row.unit or 0) }
+        PlaceText = function(row)
+            if row.ahead then
+                return row.ahead > 0 and ("|cffffb347%d ahead of you|r"):format(row.ahead) or "|cff6fcf6fFirst in line|r"
+            end
+            if (row.more or 0) > 0 then return ("|cffffb347%d more at your price|r"):format(row.more) end
+            return nil
         end,
         BadgeText = function(row)
             if row.alt then return "Log in to cancel", "dim" end
@@ -349,13 +390,20 @@ function fake.New()
     function view:Toggle() if snipe.running then snipe:Stop() else snipe:Start() end end
     function view:BuyTop() snipe:BuyNext() end
     function view:BuyState()
-        if snipe.pending then return "Asking", false end
+        if snipe.pending then return fake.topText or "Asking", fake.topText ~= nil end
         return "Buy It", #snipe.finds > 0
     end
     function view:RowBuy(find) Note("RowBuy", find.itemID) end
     view.RowBuyState = function(find)
-        if snipe.pending and snipe.pending.find == find then return "Buy 20 for 1g 20s", true end
-        return "Buy", snipe.pending == nil
+        local pending = snipe.pending
+        if pending and pending.find == find then
+            if snipe.armed == pending then return "Confirm", true end
+            if pending.phase == "expired" then return "Check Price Again", true end
+            if pending.phase == "quoted" and not pending.item and pending.fromClick then return "Pay 1g 20s", true end
+            if pending.phase == "quoted" or pending.phase == "planned" then return "Buy 20 for 1g 20s", true end
+            return "Checking", false
+        end
+        return "Buy", pending == nil
     end
     view.ClickRow = function(find, _, mouse) Note("ClickRow", find.itemID, mouse) end
     view.HoldShare = function() return fake.holdShare end

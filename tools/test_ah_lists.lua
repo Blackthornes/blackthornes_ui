@@ -35,16 +35,18 @@ fake.Open()
 suite.check("a Lists tab when Tradeskills is loaded", Window.tabButtons.lists:IsShown()
     and Text(Window.tabButtons.lists.text) == "Lists")
 Window:SelectTab("lists")
+env.Layout()
 local page = Window.pages.lists
 suite.check("the queue's list first, then your own", #Lists.picker.data == 2
     and Text(Lists.picker.rows[1].cells.name) == "From your craft queue"
     and Text(Lists.picker.rows[2].cells.name) == "Tailoring")
 suite.check("the queue's list is picked first", Text(Lists.title) == "From your craft queue")
 suite.check("its row: have, want and cost", Text(Lists.items.rows[1].cells.have) == "0"
-    and Text(Lists.items.rows[1].cells.want) == "10" and Text(Lists.items.rows[1].cells.cost) == "35s 0c")
+    and Text(Lists.items.rows[1].cells.want) == "10"
+    and env.CoinsText({ coins = Lists.items.rows[1].costCoins }) == "35s")
 suite.check("the queue offers Save as a list", Lists.tools.save:IsShown() and not Lists.tools.delete:IsShown())
-suite.check("no Add Item: on the queue's list", not Lists.addBox:IsShown())
-suite.check("Total: and Search All", Lists.total:IsShown() and Text(Lists.total) == "35s 0c" and Lists.searchAll:IsEnabled())
+suite.check("no Add Item: on the queue's list", not Lists.addBox:IsVisible())
+suite.check("Total: and Search All", Lists.total:IsVisible() and Text(Lists.total) == "35s 0c" and Lists.searchAll:IsEnabled())
 
 -- Search: our Buy tab, that item exactly; it opens once found.
 Click(Lists.items.rows[1].search)
@@ -172,12 +174,11 @@ suite.check("and each list keeps its sort", Order() == "2770 2589 2840" and head
 local ts = _G.BlackthornesTS
 tsfake.lists[1].items = { { id = 2589, want = 2 }, { id = 2840, want = 1 } }
 Click(Lists.picker.rows[2])
-suite.check("your list with wants offers Spend Up To: and Buy Sets", Lists.spendBox:IsShown()
-    and Lists.buySets:IsShown() and env.HasText(page, "Spend Up To:") and Text(Lists.buySets.label) == "Buy Sets")
+suite.check("your list with wants offers Spend Up To: and Buy Sets", Lists.spendBox:IsVisible()
+    and Lists.buySets:IsVisible() and env.HasText(page, "Spend Up To:") and Text(Lists.buySets.label) == "Buy Sets")
 suite.check("the box starts empty", Lists.spendBox.gold:GetText() == "")
-suite.check("the items make room for it", Lists.items:GetHeight() < Lists.itemsHeight)
 Click(Lists.picker.rows[1])
-suite.check("not on the queue's list", not Lists.buySets:IsShown() and Lists.items:GetHeight() == Lists.itemsHeight)
+suite.check("not on the queue's list", not Lists.buySets:IsVisible() and not Lists.spendRow.label:IsVisible())
 Click(Lists.picker.rows[2])
 tsfake.Clear()
 Click(Lists.buySets)
@@ -187,8 +188,8 @@ Click(Lists.buySets)
 call = tsfake.Called("StartSets")
 suite.check("Buy Sets starts Tradeskills' run on that list", call and call[2] == 1 and call[3] == 50000)
 env.RunTimers(0.2)
-suite.check("while it reads, the tools wait", not Lists.tools.rename:IsShown() and not Lists.addBox:IsShown()
-    and not Lists.buySets:IsShown())
+suite.check("while it reads, the tools wait", not Lists.tools.rename:IsShown() and not Lists.addBox:IsVisible()
+    and not Lists.buySets:IsVisible())
 suite.check("and Search All reads Stop", Text(Lists.searchAll.label) == "Stop" and Lists.searchAll:IsEnabled())
 
 local run = ts.ListSets.run
@@ -204,13 +205,13 @@ local setRows = Lists.sets.rows
 suite.check("once read, its rows take the items' place", Lists.sets:IsShown() and not Lists.items:IsShown()
     and #Lists.sets.data == 3)
 suite.check("each row: how many and what it costs", Text(setRows[1].cells.name) == "Linen Cloth"
-    and Text(setRows[1].cells.buy) == "4" and Text(setRows[1].cells.cost) == "4s 80c")
+    and Text(setRows[1].cells.buy) == "4" and env.CoinsText({ coins = setRows[1].costCoins }) == "4s 80c")
 suite.check("the row to do next has the gold Buy", setRows[1].press:IsShown()
     and Text(setRows[1].press.label) == "Buy" and setRows[1].press.style == "main")
 suite.check("a row short of listings says so", not setRows[2].press:IsShown() and setRows[2].tag:IsShown()
     and Text(setRows[2].tag) == "Only 2 Up")
 suite.check("a row with nothing to buy shows no button", not setRows[3].press:IsShown() and not setRows[3].tag:IsShown())
-suite.check("Sets That Fit: and its total in the foot", Lists.fit:IsShown() and Text(Lists.fit) == "2"
+suite.check("Sets That Fit: and its total in the foot", Lists.fit:IsVisible() and Text(Lists.fit) == "2"
     and env.HasText(page, "Sets That Fit:") and Text(Lists.total) == "12s 40c")
 tsfake.Clear()
 Click(setRows[1].press)
@@ -224,7 +225,7 @@ ts.ShoppingLists.version = 1
 ts.ShoppingListsView:Refresh(true)
 env.RunTimers(0.2)
 suite.check("with the game's price it reads Confirm", Text(setRows[1].press.label) == "Confirm"
-    and setRows[1].press:IsEnabled() and Text(setRows[1].cells.cost) == "5s 0c")
+    and setRows[1].press:IsEnabled() and env.CoinsText({ coins = setRows[1].costCoins }) == "5s")
 run.rows[1].state = "got"
 ts.ShoppingListsView:Refresh(true)
 env.RunTimers(0.2)
@@ -234,7 +235,7 @@ tsfake.Clear()
 Click(Lists.searchAll)
 suite.check("Stop ends the run", tsfake.Called("StopSets") and not tsfake.Called("SearchForItemKeys")
     and Lists.items:IsShown() and not Lists.sets:IsShown())
-suite.check("the tools come back, the amount kept", Lists.tools.rename:IsShown() and Lists.buySets:IsShown()
+suite.check("the tools come back, the amount kept", Lists.tools.rename:IsShown() and Lists.buySets:IsVisible()
     and Lists.spendBox:GetCopper() == 50000 and Text(Lists.searchAll.label) == "Search All")
 Click(Lists.picker.rows[1])
 Click(Lists.picker.rows[2])

@@ -23,6 +23,7 @@ tsfake.lists = { { name = "Tailoring", id = 1, items = { { id = 2589, want = 20 
 
 fake.Open()
 Window:SelectTab("lists")
+env.Layout()
 Click(Lists.picker.rows[2])
 Click(Lists.items.headings.have)            -- sort by Have, most first
 local function Order()

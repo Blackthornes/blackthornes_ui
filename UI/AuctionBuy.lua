@@ -355,7 +355,7 @@ function Buy:DrawNote()
     if not (list and self.page) then return end
     list.heading:SetShown(#list.data > 0)
     local note = list.empty
-    local wide = not (ns.AuctionBuying and ns.AuctionBuying.item)
+    local wide = not (ns.AuctionBuying and ns.AuctionBuying:ItemOf("buy"))
     note:ClearAllPoints()
     note:SetPoint("TOPLEFT", self.page, "TOPLEFT", RESULTS_LEFT, -NOTE_TOP)
     if wide then
@@ -830,16 +830,15 @@ function Buy:Build(page)
 
     self:BuildMenu(page)
     self:DrawCategories()
-    if self.OnBuilt then self.OnBuilt(page) end
 end
 
 function Buy:Show()
-    ns.AuctionWindow:PlaceGold(ns.AuctionSell.MIDDLE)
     self:DrawCategories()
-    self:Redraw()
     -- The right side from what is picked now: nothing after the auction
-    -- house was closed and opened again.
+    -- house was closed and opened again. Before the results, which may pick
+    -- an item for it.
     if self.OnShown then self.OnShown() end
+    self:Redraw()
     if not self.askedThisVisit then
         self.askedThisVisit = true
         if Search:State() == "idle" and Search:HasFavorites() then self:SearchFavorites() end
@@ -847,7 +846,6 @@ function Buy:Show()
 end
 
 function Buy:Hide()
-    ns.AuctionWindow:PlaceGold(nil)
     if self.menu then self.menu:Hide() end
     ResultLeave()
     if self.OnHidden then pcall(self.OnHidden) end

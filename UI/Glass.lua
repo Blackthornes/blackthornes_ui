@@ -954,7 +954,8 @@ end
 -- gold, 2026-12-10), square with a bevel lit from above (the new look,
 -- 2026-12-15): a dark metal face in a thin gold edge, a light line inside
 -- its top and a dark one inside its foot, gold words. The main one and the
--- picked one are bronze. Under the mouse the edge and face light a step;
+-- picked one are bronze; "chosen" is a picked one that leaves the bronze to
+-- the main button (its words lit; Snipe's Watch: adds a wash). Under the mouse the edge and face light a step;
 -- held, the face sinks and the words drop. The five addons' buttons wear
 -- the same while this addon is loaded (their UI/GlassLook.lua).
 local BUTTON_STYLES = {
@@ -962,6 +963,8 @@ local BUTTON_STYLES = {
         litTop = "plateLitTop", litBottom = "plateLitBottom", litEdge = "buttonEdgeLit", litText = "accentHi" },
     picked = { top = "pickedTop", bottom = "pickedBottom", edge = "pickedEdge", bevel = "pickedShine", text = "mainText",
         litTop = "bronzeLitMid", litBottom = "bronzeLitBottom", litEdge = "accentHi", litText = "mainText" },
+    chosen = { top = "plateTop", bottom = "plateBottom", edge = "buttonEdge", bevel = "bevelLight", text = "accentHi",
+        litTop = "plateLitTop", litBottom = "plateLitBottom", litEdge = "buttonEdgeLit", litText = "accentHi" },
     main = { top = "bronzeTop", mid = "bronzeMid", bottom = "bronzeBottom", edge = "bronzeEdge", bevel = "bronzeShine",
         text = "mainText", litTop = "bronzeLitTop", litMid = "bronzeLitMid", litBottom = "bronzeLitBottom",
         litEdge = "accentHi", litText = "mainText" },
@@ -1048,7 +1051,7 @@ function Glass.Button(parent, label, opts)
         button.mark = mark
     end
 
-    --- Paints the button in `style` ("plain", "picked" or "main"), lit while
+    --- Paints the button in `style` ("plain", "chosen", "picked" or "main"), lit while
     --- the mouse is on it, sunk while it is held.
     function button:SetStyle(style, lit)
         self.style = style

@@ -33,6 +33,7 @@ tsfake.lists = {
 }
 fake.Open()
 Window:SelectTab("lists")
+env.Layout()
 for _, row in ipairs(Lists.picker.rows) do
     if row:IsShown() and row.data and row.data.name == "Tailoring" then Click(row) end
 end
@@ -96,6 +97,12 @@ local first = Lists.items.rows[1]
 first:GetScript("OnClick")(first, "LeftButton")
 suite.check("the list's own row is not added again", Typed() == "" and not box:HasFocus(), box:GetText())
 _G.IsModifiedClick = nil
+
+-- The queue's own list has no Add Item:, so there is nothing to put it in.
+Click(Lists.picker.rows[1])
+suite.check("the queue's list is open", Lists:Picked().queue == true)
+_G.HandleModifiedItemClick(bar)
+suite.check("no Add Item: on it: nothing taken", Typed() == "" and not box:HasFocus(), box:GetText())
 
 -- Another tab showing: not ours.
 Window:SelectTab("buy")

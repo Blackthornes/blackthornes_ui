@@ -25,6 +25,7 @@ tsfake.queueLines = { { itemID = 2589, want = 20, have = 0, need = 20, unit = 12
 fake.Open()
 env.RunTimers(16)
 Window:SelectTab("lists")
+env.Layout()
 Click(Lists.items.rows[1].search)
 env.RunTimers(2.5)
 fake.unknownNames[2589] = true              -- the game has not loaded its key info yet

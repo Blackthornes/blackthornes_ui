@@ -56,6 +56,7 @@ tsfake.unit = { [2589] = 120 }
 fake.Open()
 env.RunTimers(16)
 Window:SelectTab("lists")
+env.Layout()
 Click(Lists.picker.rows[2])
 local row = Lists.items.rows[1]
 suite.check("the list is 12 short of Linen Cloth and offers Search", row.data.itemID == 2589 and row.data.need == 12

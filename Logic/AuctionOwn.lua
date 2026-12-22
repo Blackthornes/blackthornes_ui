@@ -3,20 +3,19 @@
 -- Auctions and Bids tabs.
 --
 -- Both are asked for through the gate when their tab shows, and again
--- (folded into one ask) after a listing, a cancel or a bid. Cancel and bid
--- go straight from the player's second click.
+-- (folded into one ask) after a listing, a cancel or a bid. Cancel goes
+-- straight from the player's second click; bidding is AuctionBuying's.
 --
 --   AuctionOwn:Query(kind)       -- kind "auctions" or "bids"
---   AuctionOwn:Rows(kind)        -- auctions: { auctionID, itemKey, link, name, quality, icon, count, timeLeft, bid, buyout, sold }
+--   AuctionOwn:Rows(kind)        -- auctions: { auctionID, itemKey, link, name, quality, icon, count, timeLeft, bid, buyout, unit, sold }
 --                                -- bids:     { auctionID, itemKey, link, name, quality, icon, count, timeLeft, bid, minBid, buyout, outbid }
 --   AuctionOwn:State(kind)       -- nil, "waiting" or "done"
 --   AuctionOwn:Answered(kind)    -- done, and the game did send the list
 --   AuctionOwn:CancelCost(auctionID)
 --   AuctionOwn:Cancel(auctionID) -- first call arms; second (same auction) cancels
---   AuctionOwn:Bid(row, kind, amount)  -- kind "bid" or "buyout"; first call arms
 --   AuctionOwn:Disarm()
 --   AuctionOwn:Held()            -- Confirm is grey: too soon after a click
---   AuctionOwn.armed             -- nil or { kind, auctionID, amount, at }
+--   AuctionOwn.armed             -- nil or { auctionID }: Cancel reads Confirm
 --   AuctionOwn.OnChange = function(kind) end   -- "auctions", "bids", "armed"
 --------------------------------------------------------------------------------
 
@@ -189,6 +188,7 @@ local function ReadAuctions()
                 timeLeft = Band(info),
                 bid = Copper(info.bidAmount),
                 buyout = Copper(info.buyoutAmount),
+                unit = Copper(info.buyoutAmount),
                 sold = info.status == sold,
             }, info)
             -- A commodity's buyout comes as the price of one (it is listed by
@@ -229,19 +229,13 @@ function Own:State(kind) return self.state[kind] end
 --- so an empty list says nothing about what the player has.
 function Own:Answered(kind) return self.state[kind] == "done" and self.heard[kind] == true end
 
--- The list an armed Confirm belongs to: a Cancel is on Auctions, a bid
--- or buyout on Bids.
-local function ListOf(armed)
-    return armed.kind == "cancel" and "auctions" or "bids"
-end
-
 function Own:OnRows(kind)
     self.rows[kind] = kind == "bids" and ReadBids() or ReadAuctions()
     self.state[kind] = "done"
-    -- An armed Confirm goes only when its own list no longer holds its
-    -- auction; the other list coming in leaves it be.
+    -- An armed Confirm goes only when the player's auctions no longer hold
+    -- its auction; the bids coming in leave it be.
     local armed = self.armed
-    if armed and ListOf(armed) == kind then
+    if armed and kind == "auctions" then
         local still = false
         for _, row in ipairs(self.rows[kind]) do
             if row.auctionID == armed.auctionID then still = true end
@@ -263,7 +257,7 @@ function Own:Stale(kind)
 end
 
 --------------------------------------------------------------------------------
--- Cancel and bid
+-- Cancel
 --------------------------------------------------------------------------------
 
 function Own:CancelCost(auctionID)
@@ -283,7 +277,7 @@ function Own:Held() return ns.ConfirmHeld(self.armed) end
 function Own:Cancel(auctionID)
     if not auctionID then return false end
     local armed = self.armed
-    if armed and armed.kind == "cancel" and armed.auctionID == auctionID then
+    if armed and armed.auctionID == auctionID then
         if self:Held() then
             self:Hold()
             return false
@@ -295,33 +289,7 @@ function Own:Cancel(auctionID)
         Tell("armed")
         return true
     end
-    self.armed = { kind = "cancel", auctionID = auctionID }
-    self:Hold()
-    return true
-end
-
---- kind "bid" (with amount) or "buyout". First call arms; the second places it.
-function Own:Bid(row, kind, amount)
-    if type(row) ~= "table" or not row.auctionID then return false end
-    if kind == "buyout" then amount = row.buyout end
-    amount = tonumber(amount)
-    if not amount or amount <= 0 then return false end
-    -- A bid of the buyout or more pays the buyout, from the same button.
-    if kind == "bid" and row.buyout and amount >= row.buyout then amount = row.buyout end
-    local armed = self.armed
-    if armed and armed.kind == kind and armed.auctionID == row.auctionID and armed.amount == amount then
-        if self:Held() then
-            self:Hold()
-            return false
-        end
-        local api = Api()
-        api.PlaceBid(row.auctionID, amount)
-        ns.GateCall("NoteSend")
-        self.armed = nil
-        Tell("armed")
-        return true
-    end
-    self.armed = { kind = kind, auctionID = row.auctionID, amount = amount }
+    self.armed = { auctionID = auctionID }
     self:Hold()
     return true
 end

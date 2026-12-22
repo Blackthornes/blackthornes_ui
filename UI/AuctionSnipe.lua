@@ -1,12 +1,14 @@
 --------------------------------------------------------------------------------
 -- UI/AuctionSnipe.lua: the Snipe tab, Tradeskills' deal hunter in our
--- auction house (shown only while Tradeskills shows its Snipe tab).
+-- auction house (shown only while Tradeskills shows its Snipe tab), in the
+-- Buy and Sell look (2026-12-22).
 --
--- Left: Snipe's settings, Tradeskills' own saved keys (Spending Cap:,
--- Double Check Over:, Snipe Below:, Watch:, List: on My Lists, Snipe Sound:).
--- Right: the finds as Snipe's own list orders them, a Buy button and an x on
--- each; at the foot what was spent, how far the pass is, Start Sniping or
--- Stop, and Buy It.
+-- Left of the line down: Snipe's settings, Tradeskills' own saved keys
+-- (Spending Cap:, Double Check Over:, Snipe Below:, Watch:, List: on My
+-- Lists, Snipe Sound:). Right: the finds as Snipe's own list orders them, a
+-- Buy button and an x on each. The foot: what was spent, how far the pass is
+-- (the gold along the foot's line too), Start Sniping or Stop, and Buy It,
+-- the one bronze button, which says what the deal waiting comes to.
 --
 -- Snipe searches and buys (Read/Tradeskills.lua); this file only draws it.
 -- The list holds still while the mouse is on it, as the drawer's does, so a
@@ -24,15 +26,21 @@ local S = Theme.S
 local function TS() return ns.Read and ns.Read.Tradeskills end
 local function Window() return ns.AuctionWindow end
 
-local PANE_LEFT, PANE_WIDTH = S(14), S(760)
+-- Where things sit, in the mockup's pixels from the window's top left (the
+-- foot from its foot), as on Buy and Sell.
+local SPLIT = S(780)            -- the line down between the settings and the finds
+local PANE_LEFT, PANE_TOP, PANE_WIDTH = S(6), S(104), S(760)
 local PAD = S(28)
-local LIST_LEFT = S(800)
-local RIGHT = S(2866)
-local TOP = S(90)
-local BOTTOM = S(1110)
-local FOOT = S(96)
+local LIST_LEFT, RIGHT, LIST_TOP = S(800), S(2860), S(106)
+local WORDS_LEFT = S(814)       -- what was spent, and the pass under it
+local WORDS_STEP = S(17)        -- each this far from the foot's middle
+local WORDS_GAP = S(40)
+local FOOT_GAP = S(4)           -- between the rows and the foot's line
+local PASS = S(6)               -- the pass line's thickness
 local BUTTON = S(52)
+local BUTTON_GAP = S(14)
 local GAP = S(26)
+local WATCH_WASH = 0.16         -- the gold over the picked Watch: choice
 
 local function ItemInfo(itemID)
     local name, link, quality = ns.ItemInfo(itemID)
@@ -87,6 +95,8 @@ end
 -- Rows
 --------------------------------------------------------------------------------
 
+Snipe.trim = {}     -- coin columns left off at the right of each money column
+
 local function MakeRow(row)
     local ts = TS()
     local ignore = Glass.Button(row, "x",
@@ -118,20 +128,25 @@ local function MakeRow(row)
     detail:SetPoint("RIGHT", row.cells.name, "RIGHT", 0, -Z.rowTwoStep)
     detail:SetJustifyH("LEFT")
     row.detail = detail
+    local NewCoins = ns.AuctionSell.NewCoins
+    row.worthCoins, row.priceCoins, row.dealCoins = NewCoins(row), NewCoins(row), NewCoins(row)
 end
 
 local function FillRow(row, find)
     local ts = TS()
     local name, quality, icon = ItemInfo(find.itemID)
     row.icon:SetTexture(icon)
+    row.iconEdge:SetQuality(quality)
     row.cells.name:SetText(name or ts:Words("that item"))
     row.cells.name:SetTextColor(QualityColor(quality))
 
-    local badge, busy = ts:SnipeBadge(find)
-    row.cells.average:SetText(busy and "" or (Glass.Coins(find.worth) or ""))
-    row.cells.price:SetText(busy and "" or (Glass.Coins(find.price) or ""))
-    row.cells.deal:SetText(badge)
-    row.cells.deal:SetTextColor(Theme.Unpack(busy and "accentHi" or "good"))
+    local CoinsIn, trim = ns.AuctionSell.CoinsIn, Snipe.trim
+    CoinsIn(row.worthCoins, row.cells.average, find.worth, trim.worth)
+    CoinsIn(row.priceCoins, row.cells.price, find.price, trim.price)
+    local deal, profit = ts:SnipeDeal(find)
+    CoinsIn(row.dealCoins, row.cells.deal, profit, trim.profit, "good")
+    row.cells.deal:SetText(deal)
+    row.cells.deal:SetTextColor(Theme.Unpack("good"))
 
     local qty = ts:SnipeQuantity(find)
     if find.fromScan then
@@ -144,7 +159,6 @@ local function FillRow(row, find)
     local text, can = ts:SnipeRowState(find)
     row.buy:SetLabel(text)
     row.buy:SetEnabled(can)
-    row.buy:SetStyle(busy and "picked" or "plain")
     row.ignore:SetShown(find.kind ~= "lists")
     Snipe:DressHold(row)
 end
@@ -182,6 +196,28 @@ end
 -- Building
 --------------------------------------------------------------------------------
 
+--- The gold over the picked Watch: choice: a faint wash and a left edge,
+--- as on a picked row, so the bronze is Buy It's alone.
+local function DressWatch(button, picked)
+    if picked and not button.wash then
+        local wash = button:CreateTexture(nil, "ARTWORK", nil, 7)
+        Glass.Fill(wash, "accent")
+        wash:SetAlpha(WATCH_WASH)
+        wash:SetAllPoints(button)
+        local edge = button:CreateTexture(nil, "OVERLAY")
+        Glass.Vertical(edge, "pickedEdgeTop", "pickedEdgeBottom")
+        edge:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
+        edge:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
+        edge:SetWidth(S(5))
+        button.wash, button.washEdge = wash, edge
+    end
+    if button.wash then
+        button.wash:SetShown(picked)
+        button.washEdge:SetShown(picked)
+    end
+    button:SetStyle(picked and "chosen" or "plain", button.lit)
+end
+
 local function Label(parent, text)
     local label = Glass.Text(parent, Z.fontRow, "label")
     label:SetJustifyH("LEFT")
@@ -193,9 +229,9 @@ end
 
 function Snipe:BuildPane(page)
     local ts = TS()
-    local pane = Glass.Pane(page)
-    pane:SetPoint("TOPLEFT", page, "TOPLEFT", PANE_LEFT, -TOP)
-    pane:SetSize(PANE_WIDTH, BOTTOM - TOP)
+    local pane = CreateFrame("Frame", nil, page)
+    pane:SetPoint("TOPLEFT", page, "TOPLEFT", PANE_LEFT, -PANE_TOP)
+    pane:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", PANE_LEFT + PANE_WIDTH, ns.AuctionSell.FOOT_LINE + FOOT_GAP)
     self.pane = pane
 
     -- Spending Cap:
@@ -233,7 +269,7 @@ function Snipe:BuildPane(page)
     sign:SetText(ts:Words("% of worth"))
     self.sign = sign
 
-    -- Watch: four picked buttons, two to a line.
+    -- Watch: four choices, two to a line.
     local watchLabel = Label(pane, ts:Words("Watch:"))
     watchLabel:SetPoint("TOPLEFT", pct, "BOTTOMLEFT", 0, -GAP)
     local half = math.floor((PANE_WIDTH - 2 * PAD - S(12)) / 2)
@@ -280,7 +316,7 @@ function Snipe:BuildPane(page)
         end,
     })
     picker:SetPoint("TOPLEFT", listLabel, "BOTTOMLEFT", -S(10), -S(10))
-    picker:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -PAD + S(10), PAD)
+    picker:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -PAD + S(10), 0)
     picker:SetPicked(function(option) return option.value == Snipe.listPick end)
     self.picker = picker
     self.lastWatch = lastWatch
@@ -289,10 +325,14 @@ end
 function Snipe:Build(page)
     self.page = page
     local ts = TS()
+    local Sell = ns.AuctionSell
+    local k = Sell.STRIP
+    Sell.NewLines(page, SPLIT)
     self:BuildPane(page)
 
     local finds = Glass.List(page, {
         icon = true,
+        headingAtName = true,
         iconSize = Z.iconTwo,
         rowHeight = Z.rowTwo,
         columns = {
@@ -315,18 +355,16 @@ function Snipe:Build(page)
         onEnter = RowEnter,
         onLeave = RowLeave,
     })
-    finds:SetPoint("TOPLEFT", page, "TOPLEFT", LIST_LEFT, -TOP)
-    finds:SetSize(RIGHT - LIST_LEFT, BOTTOM - TOP - FOOT)
+    finds:SetPoint("TOPLEFT", page, "TOPLEFT", LIST_LEFT, -LIST_TOP)
+    finds:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", RIGHT, Sell.FOOT_LINE + FOOT_GAP)
+    Sell.CenterEmpty(finds, page, LIST_LEFT, RIGHT)
     finds.OnSort = function(key) TS():SnipeSortBy(key) end
-    finds:SetPicked(function(find)
-        local _, busy = TS():SnipeBadge(find)
-        return busy
-    end)
+    finds:SetPicked(function(find) return TS():SnipeBusy(find) end)
     self.finds = finds
 
     -- "3 new" while the list holds still; a click lets it go.
     local newer = Glass.Button(page, "", { height = S(40), size = Z.fontSmall })
-    newer:SetPoint("TOPRIGHT", page, "TOPLEFT", RIGHT - S(18), -(TOP + S(5)))
+    newer:SetPoint("TOPRIGHT", page, "TOPLEFT", RIGHT - S(18), -(LIST_TOP + S(5)))
     newer:SetScript("OnClick", function()
         TS():SnipeHold(false)
         Snipe:Draw()
@@ -334,46 +372,40 @@ function Snipe:Build(page)
     newer:Hide()
     self.newer = newer
 
-    -- The foot: Buy It (the one bold button), Start Sniping or Stop, then
-    -- what was spent and how far the pass is.
-    local buyTop = Glass.Button(page, ts:Words("Buy It"), { main = true, height = S(60) })
-    buyTop:SetPoint("BOTTOMRIGHT", page, "TOPLEFT", RIGHT, -BOTTOM)
+    -- The foot: Buy It, Start Sniping or Stop, then what was spent with the
+    -- pass under it.
+    local buyTop = Glass.Button(page, ts:Words("Buy It"), { main = true, height = k.POST_HEIGHT })
+    buyTop:SetPoint("RIGHT", page, "BOTTOMLEFT", RIGHT - k.STRIP_PAD, Sell.MIDDLE)
     buyTop:SetScript("OnClick", function()
         TS():SnipeBuyTop()
         Snipe:Draw()
     end)
     self.buyTop = buyTop
-    local go = Glass.Button(page, ts:Words("Start Sniping"), { height = S(60) })
-    go:SetPoint("RIGHT", buyTop, "LEFT", -S(14), 0)
+    local go = Glass.Button(page, ts:Words("Start Sniping"), { height = k.MAX_HEIGHT })
+    go:SetPoint("RIGHT", buyTop, "LEFT", -BUTTON_GAP, 0)
     go:SetScript("OnClick", function()
         TS():SnipeToggle()
         Snipe:Draw()
     end)
     self.go = go
 
-    -- What was spent beside the buttons, with the pass line under it.
     local summary = Glass.Text(page, Z.fontRow, "text")
     summary:SetJustifyH("LEFT")
-    summary:SetWidth(RIGHT - LIST_LEFT - S(18) - S(760))
     self.summary = summary
     local pass = Glass.Text(page, Z.fontSmall, "muted")
-    pass:SetPoint("TOPLEFT", page, "TOPLEFT", LIST_LEFT + S(18), -(BOTTOM - S(28)))
-    pass:SetWidth(RIGHT - LIST_LEFT - S(18) - S(760))
+    pass:SetPoint("LEFT", page, "BOTTOMLEFT", WORDS_LEFT, Sell.MIDDLE - WORDS_STEP)
     pass:SetJustifyH("LEFT")
     self.pass = pass
-    -- The pass as a thin line along the list's foot.
-    local track = page:CreateTexture(nil, "ARTWORK")
-    Glass.Fill(track, "input")
-    track:SetHeight(S(4))
-    track:SetPoint("TOPLEFT", finds, "BOTTOMLEFT", S(18), -S(4))
-    track:SetPoint("TOPRIGHT", finds, "BOTTOMRIGHT", -S(18), -S(4))
-    track:Hide()
-    local fill = page:CreateTexture(nil, "OVERLAY")
-    Glass.Fill(fill, "accent")
-    fill:SetHeight(S(4))
-    fill:SetPoint("TOPLEFT", track, "TOPLEFT", 0, 0)
+    -- How far the pass is, in gold over the foot's line.
+    local fill = CreateFrame("Frame", nil, page)
+    fill:SetFrameLevel((page:GetFrameLevel() or 1) + 10)
+    local gold = fill:CreateTexture(nil, "ARTWORK")
+    gold:SetAllPoints(fill)
+    Glass.Fill(gold, "accent")
+    fill:SetHeight(PASS)
+    fill:SetPoint("TOPLEFT", page, "BOTTOMLEFT", LIST_LEFT, Sell.FOOT_LINE + S(1))
     fill:Hide()
-    self.track, self.fill = track, fill
+    self.fill = fill
 
     -- Times a material's price: runs only while one is held for a click.
     local timer = CreateFrame("Frame", nil, page)
@@ -401,7 +433,8 @@ function Snipe:DressHold(only)
     local on = false
     for _, row in ipairs(finds.rows or {}) do
         if not only or row == only then
-            if share and row:IsShown() and row.data == find then
+            -- A row being filled (`only`) shows right after.
+            if share and (only or row:IsShown()) and row.data == find then
                 local width = (row.buy:GetWidth() or 0) - S(12)
                 row.hold:SetWidth(math.max(1, width * share))
                 row.hold:Show()
@@ -428,7 +461,7 @@ function Snipe:DrawPane()
     Lock(self.cap.boxes, running)
     Lock({ self.pct }, running or watch == "vendor")
     self.sign:SetAlpha((running or watch == "vendor") and 0.5 or 1)
-    for _, button in ipairs(self.watchButtons) do button:SetPicked(button.value == watch) end
+    for _, button in ipairs(self.watchButtons) do DressWatch(button, button.value == watch) end
     local listing = watch == "lists"
     self.listLabel:SetShown(listing)
     self.picker:SetShown(listing)
@@ -465,18 +498,17 @@ function Snipe:DrawFoot()
     self.summary:SetText(summary)
     self.pass:SetText(line or "")
     self.summary:ClearAllPoints()
-    if line then
-        self.summary:SetPoint("BOTTOMLEFT", self.page, "TOPLEFT", LIST_LEFT + S(18), -(BOTTOM - S(34)))
-    else
-        self.summary:SetPoint("LEFT", self.page, "TOPLEFT", LIST_LEFT + S(18), -(BOTTOM - S(30)))
-    end
+    self.summary:SetPoint("LEFT", self.page, "BOTTOMLEFT", WORDS_LEFT,
+        ns.AuctionSell.MIDDLE + (line and WORDS_STEP or 0))
+    -- Up to Start Sniping, wherever Buy It's words put it.
+    local room = RIGHT - ns.AuctionSell.STRIP.STRIP_PAD - (self.buyTop:GetWidth() or 0) - BUTTON_GAP
+        - (self.go:GetWidth() or 0) - WORDS_GAP - WORDS_LEFT
+    self.summary:SetWidth(math.max(1, room))
+    self.pass:SetWidth(math.max(1, room))
     local checked, total = ts:SnipeProgress()
-    self.track:SetShown(checked ~= nil)
     self.fill:SetShown(checked ~= nil and checked > 0)
     if checked and checked > 0 then
-        local width = self.track:GetWidth() or 0
-        if width <= 0 then width = RIGHT - LIST_LEFT - S(36) end
-        self.fill:SetWidth(math.max(1, width * checked / total))
+        self.fill:SetWidth(math.max(1, (RIGHT - LIST_LEFT) * math.min(1, checked / total)))
     end
 end
 
@@ -487,6 +519,9 @@ function Snipe:Draw()
     self:DrawHeadings()
 
     local rows = ts:SnipeFinds()
+    local CoinTrim, trim = ns.AuctionSell.CoinTrim, self.trim
+    trim.worth, trim.price = CoinTrim(rows, "worth"), CoinTrim(rows, "price")
+    trim.profit = CoinTrim(rows, function(find) return (select(2, ts:SnipeDeal(find))) end)
     self.finds:SetData(rows)
     self.finds:SetEmpty(#rows == 0 and ts:SnipeEmpty() or nil)
     local waiting = ts:SnipeHeld() and ts:SnipeNewCount() or 0
@@ -496,6 +531,7 @@ function Snipe:Draw()
     self.go:SetLabel(ts:Words(ts:SnipeRunning() and "Stop" or "Start Sniping"))
     local label, can = ts:SnipeTop()
     self.buyTop:SetLabel(label)
+    self.buyTop:SetWidth(math.max(ns.AuctionSell.STRIP.POST_WIDTH, self.buyTop:GetWidth() or 0))
     self.buyTop:SetEnabled(can)
     self:DrawFoot()
 end

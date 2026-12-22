@@ -219,11 +219,11 @@ env.Fire("BIDS_UPDATED")
 env.RunTimers(0.2)
 local bids = OwnUI.tabs.bids
 Click(bids.list.rows[1])
-Twice("Bids, Buy Now", bids.buyout, "Buy Now", Placed)
+Twice("Bids, Buy Now", Pane.buyoutButton, "Buy Now", Placed)
 suite.check("Bids: for the buyout", fake.Called("PlaceBid")[2] == 250000)
-Twice("Bids, Bid", bids.bid, "Bid", Placed)
+Twice("Bids, Bid", Pane.bidButton, "Bid", Placed)
 suite.check("Bids: for the bid", fake.Called("PlaceBid")[2] == 9500)
-Over("Bids", bids.bid, bids.buyout, bids.money, function() OwnUI:Draw("bids") end)
+Over("Bids", Pane.bidButton, Pane.buyoutButton, Pane.bidMoney, function() OwnUI:Draw("bids") end)
 
 Window:SelectTab("auctions")
 env.RunTimers(2.5)
@@ -246,6 +246,7 @@ suite.check("leaving the tab lets go", Own.armed == nil and Label(auctions.cance
 --------------------------------------------------------------------------------
 
 Window:SelectTab("lists")
+env.Layout()
 local function Listed() return #tsfake.lists end
 Click(Lists.picker.rows[2])
 suite.check("Tailoring is open", env.Plain(Lists.title._text) == "Tailoring")

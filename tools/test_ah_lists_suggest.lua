@@ -29,6 +29,7 @@ function tip:SetItemByID(id) self._item = id end
 
 fake.Open()
 Window:SelectTab("lists")
+env.Layout()
 Click(Lists.picker.rows[2])
 local box = Lists.addBox
 suite.check("your list shows with Add Item:", Text(Lists.title) == "Mining" and box:IsShown())
@@ -185,7 +186,7 @@ suite.check("nothing found, nothing shows", not pop:IsShown())
 Type("copper")
 env.RunTimers(0.2)
 Click(Lists.picker.rows[1])
-suite.check("on the queue's list, no box and no names", not box:IsShown() and not pop:IsShown())
+suite.check("on the queue's list, no box and no names", not box:IsVisible() and not pop:IsShown())
 Click(Lists.picker.rows[2])
 Type("copper")
 env.RunTimers(0.2)

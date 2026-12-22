@@ -1324,7 +1324,7 @@ end
 function TS:HasAuctions()
     return self:Present()
         and type(Read.Field(G, "MyAuctions.Rows")) == "function"
-        and type(Read.Field(G, "AuctionsView.DetailTexts")) == "function"
+        and type(Read.Field(G, "AuctionsView.BadgeText")) == "function"
 end
 
 --- Tradeskills' rows for your auctions (undercut first, then the cheapest,
@@ -1336,11 +1336,50 @@ function TS:AuctionRows()
     return rows, type(summary) == "table" and summary or nil
 end
 
---- The row's line under its name: "20 @ 3s 48c  cheapest 3s 40c  8c under".
-function TS:AuctionDetail(row)
-    local texts = Plain("AuctionsView.DetailTexts", row)
-    if type(texts) == "table" and type(texts[1]) == "string" then return texts[1] end
-    return nil
+--- Where a cheapest auction stands in line ("First in line", "2 ahead of
+--- you", "40 more at your price"), or nil when no search has said.
+function TS:AuctionPlace(row)
+    if row.state ~= "cheapest" then return nil end
+    local text = Plain("AuctionsView.PlaceText", row)
+    return type(text) == "string" and text or nil
+end
+
+--- For an undercut auction: "10c under". Nil for any other.
+function TS:AuctionUnder(row)
+    if row.state ~= "undercut" or not row.gap then return nil end
+    return self:Format("%s under", Glass.Coins(row.gap) or "")
+end
+
+--- `n` units of others at your price ("60 more at your price").
+function TS:AtYourPrice(n) return self:Format("%d more at your price", n) end
+
+--- For an auction no scan can judge: how old the item's last one is.
+function TS:AuctionScanned(row)
+    if row.state ~= "unknown" then return nil end
+    local age = Read.Number(Read.Call(G, "Prices.GetAge", row.itemID))
+    local ago = age and Plain("Util.FormatAgeAgo", age)
+    if type(ago) == "string" then return self:Format("Scanned %s", ago) end
+    return Words("Never scanned")
+end
+
+--- The whole name of the character an auction is on.
+function TS:AuctionWho(row)
+    local name = Read.Call(G, "Recipes.GetCharacterName", row.who)
+    return type(name) == "string" and name or tostring(row.who or "")
+end
+
+--- How long an auction has left, in Tradeskills' short words ("7h").
+function TS:AuctionLeft(row)
+    local left = Read.Number(row.left)
+    -- Under a minute FormatAge says "just now", which is for the past.
+    local text = left and Plain("Util.FormatAge", math.max(60, left))
+    return type(text) == "string" and text or nil
+end
+
+--- The auction undercut the most, the one Cancel Next takes; or nil.
+function TS:NextUndercut(rows)
+    local row = Read.Call(G, "MyAuctions.NextUndercut", rows)
+    return type(row) == "table" and row or nil
 end
 
 --- The row's state at its right end ("Cheapest", "Overcut", "Cancelling",
@@ -1696,9 +1735,22 @@ end
 
 function TS:SnipeBuyTop() Read.Call(G, "SnipeView.BuyTop") end
 
---- A row's own Buy button: its words, whether it can be clicked; the click.
+local function Pending(find)
+    local snipe = Read.Field(G, "Snipe")
+    local pending = type(snipe) == "table" and snipe.pending or nil
+    if type(pending) ~= "table" or pending.find ~= find then return nil, snipe end
+    return pending, snipe
+end
+
+--- What a row's own Buy button says, and whether it can be clicked. A deal
+--- Snipe readied by itself says Buy, not "Buy 20 for 42s": what it comes to
+--- is on the big button at the foot. After the player's own click the button
+--- keeps the total, as the next click pays it.
 function TS:SnipeRowState(find)
     local text, can = Plain("SnipeView.RowBuyState", find)
+    local pending, snipe = Pending(find)
+    if pending and pending.auto and can == true and snipe.armed ~= pending
+        and (pending.phase == "quoted" or pending.phase == "planned") then text = nil end
     return text or Words("Buy"), can == true
 end
 
@@ -1709,34 +1761,18 @@ function TS:SnipeIgnore(find)
     if type(find) == "table" and find.kind ~= "lists" then Read.Call(G, "Snipe.Ignore", find) end
 end
 
-local function Pending(find)
-    local snipe = Read.Field(G, "Snipe")
-    local pending = type(snipe) == "table" and snipe.pending or nil
-    if type(pending) ~= "table" or pending.find ~= find then return nil, snipe end
-    return pending, snipe
+--- Is Snipe asking about or paying for this find now?
+function TS:SnipeBusy(find)
+    return type(find) == "table" and Pending(find) ~= nil
 end
 
---- The row's last cell, as the drawer's row shows it: how far under, a
---- vendor's profit, or where its buy stands (Confirm, Pay 1g, Ready).
---- Returns text and whether it stands for a buy under way.
-function TS:SnipeBadge(find)
-    if type(find) ~= "table" then return "", false end
-    local pending, snipe = Pending(find)
-    if pending then
-        if pending.auto and snipe.armed ~= pending then
-            if pending.phase == "quoted" or pending.phase == "planned" then return Words("Ready"), true end
-        else
-            if snipe.armed == pending then return Words("Confirm"), true end
-            if pending.phase == "quoted" or pending.phase == "planned" then
-                return self:Format("Pay %s", Money(pending.total or pending.expected)), true
-            end
-            if pending.phase == "expired" then return Words("Check Price Again"), true end
-            return Words("Asking"), true
-        end
-    end
-    if find.kind == "vendor" then return Money(Plain("Snipe.Profit", find)), false end
+--- The row's last cell: how far under average, or on Below Vendor the
+--- profit in copper (the second value).
+function TS:SnipeDeal(find)
+    if type(find) ~= "table" then return "" end
+    if find.kind == "vendor" then return "", Read.Number(Plain("Snipe.Profit", find)) end
     local deal = Read.Number(Plain("Snipe.Deal", find.price, find.worth)) or 0
-    return self:Format("%d%% under", deal), false
+    return self:Format("%d%% under", deal)
 end
 
 --- "x20" or "3 left" under the item's name, or "".
@@ -1764,9 +1800,14 @@ function TS:SnipeEmpty()
     return Read.Call(G, "SnipeView.EmptyText") or ""
 end
 
---- "Spent: 1g of 5g", and the pass line under it while it runs.
+--- "Spent: 1g of 5g" with our coins (or what to set first), and the pass
+--- line under it while it runs.
 function TS:SnipeSummary()
     local text = Read.Call(G, "SnipeView.Summary") or ""
+    local spent, cap = Read.Number(Read.Call(G, "Snipe.Spent")), self:SnipeCap()
+    if spent and (cap > 0 or self:SnipeRunning()) then
+        text = self:Format("Spent: %1$s of %2$s", MoneyWords(spent), MoneyWords(cap))
+    end
     local line = Plain("SnipeView.ProgressText")
     return text, line
 end
@@ -1915,7 +1956,7 @@ end
 --- The line under the list: what is left to buy, or what to do next.
 function TS:FavorNote(steps, left)
     if #steps > 0 and left == 0 then return Words("All bought. Fill the crates and take them to the Supply Officer.") end
-    if left > 0 then return self:Format("%d left for your goal. One click buys one listing.", left) end
+    if left > 0 then return L["%d left for your goal."]:format(left) end
     return ""
 end
 

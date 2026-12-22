@@ -335,41 +335,6 @@ scenes["ah-lists-sets"] = {
     end,
 }
 
--- The Auctions and Bids tabs have no mockup of their own: they are drawn
--- over mockup 11's world, beside its Buy tab, to keep one look.
-local function OwnScene(kind)
-    return {
-        mockup = "11-glass-gold-ah-buy.png",
-        crop = { 0, 60, 2930, 1270 },
-        clear = { WINDOW },
-        build = function(env)
-            local ns, fake = Load(env)
-            _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
-            local function Key(i) return C_AuctionHouse.MakeItemKey(9000 + i) end
-            fake.owned = {
-                { auctionID = 1, itemKey = Key(7), status = 1, quantity = 1, timeLeft = 3, buyoutAmount = 21000 },
-                { auctionID = 2, itemKey = Key(15), status = 0, quantity = 20, timeLeft = 3, buyoutAmount = 6960 },
-                { auctionID = 3, itemKey = Key(13), status = 0, quantity = 40, timeLeft = 2, buyoutAmount = 11200 },
-                { auctionID = 4, itemKey = Key(16), status = 0, quantity = 1, timeLeft = 1, bidAmount = 3100, buyoutAmount = 3700 },
-                { auctionID = 5, itemKey = Key(4), status = 0, quantity = 6, timeLeft = 0, buyoutAmount = 360 },
-            }
-            fake.bids = {
-                { auctionID = 11, itemKey = Key(9), minBid = 2100, bidAmount = 2000, buyoutAmount = 2600, timeLeft = 2, bidder = "Player-1-0002" },
-                { auctionID = 12, itemKey = Key(17), minBid = 3300, bidAmount = 3150, buyoutAmount = 3940, timeLeft = 3, bidder = "Player-1-0001" },
-                { auctionID = 13, itemKey = Key(5), minBid = 105, bidAmount = 100, timeLeft = 1, bidder = "Player-1-0001" },
-            }
-            local Window, OwnUI = ns.AuctionWindow, ns.AuctionOwnTabs
-            Window:SelectTab(kind)
-            env.RunTimers(2)
-            env.Fire(kind == "bids" and "BIDS_UPDATED" or "OWNED_AUCTIONS_UPDATED")
-            env.RunTimers(0.1)
-            local tab = OwnUI.tabs[kind]
-            local row = tab.list.rows[kind == "bids" and 1 or 2]
-            row:GetScript("OnClick")(row, "LeftButton")
-            env.RunTimers(0.1)
-        end,
-    }
-end
 -- Tradeskills' shopping lists on the Lists tab (over mockup 11's world).
 scenes["ah-lists"] = {
     mockup = "11-glass-gold-ah-buy.png",
@@ -436,47 +401,6 @@ scenes["ah-lists-suggest"] = {
     end,
 }
 
--- Tradeskills' view of your auctions on the Auctions tab.
-scenes["ah-tsauctions"] = {
-    mockup = "11-glass-gold-ah-buy.png",
-    crop = { 0, 60, 2930, 1270 },
-    clear = { WINDOW },
-    build = function(env)
-        local ns, fake, tsfake = Load(env, function(ts, tsfake)
-            tsfake.auctionRows = {
-                { auctionID = 3, mine = true, itemID = 9013, quantity = 40, unit = 280, state = "undercut", rival = 270, gap = 10 },
-                { auctionID = 2, mine = true, itemID = 9015, quantity = 20, unit = 348, state = "cheapest" },
-                { auctionID = 4, mine = true, itemID = 9016, quantity = 1, unit = 3700, state = "unknown" },
-                { alt = true, who = "Brannoc", itemID = 9007, quantity = 1, unit = 19500, state = "unknown" },
-            }
-            ts.AuctionsView.DetailTexts = function(row)
-                local texts = {
-                    [3] = "40 @ 2s 80c   cheapest 2s 70c   10c under   ends in 7h",
-                    [2] = "20 @ 3s 48c   next 3s 49c   First in line   ends in 20h",
-                    [4] = "1 @ 37s   scanned 2h ago   ends in 1h",
-                }
-                return { row.alt and "Brannoc   1 @ 1g 95s" or texts[row.auctionID] or "" }
-            end
-        end)
-        _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
-        local function Key(i) return C_AuctionHouse.MakeItemKey(9000 + i) end
-        fake.owned = {
-            { auctionID = 1, itemKey = Key(7), status = 1, quantity = 1, timeLeft = 3, buyoutAmount = 21000 },
-            { auctionID = 2, itemKey = Key(15), status = 0, quantity = 20, timeLeft = 3, buyoutAmount = 6960 },
-            { auctionID = 3, itemKey = Key(13), status = 0, quantity = 40, timeLeft = 2, buyoutAmount = 11200 },
-            { auctionID = 4, itemKey = Key(16), status = 0, quantity = 1, timeLeft = 1, bidAmount = 3100, buyoutAmount = 3700 },
-        }
-        local Window, OwnUI = ns.AuctionWindow, ns.AuctionOwnTabs
-        Window:SelectTab("auctions")
-        env.RunTimers(2)
-        env.Fire("OWNED_AUCTIONS_UPDATED")
-        env.RunTimers(0.2)
-        local row = OwnUI.tabs.auctions.list.rows[2]
-        row:GetScript("OnClick")(row, "LeftButton")
-        env.RunTimers(0.1)
-    end,
-}
-
 -- Tradeskills' Snipe on the Snipe tab, running, one buy waiting for a click.
 scenes["ah-snipe"] = {
     mockup = "11-glass-gold-ah-buy.png",
@@ -496,7 +420,7 @@ scenes["ah-snipe"] = {
                 { itemID = 9012, price = 168, worth = 240, qty = 10, kind = "priced" },
                 { itemID = 9017, price = 260, worth = 394, qty = 1, kind = "priced" },
             }
-            snipe.pending = { find = snipe.finds[1], phase = "quoted", total = 4200, count = 20 }
+            snipe.pending = { find = snipe.finds[1], phase = "quoted", total = 4200, count = 20, auto = true }
             tsfake.holdShare = 0.6
             view.RowBuyState = function(find)
                 if snipe.pending.find == find then return "Buy 20 for 42s", true end
@@ -557,6 +481,135 @@ scenes["ah-favors"] = {
         env.RunTimers(0.3)
     end,
 }
+
+-- Lists, Snipe and Favors with German or Russian words (Tradeskills' own,
+-- tools/fake_ts_words.lua), long names, long lists, big money, nothing on
+-- them, and a list being named or copied.
+local TabWords = dofile(lfs_cwd .. "/tools/fake_ts_words.lua")
+local LONG_NAMES = {
+    [9015] = { deDE = "Zauberrolle: Waffe - Schwacher Wildtiertöter", ruRU = "Наголенники из грубой клепаной кожи" },
+    [9008] = { deDE = "Pläne: Runenverzierte Kupferbrustplatte", ruRU = "Чертеж: рунная медная кираса" },
+}
+
+local function TabScene(tab, opts, build)
+    return {
+        mockup = "11-glass-gold-ah-buy.png",
+        crop = { 0, 60, 2930, 1270 },
+        clear = { WINDOW },
+        build = function(env)
+            env.money = opts.money or 1246018
+            local ns, fake, tsfake = Load(env, function(ts, tsfake, fake)
+                if opts.locale then ts.L = tsfake.Words(TabWords[opts.locale]) end
+                for id, names in pairs(LONG_NAMES) do
+                    if names[opts.locale or ""] then fake.info[id].name = names[opts.locale] end
+                end
+                build(ts, tsfake, ts.L)
+            end, opts.locale)
+            ns.AuctionWindow:SelectTab(tab)
+            env.RunTimers(0.3)
+            if opts.after then opts.after(env, ns, tsfake) end
+        end,
+    }
+end
+
+local function OwnList(count)
+    return function(ts, tsfake)
+        tsfake.unit, tsfake.have = {}, { [9013] = 1200 }
+        local items = {}
+        for i = 1, count do
+            local id = 9001 + (i * 7) % 18
+            tsfake.unit[id] = 349 + i * 61137
+            items[i] = { id = id, want = i * 5 }
+        end
+        tsfake.unit[9014] = nil
+        tsfake.queueLines = {}
+        tsfake.lists = { { name = "Blacksmithing to 125", id = 1, items = items } }
+        for i = 2, count do tsfake.lists[i] = { name = "Bombs for raid night " .. i, id = i, items = {} } end
+    end
+end
+
+local function PickList(index, thenDo)
+    return function(env, ns)
+        local Lists = ns.AuctionLists
+        local row = Lists.picker.rows[index]
+        row:GetScript("OnClick")(row, "LeftButton")
+        env.RunTimers(0.2)
+        if thenDo then thenDo(Lists, env) end
+        env.RunTimers(0.2)
+    end
+end
+
+scenes["ah-lists-de"] = TabScene("lists", { locale = "deDE", money = 1234567890,
+    after = PickList(2, function(Lists) Lists:Delete() end) }, OwnList(30))
+scenes["ah-lists-ru"] = TabScene("lists", { locale = "ruRU", after = PickList(2) }, OwnList(6))
+scenes["ah-lists-copy-ru"] = TabScene("lists", { locale = "ruRU",
+    after = PickList(2, function(Lists) Lists:StartNaming("copy") end) }, OwnList(6))
+scenes["ah-lists-new"] = TabScene("lists", {
+    after = PickList(2, function(Lists) Lists:StartNaming("new") end) }, OwnList(6))
+scenes["ah-lists-empty"] = TabScene("lists", { after = PickList(2) }, function(ts, tsfake)
+    tsfake.queueLines, tsfake.lists = {}, { { name = "Blacksmithing to 125", id = 1, items = {} } }
+end)
+scenes["ah-lists-sets-ru"] = TabScene("lists", { locale = "ruRU", after = function(env, ns)
+    PickList(2)(env, ns)
+    _G.BlackthornesTS.ListSets.run = { key = 1, phase = "ready", sets = 1200, total = 123456789, rows = {
+        { itemID = 9015, buy = 3600, cost = 12345600, quote = 12564, state = "got" },
+        { itemID = 9013, buy = 2400, cost = 98765432, state = "quoted", quote = 6024 },
+        { itemID = 9012, buy = 12, cost = 2880, state = "todo" },
+        { itemID = 9014, buy = 9, cost = 2844, state = "todo", short = true },
+    } }
+    ns.AuctionLists:Draw()
+end }, OwnList(6))
+
+-- Snipe running on Below Vendor or My Lists, a long name waiting for its click.
+local function SnipeRun(opts)
+    return function(ts, tsfake, words)
+        local snipe, view = ts.Snipe, ts.SnipeView
+        snipe.running, snipe.spent = opts.running ~= false, 1234567
+        tsfake.config.snipeCap, tsfake.config.snipeConfirmOver = 123456789, 20000
+        tsfake.config.snipeWatch = opts.watch
+        tsfake.pass = { 1012, 1240 }
+        tsfake.lists = {}
+        for i = 1, opts.lists or 0 do tsfake.lists[i] = { name = "Bombs for raid night " .. i, id = i, items = {} } end
+        for i = 1, opts.finds or 0 do
+            snipe.finds[i] = { itemID = 9001 + (i * 7) % 18, price = 98 * i * i * i * 77, worth = 197 * i * i * i * 77,
+                qty = i % 3 == 0 and 1 or 20, left = i % 4 == 0 and 3 or nil, fromScan = i % 5 == 0,
+                kind = opts.watch or "priced" }
+        end
+        if (opts.finds or 0) > 0 then
+            snipe.finds[2].itemID = 9015
+            snipe.pending = { find = snipe.finds[2], phase = "quoted", total = 4200, count = 20, auto = true }
+            view.BuyState = function() return opts.top, true end
+            tsfake.holdShare = 0.6
+        end
+        view.ProgressText = function()
+            return snipe.running and words["Checked %d of %d. A full pass takes about %s."]:format(1012, 1240, "3m") or nil
+        end
+        view.EmptyText = function() return words["Nothing to snipe yet. Scan the auction house first."] end
+    end
+end
+
+scenes["ah-snipe-de"] = TabScene("snipe", { locale = "deDE", money = 1234567890 }, SnipeRun({ watch = "vendor", finds = 14,
+    top = "Zauberrolle: Waffe - Schwacher Wildtiertöter x20 für 1234g 56s 78c kaufen" }))
+scenes["ah-snipe-lists-ru"] = TabScene("snipe", { locale = "ruRU" }, SnipeRun({ watch = "lists", lists = 12, finds = 3,
+    top = "Купить Наголенники из грубой клепаной кожи x20 за 1234g 56s 78c" }))
+scenes["ah-snipe-empty-ru"] = TabScene("snipe", { locale = "ruRU" }, SnipeRun({ running = false }))
+
+local function FavorGoal(opts)
+    return function(ts, tsfake)
+        tsfake.favorPlan = { goal = 40, have = opts.done and 40 or 12, gold = 32412345, reached = opts.reached }
+        tsfake.favorSteps = {}
+        for i = 1, opts.steps do
+            local crate = i % 2 == 1
+            tsfake.favorSteps[i] = { itemID = crate and 9008 or 9015, count = crate and 1 or 20,
+                price = i % 5 == 0 and 0 or 1234 * i * i * i, done = opts.done or i < 3, crate = crate }
+        end
+        tsfake.favorLeft = opts.done and 0 or opts.steps
+    end
+end
+
+scenes["ah-favors-de"] = TabScene("favors", { locale = "deDE", money = 1234567890 }, FavorGoal({ steps = 26 }))
+scenes["ah-favors-done-ru"] = TabScene("favors", { locale = "ruRU" }, FavorGoal({ steps = 6, done = true }))
+scenes["ah-favors-empty"] = TabScene("favors", {}, FavorGoal({ steps = 0, reached = true }))
 
 -- A Tradeskills scan running at 42%, over a Buy list long enough to scroll.
 local function ScanScene(status, finished)
@@ -722,8 +775,6 @@ scenes["ah-sell-graph-one"] = GraphScene({ one = true })
 scenes["ah-sell-graph-gear"] = GraphScene({ gear = true })
 scenes["ah-sell-graph-de"] = GraphScene({ german = true })
 
-scenes["ah-auctions"] = OwnScene("auctions")
-scenes["ah-bids"] = OwnScene("bids")
 
 -- The new Sell tab (the new look, 2026-12-15) over the mockup's own
 -- picture: bui-look-ideas 2-ah-sell-nobars and its states.
@@ -1058,9 +1109,123 @@ local function BuyLookScene(state, german, locale, opts)
                 env.cursorX = ((plot:GetLeft() or 0) + GraphX(graph, opts.hover)) * (plot:GetEffectiveScale() or 1)
                 plot:GetScript("OnEnter")(plot)
             end
+            return ns, fake, tsfake
         end,
     }
 end
+
+-- Auctions and Bids in the same look (2026-12-22, bui-deep-review
+-- 3-auctions and 4-bids), after a visit to Buy with gear picked there.
+-- `opts`: german, locale, many (a long list), empty, confirm, plain (no
+-- Tradeskills), money.
+local OWN_ITEMS = { [9301] = { "Star Ruby", 2, false }, [9302] = { "Scorpok Pincer", 1, true },
+    [9303] = { "Red Wolf Meat", 1, true }, [9304] = { "Abjurer's Boots of the Channeler", 2, false },
+    [9305] = { "Tender Wolf Meat", 1, false } }
+local OWN_DE = { ["Cancel Next"] = "Nächste abbrechen", ["Check Places"] = "Plätze prüfen", ["Cheapest"] = "Am günstigsten",
+    ["Unknown"] = "Unbekannt", ["Log in to cancel"] = "Zum Abbrechen einloggen", ["%s under"] = "%s drunter",
+    ["Scanned %s"] = "Gescannt %s" }
+local function OwnLook(kind, opts)
+    opts = opts or {}
+    local base = BuyLookScene("gear", opts.german, opts.locale, { days = 7, daily = { 46000, 52100 }, money = opts.money or 1246018 })
+    return {
+        mockup = base.mockup, crop = base.crop, clear = base.clear, stack = true,
+        build = function(env)
+            local ns, fake = base.build(env)
+            local ts = _G.BlackthornesTS
+            _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
+            for id, item in pairs(OWN_ITEMS) do
+                fake.info[id] = { name = item[1], quality = item[2], icon = "Interface\\Icons\\INV_Misc_Bag_10",
+                    commodity = item[3], vendor = 5 }
+            end
+            local function Words(key) return opts.german and OWN_DE[key] or key end
+            for key, words in pairs(opts.german and OWN_DE or {}) do ts.L[key] = words end
+            local Key = C_AuctionHouse.MakeItemKey
+            local judged = {
+                { auctionID = 2, mine = true, itemID = 9302, quantity = 40, unit = 280, state = "undercut", rival = 270, gap = 10, left = 25300 },
+                { auctionID = 3, mine = true, itemID = 9303, quantity = 20, unit = 348, state = "cheapest", left = 72100, ahead = opts.places and 0 or nil },
+                { auctionID = 4, mine = true, itemID = 9304, quantity = 1, unit = 37000, state = "unknown", left = 3700 },
+                { alt = true, who = "Brannoc", itemID = 9301, quantity = 1, unit = 19500, state = "unknown", left = 40000 },
+            }
+            if opts.empty then
+                fake.owned, fake.bids, judged = {}, {}, {}
+            else
+                fake.owned = {
+                    { auctionID = 1, itemKey = Key(9301), status = 1, quantity = 1, timeLeft = 3, buyoutAmount = 21000 },
+                    { auctionID = 2, itemKey = Key(9302), status = 0, quantity = 40, timeLeft = 2, buyoutAmount = 280 },
+                    { auctionID = 3, itemKey = Key(9303), status = 0, quantity = 20, timeLeft = 3, buyoutAmount = 348 },
+                    { auctionID = 4, itemKey = Key(9304), status = 0, quantity = 1, timeLeft = 1, bidAmount = 31000, buyoutAmount = 37000 },
+                }
+                fake.bids = {
+                    { auctionID = 32, itemKey = Key(9209), minBid = 41000, bidAmount = 40000, buyoutAmount = 52500, timeLeft = 2, bidder = "Player-1-0002" },
+                    { auctionID = 12, itemKey = Key(9301), minBid = 9800, bidAmount = 9500, buyoutAmount = 11200, timeLeft = 3, bidder = "Player-1-0001" },
+                    { auctionID = 13, itemKey = Key(9305), quantity = 5, minBid = 1900, bidAmount = 1800, timeLeft = 1, bidder = "Player-1-0001" },
+                }
+                for i = 1, opts.many and 5 or 0 do
+                    for _, t in ipairs({ unpack(judged, 1, 4) }) do
+                        local copy = {}
+                        for k, v in pairs(t) do copy[k] = v end
+                        if copy.auctionID then
+                            local own = {}
+                            for k, v in pairs(fake.owned[copy.auctionID]) do own[k] = v end
+                            copy.auctionID = copy.auctionID + 100 * i
+                            own.auctionID = copy.auctionID
+                            copy.state = copy.state == "undercut" and "cheapest" or copy.state
+                            fake.owned[#fake.owned + 1] = own
+                        end
+                        judged[#judged + 1] = copy
+                    end
+                end
+            end
+            ts.MyAuctions.Rows = function() return judged end
+            ts.MyAuctions.CanCheckPlaces = function() return not opts.empty end
+            ts.Prices.GetAge = function() return 7300 end
+            ts.Recipes.GetCharacterName = function(_, who) return who end
+            local badge = ts.AuctionsView.BadgeText
+            ts.AuctionsView.BadgeText = function(row)
+                local text, color = badge(row)
+                return text and Words(text), color
+            end
+            ts.SaleTotal, ts.UI.OpenFullHere = nil, nil
+            if opts.plain then ts.MyAuctions = nil end
+            local Window, OwnUI = ns.AuctionWindow, ns.AuctionOwnTabs
+            Window:UpdateScan()
+            if Window.UpdateWorth then Window:UpdateWorth() end
+            Window:SelectTab(kind)
+            for _ = 1, 4 do env.RunTimers(0.5) end
+            env.Fire(kind == "bids" and "BIDS_UPDATED" or "OWNED_AUCTIONS_UPDATED")
+            env.RunTimers(0.1)
+            local tab = OwnUI.tabs[kind]
+            if not opts.empty and (kind == "bids" or opts.plain) then
+                local row = tab.list.rows[kind == "bids" and 1 or 2]
+                row:GetScript("OnClick")(row, "LeftButton")
+            end
+            for _ = 1, 4 do env.RunTimers(0.5) end
+            fake.commodities[9302] = {
+                { unitPrice = 270, quantity = 60 }, { unitPrice = 280, quantity = 40, numOwnerItems = 40, containsOwnerItem = true },
+                { unitPrice = 285, quantity = 20 }, { unitPrice = 300, quantity = 112 }, { unitPrice = 310, quantity = 44 },
+                { unitPrice = 325, quantity = 200 }, { unitPrice = 340, quantity = 18 }, { unitPrice = 350, quantity = 76 },
+                { unitPrice = 399, quantity = 5 }, { unitPrice = 450, quantity = 31 },
+            }
+            env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 9302)
+            -- Outbid on the one bid on, as the list says.
+            for _, row in ipairs(fake.items[9209]) do
+                if row.auctionID == 32 then row.bidder = "Player-1-0002" end
+            end
+            env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(9209))
+            if opts.confirm then tab.cancel:GetScript("OnClick")(tab.cancel, "LeftButton") end
+            env.Layout()
+            env.RunTimers(0.6)
+        end,
+    }
+end
+scenes["ah-auctions"] = OwnLook("auctions")
+scenes["ah-auctions-places"] = OwnLook("auctions", { places = true })
+scenes["ah-auctions-empty"] = OwnLook("auctions", { empty = true })
+scenes["ah-auctions-many-de"] = OwnLook("auctions", { german = true, many = true, confirm = true })
+scenes["ah-auctions-plain-ru"] = OwnLook("auctions", { locale = "ruRU", plain = true })
+scenes["ah-bids"] = OwnLook("bids")
+scenes["ah-bids-de"] = OwnLook("bids", { german = true, money = 30000 })
+scenes["ah-bids-empty"] = OwnLook("bids", { empty = true })
 
 scenes["ah-buy-look"] = BuyLookScene("list")
 -- The price line on Buy (2026-12-17): 30 Day, a hover, one price, no scans.

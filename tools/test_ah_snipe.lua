@@ -27,6 +27,7 @@ fake.Open()
 suite.check("a Snipe tab while Tradeskills shows Snipe", Window.tabButtons.snipe:IsShown()
     and Text(Window.tabButtons.snipe.text) == "Snipe")
 Window:SelectTab("snipe")
+env.Layout()
 suite.check("Snipe readies deals by our list", ts.Snipe.viewShown == true and ts.Snipe.topFn ~= nil
     and ts.Snipe.topFn() == ts.Snipe.finds[1])
 env.RunTimers(0.1)
@@ -36,7 +37,7 @@ suite.check("the drawer's own view stands down", ts.PostPanel.view == "buy", ts.
 -- The settings, from Tradeskills' saved keys.
 suite.check("Spending Cap: shows its key", Snipe.cap:GetCopper() == 50000)
 suite.check("Snipe Below: shows its key", Snipe.pct:GetText() == "60")
-suite.check("Watch: picks Priced Items", Snipe.watchButtons[1].style == "picked"
+suite.check("Watch: picks Priced Items", Snipe.watchButtons[1].style == "chosen" and Snipe.watchButtons[1].wash:IsShown()
     and Snipe.watchButtons[3].style == "plain")
 suite.check("List: only on My Lists", not Snipe.picker:IsShown())
 suite.check("Snipe Sound: on unless turned off", Snipe.sound:IsOn())
@@ -44,14 +45,14 @@ suite.check("Snipe Sound: on unless turned off", Snipe.sound:IsOn())
 -- The finds.
 local rows = Snipe.finds.rows
 suite.check("a row per find, in Snipe's order", #Snipe.finds.data == 2 and rows[1].data.itemID == 2840)
-suite.check("price, average and how far under", Text(rows[1].cells.price) == "2s 0c"
-    and Text(rows[1].cells.average) == "5s 0c" and Text(rows[1].cells.deal) == "60% under")
+suite.check("price, average and how far under", env.CoinsText({ coins = rows[1].priceCoins }) == "2s"
+    and env.CoinsText({ coins = rows[1].worthCoins }) == "5s" and Text(rows[1].cells.deal) == "60% under")
 suite.check("how many under the name", Text(rows[1].detail) == "x20")
 suite.check("a find from the last scan says so", Text(rows[2].detail):find("3 left", 1, true) ~= nil
     and Text(rows[2].detail):find("Last Scan", 1, true) ~= nil)
 suite.check("Buy It ready, Start Sniping", Text(Snipe.buyTop.label) == "Buy It" and Snipe.buyTop:IsEnabled()
     and Text(Snipe.go.label) == "Start Sniping")
-suite.check("what was spent", Text(Snipe.summary) == "Spent: 0 of 50000")
+suite.check("what was spent", Text(Snipe.summary) == "Spent: 0c of 5g")
 
 -- A row's Buy and x go to Snipe's own code.
 suite.check("the x is the close gem's bold X", rows[2].ignore.mark
@@ -64,13 +65,30 @@ rows[1]:GetScript("OnClick")(rows[1], "LeftButton")
 suite.check("a click on a row asks as the drawer's does", tsfake.Called("ClickRow")
     and tsfake.Called("ClickRow")[2] == 2840 and tsfake.Called("ClickRow")[3] == "LeftButton")
 
--- A buy under way: its row shows where it stands and is picked.
-ts.Snipe.pending = { find = ts.Snipe.finds[1], phase = "quoted", total = 4000 }
+-- A deal Snipe readied by itself: its row is picked and waits for a click.
+ts.Snipe.pending = { find = ts.Snipe.finds[1], phase = "quoted", total = 4000, auto = true }
 ts.SnipeView:Changed()
 env.RunTimers(0.2)
-suite.check("the row being bought says Pay", Text(rows[1].cells.deal) == "Pay 40s 0c"
-    and Text(rows[1].cells.price) == "")
-suite.check("its Buy button says what a click buys", Text(rows[1].buy.label) == "Buy 20 for 1g 20s")
+suite.check("the row waiting keeps its price and how far under", Text(rows[1].cells.deal) == "60% under"
+    and env.CoinsText({ coins = rows[1].priceCoins }) == "2s" and rows[1].isPicked == true)
+suite.check("its button says Buy; the total is on the big button", Text(rows[1].buy.label) == "Buy"
+    and rows[1].buy:IsEnabled() and rows[1].buy.style == "plain")
+-- Every other state keeps its own words on the row, as Tradeskills says them.
+local function RowSays(change)
+    for key, value in pairs(change) do ts.Snipe.pending[key] = value end
+    ts.SnipeView:Changed()
+    env.RunTimers(0.2)
+    return Text(rows[1].buy.label)
+end
+suite.check("after the player's own click it says what the next click costs",
+    RowSays({ auto = false }) == "Buy 20 for 1g 20s" and RowSays({ fromClick = true }) == "Pay 1g 20s")
+suite.check("a price that ran out says so", RowSays({ phase = "expired" }) == "Check Price Again")
+suite.check("while the game is asked it says Checking", RowSays({ phase = "asking" }) == "Checking"
+    and not rows[1].buy:IsEnabled())
+ts.Snipe.armed = ts.Snipe.pending
+suite.check("past Double Check Over it says Confirm", RowSays({ phase = "quoted" }) == "Confirm")
+ts.Snipe.armed = nil
+RowSays({ fromClick = false, auto = true })
 suite.check("other rows wait", not rows[2].buy:IsEnabled())
 suite.check("Buy It follows Snipe", Text(Snipe.buyTop.label) == "Asking" and not Snipe.buyTop:IsEnabled())
 tsfake.holdShare = 0.5
@@ -120,11 +138,14 @@ suite.check("Spending Cap: saves to Tradeskills", tsfake.config.snipeCap == 1200
 Snipe.pct:SetText("99")
 Snipe.pct:GetScript("OnEditFocusLost")(Snipe.pct)
 suite.check("Snipe Below: stops at 95", tsfake.config.snipePct == 95 and Snipe.pct:GetText() == "95")
+ts.Snipe.finds[1].kind = "vendor"
 Click(Snipe.watchButtons[3])
 suite.check("Below Vendor: the headings change", tsfake.config.snipeWatch == "vendor"
     and Text(Snipe.finds.headings.average.text) == "Vendor" and Text(Snipe.finds.headings.deal.text) == "Profit")
 suite.check("and Snipe Below: has no say", Snipe.pct._alpha == 0.5)
-suite.check("a vendor find shows its profit", Text(Snipe.finds.rows[1].cells.deal) ~= "")
+local vendorRow = Snipe.finds.rows[1]
+suite.check("a vendor find shows its profit", vendorRow.data.kind == "vendor"
+    and Text(vendorRow.cells.deal) == "" and env.CoinsText({ coins = vendorRow.dealCoins }) ~= "")
 tsfake.lists = { { name = "Tailoring", id = 7, items = {} } }
 Click(Snipe.watchButtons[4])
 suite.check("My Lists shows List:", Snipe.picker:IsShown() and #Snipe.picker.data == 2

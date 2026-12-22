@@ -1,15 +1,16 @@
 --------------------------------------------------------------------------------
 -- UI/AuctionLists.lua: the Lists tab, Tradeskills' shopping lists in our
--- auction house (shown only when Tradeskills is loaded).
+-- auction house (shown only when Tradeskills is loaded), in the Buy and Sell
+-- look (2026-12-22).
 --
 -- Left: every list, as Tradeskills keeps them: what the craft queue needs,
 -- the crates in your bags, your own lists and your other account's, with New
 -- List and Paste a List above. Right: the list picked, its tools (Rename,
--- Copy, Rules, Delete; Save as a list for the queue), a row per item (Have,
--- Want, Cost, Search, and an x on your own lists; a click on a heading sorts
--- it, as Tradeskills sorts a group), Add Item: at the foot of your own lists,
--- then Total: and Search All. Spend Up To: and Buy Sets run Tradeskills' Buy
--- Sets on your own list: its rows (Buy, then Confirm) take the items' place,
+-- Copy, Rules, Delete; Save as a list for the queue) and a row per item
+-- (Have, Want, Cost, Search, and an x on your own lists; a click on a heading
+-- sorts it, as Tradeskills sorts a group). The foot: Add Item: and Spend Up
+-- To: with Buy Sets on your own lists, then Total: and Search All. Buy Sets
+-- is Tradeskills' own: its rows (Buy, then Confirm) take the items' place,
 -- Sets That Fit: joins the foot and Search All reads Stop.
 --
 -- Search looks the item up on our Buy tab and opens it there; Search All
@@ -33,12 +34,18 @@ end
 local function TS() return ns.Read and ns.Read.Tradeskills end
 local function Window() return ns.AuctionWindow end
 
-local PICKER_LEFT, PICKER_WIDTH = S(14), S(470)
-local RIGHT_LEFT = S(510)
-local TOP = S(90)
-local BOTTOM = S(1110)
+-- Where things sit, in the mockup's pixels from the window's top left (the
+-- foot from its foot), as on Buy and Sell.
+local SPLIT = S(500)            -- the line down between the lists and the items
+local PICKER_LEFT, PICKER_RIGHT, PICKER_TOP = S(20), S(484), S(208)
+local LEFT, RIGHT, TOP = S(520), S(2860), S(202)    -- the items
+local WORDS_LEFT, TOOLS_RIGHT = S(534), S(2846)     -- the list's name and its tools
+local HEAD_MIDDLE = S(148)      -- the middle of their row
+local FOOT_GAP = S(4)           -- between the rows and the foot's line
 local BUTTON = S(52)
-local SPEND_ROW = S(76)     -- Spend Up To: and Buy Sets, above the foot
+local BUTTON_GAP = S(12)
+local ADD_BOX = S(470)
+local SPEND_LEFT = S(1200)      -- Spend Up To:, or further right after longer words
 
 local function Big(n)
     local fn = rawget(_G, "BreakUpLargeNumbers")
@@ -101,8 +108,14 @@ end
 -- Item rows
 --------------------------------------------------------------------------------
 
+-- What an item still costs; nil when you have enough or it has no price.
+local function CostOf(line)
+    return (line.need or 0) > 0 and line.cost or nil
+end
+
 local function MakeItemRow(row)
     local ts = TS()
+    row.costCoins = ns.AuctionSell.NewCoins(row)
     local remove = Glass.Button(row, "x",
         { width = Z.rowButton, height = Z.rowButton, size = Z.fontSmall, mark = "close_x" })
     remove:SetPoint("RIGHT", row, "RIGHT", -Z.rowPad, 0)
@@ -181,12 +194,12 @@ local function FillItemRow(row, line)
         row.cells.want:SetText(Big(line.want or 0))
     end
     local ts = TS()
+    ns.AuctionSell.CoinsIn(row.costCoins, row.cells.cost, CostOf(line), Lists.costTrim)
     if (line.need or 0) <= 0 then
         row.cells.cost:SetText(ts:Words("Got"))
         row.cells.cost:SetTextColor(Theme.Unpack("good"))
     elseif line.cost then
-        row.cells.cost:SetText(Glass.Coins(line.cost) or "")
-        row.cells.cost:SetTextColor(Theme.Unpack("text"))
+        row.cells.cost:SetText("")
     else
         row.cells.cost:SetText(ts:Words("no price"))
         row.cells.cost:SetTextColor(Theme.Unpack("muted"))
@@ -228,6 +241,7 @@ local function MakeSetRow(row)
     local tag = Glass.Text(row, Z.fontSmall, "good")
     tag:SetPoint("CENTER", press, "CENTER", 0, 0)
     row.tag = tag
+    row.costCoins = ns.AuctionSell.NewCoins(row)
 end
 
 local function FillSetRow(row, data)
@@ -243,8 +257,7 @@ local function FillSetRow(row, data)
     end
     row.cells.buy:SetText(Big(data.buy or 0))
     row.cells.buy:SetTextColor(Theme.Unpack(got and "muted" or "text"))
-    row.cells.cost:SetText(Glass.Coins(data.cost or 0) or "")
-    row.cells.cost:SetTextColor(Theme.Unpack(got and "muted" or "text"))
+    ns.AuctionSell.CoinsIn(row.costCoins, row.cells.cost, data.cost or 0, Lists.setTrim, got and "muted" or nil)
     row.setIndex, row.quoted = data.index, data.state == "quoted"
     -- The game's answer is on its way: the button is grey, and hears clicks.
     row.asking = not row.quoted and data.state ~= "todo"
@@ -300,7 +313,7 @@ local SORTS = {
     name = function(line) return (ItemInfo(line.itemID) or ""):lower() end,
     have = function(line) return line.have or 0 end,
     want = function(line) return line.want or 0 end,
-    cost = function(line) return (line.need or 0) > 0 and line.cost or 0 end,
+    cost = function(line) return CostOf(line) or 0 end,
 }
 
 --- A sorted copy of `lines` for `group`, or `lines` in the list's own order.
@@ -352,14 +365,17 @@ end
 function Lists:Build(page)
     self.page = page
     local ts = TS()
+    local Sell = ns.AuctionSell
+    local k = Sell.STRIP
+    Sell.NewLines(page, SPLIT, true)
 
-    local newList = Glass.Button(page, ts:Words("New List"), { height = BUTTON, size = Z.fontSmall })
-    newList:SetPoint("TOPLEFT", page, "TOPLEFT", PICKER_LEFT, -TOP)
+    local newList = Glass.Button(page, ts:Words("New List"), { height = BUTTON })
+    newList:SetPoint("LEFT", page, "TOPLEFT", PICKER_LEFT, -HEAD_MIDDLE)
     newList:SetScript("OnClick", function() Lists:StartNaming("new") end)
     Hover(newList, ts:Words("Make a list, then add items to it."))
     self.newList = newList
-    local paste = Glass.Button(page, ts:Words("Paste a List"), { height = BUTTON, size = Z.fontSmall })
-    paste:SetPoint("LEFT", newList, "RIGHT", S(12), 0)
+    local paste = Glass.Button(page, ts:Words("Paste a List"), { height = BUTTON })
+    paste:SetPoint("LEFT", newList, "RIGHT", BUTTON_GAP, 0)
     paste:SetScript("OnClick", function() Lists:StartNaming("paste") end)
     Hover(paste, ts:Words("Makes a new list from a line someone copied with Copy."))
     self.paste = paste
@@ -383,20 +399,19 @@ function Lists:Build(page)
             Lists:Draw()
         end,
     })
-    -- Four lower than the items, so its row lines meet theirs under the heading.
-    picker:SetPoint("TOPLEFT", page, "TOPLEFT", PICKER_LEFT, -(TOP + BUTTON + S(22)))
-    picker:SetSize(PICKER_WIDTH, BOTTOM - TOP - BUTTON - S(22))
+    picker:SetPoint("TOPLEFT", page, "TOPLEFT", PICKER_LEFT, -PICKER_TOP)
+    picker:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", PICKER_RIGHT, Sell.FOOT_LINE + FOOT_GAP)
     picker:SetPicked(function(group) return group.key == Lists.pickedKey end)
     self.picker = picker
 
     -- The picked list's name, or the naming row in its place.
     local title = Glass.Text(page, Z.fontItem, "text")
-    title:SetPoint("TOPLEFT", page, "TOPLEFT", RIGHT_LEFT + S(18), -(TOP + S(6)))
+    title:SetPoint("LEFT", page, "TOPLEFT", WORDS_LEFT, -HEAD_MIDDLE)
     title:SetJustifyH("LEFT")
     self.title = title
 
     local nameLabel = Glass.Text(page, Z.fontRow, "label")
-    nameLabel:SetPoint("TOPLEFT", page, "TOPLEFT", RIGHT_LEFT + S(18), -(TOP + S(14)))
+    nameLabel:SetPoint("LEFT", page, "TOPLEFT", WORDS_LEFT, -HEAD_MIDDLE)
     nameLabel:SetText(ts:Words("List Name:"))
     self.nameLabel = nameLabel
     local nameBox = Glass.Input(page, { width = S(720), height = BUTTON, size = Z.fontRow })
@@ -404,18 +419,18 @@ function Lists:Build(page)
     nameBox:SetScript("OnEnterPressed", function() Lists:FinishNaming() end)
     nameBox:SetScript("OnEscapePressed", function() Lists:StopNaming() end)
     self.nameBox = nameBox
-    local make = Glass.Button(page, ts:Words("Make List"), { main = true, height = BUTTON, size = Z.fontSmall })
+    local make = Glass.Button(page, ts:Words("Make List"), { main = true, height = BUTTON })
     make:SetPoint("LEFT", nameBox, "RIGHT", S(14), 0)
     make:SetScript("OnClick", function() Lists:FinishNaming() end)
     self.make = make
-    local cancel = Glass.Button(page, ts:Words("Cancel"), { height = BUTTON, size = Z.fontSmall })
+    local cancel = Glass.Button(page, ts:Words("Cancel"), { height = BUTTON })
     cancel:SetScript("OnClick", function() Lists:StopNaming() end)
     self.cancel = cancel
     self.namingParts = { nameLabel, nameBox, make, cancel }
 
     -- The list's tools, at the right end of its name.
     local function Tool(words, hover, onClick)
-        local button = Glass.Button(page, ts:Words(words), { height = BUTTON, size = Z.fontSmall })
+        local button = Glass.Button(page, ts:Words(words), { height = BUTTON })
         button:SetScript("OnClick", onClick)
         Hover(button, hover and ts:Words(hover) or nil)
         return button
@@ -435,6 +450,7 @@ function Lists:Build(page)
 
     local items = Glass.List(page, {
         icon = true,
+        headingAtName = true,
         columns = {
             { key = "name", label = L["Item"], sort = true },
             { key = "have", label = ts:Words("Have"), width = S(160), align = "RIGHT", sort = true },
@@ -457,14 +473,15 @@ function Lists:Build(page)
         onLeave = TipLeave,
     })
     items.OnSort = function(key) Lists:SortBy(key) end
-    items:SetPoint("TOPLEFT", page, "TOPLEFT", RIGHT_LEFT, -(TOP + BUTTON + S(18)))
-    self.itemsHeight = BOTTOM - TOP - BUTTON - S(18) - S(90)
-    items:SetSize(S(2866) - RIGHT_LEFT, self.itemsHeight)
+    items:SetPoint("TOPLEFT", page, "TOPLEFT", LEFT, -TOP)
+    items:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", RIGHT, Sell.FOOT_LINE + FOOT_GAP)
+    Sell.CenterEmpty(items, page, LEFT, RIGHT)
     self.items = items
 
     -- Buy Sets under way: its rows in the items' place.
     local sets = Glass.List(page, {
         icon = true,
+        headingAtName = true,
         columns = {
             { key = "name", label = L["Item"] },
             { key = "buy", label = ts:Words("Buy"), width = S(180), align = "RIGHT" },
@@ -476,48 +493,60 @@ function Lists:Build(page)
         onEnter = ItemEnter,
         onLeave = TipLeave,
     })
-    sets:SetPoint("TOPLEFT", page, "TOPLEFT", RIGHT_LEFT, -(TOP + BUTTON + S(18)))
-    sets:SetSize(S(2866) - RIGHT_LEFT, self.itemsHeight)
+    sets:SetPoint("TOPLEFT", page, "TOPLEFT", LEFT, -TOP)
+    sets:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", RIGHT, Sell.FOOT_LINE + FOOT_GAP)
     sets:Hide()
     self.sets = sets
 
-    -- Spend Up To: and Buy Sets, above the foot, on your own lists.
-    local buySets = Glass.Button(page, ts:Words("Buy Sets"), { height = BUTTON, size = Z.fontSmall })
-    buySets:SetPoint("BOTTOMRIGHT", page, "TOPLEFT", S(2866), -(BOTTOM - S(90) - S(12)))
-    buySets:SetScript("OnClick", function() Lists:StartSets() end)
-    self.buySets = buySets
-    local spendBox = Glass.MoneyInput(page)
-    spendBox:SetPoint("RIGHT", buySets, "LEFT", -S(24), 0)
+    -- The foot. Add Item: on your own lists.
+    local addRow = Sell.Block(page, ts:Words("Add Item:"))
+    addRow:SetPoint("LEFT", page, "BOTTOMLEFT", WORDS_LEFT, Sell.MIDDLE)
+    self.addRow = addRow
+    local addBox = Glass.Input(addRow, { width = ADD_BOX, height = k.BOX_HEIGHT, size = Z.fontRow })
+    addBox:SetPoint("LEFT", addRow, "LEFT", 0, 0)
+    addBox:SetScript("OnEnterPressed", function() Lists:AddTyped() end)
+    Hover(addBox, ts:Words("Type a name, or Shift-click an item"))
+    self.addBox = addBox
+    local add = Glass.Button(addRow, ts:Words("Add"), { height = k.MAX_HEIGHT })
+    add:SetWidth(math.max(k.MAX_WIDTH, add:GetWidth()))
+    add:SetPoint("LEFT", addBox, "RIGHT", k.MAX_GAP, 0)
+    add:SetScript("OnClick", function() Lists:AddTyped() end)
+    self.add = add
+    addRow:SetWidth(ADD_BOX + k.MAX_GAP + add:GetWidth())
+    self:BuildSuggest(page)
+
+    -- Spend Up To: and Buy Sets, on your own lists with something wanted.
+    local spendRow = Sell.Block(page, ts:Words("Spend Up To:"))
+    spendRow:SetPoint("LEFT", page, "BOTTOMLEFT",
+        math.max(SPEND_LEFT, WORDS_LEFT + addRow:GetWidth() + k.BLOCK_GAP), Sell.MIDDLE)
+    self.spendRow = spendRow
+    local spendBox = Glass.MoneyInput(spendRow, k.MONEY)
+    spendBox:SetPoint("LEFT", spendRow, "LEFT", 0, 0)
     spendBox.OnChange = function(copper)
         local group = Lists:Picked()
         if group then Lists.spend[group.key] = copper > 0 and copper or nil end
     end
     spendBox.OnEnter = function() Lists:StartSets() end
     self.spendBox = spendBox
-    local spendLabel = Glass.Text(page, Z.fontRow, "label")
-    spendLabel:SetPoint("RIGHT", spendBox, "LEFT", -S(18), 0)
-    spendLabel:SetText(ts:Words("Spend Up To:"))
-    self.spendLabel = spendLabel
-    self.spendParts = { spendLabel, spendBox, buySets }
+    local buySets = Glass.Button(spendRow, ts:Words("Buy Sets"), { height = k.MAX_HEIGHT })
+    buySets:SetPoint("LEFT", spendBox, "RIGHT", k.MAX_GAP, 0)
+    buySets:SetScript("OnClick", function() Lists:StartSets() end)
+    self.buySets = buySets
+    spendRow:SetWidth(spendBox:GetWidth() + k.MAX_GAP + buySets:GetWidth())
 
-    -- The foot: Add Item: on your own lists; Total: and Search All.
-    local addLabel = Glass.Text(page, Z.fontRow, "label")
-    addLabel:SetPoint("BOTTOMLEFT", page, "TOPLEFT", RIGHT_LEFT + S(18), -(BOTTOM - S(16)))
-    addLabel:SetText(ts:Words("Add Item:"))
-    self.addLabel = addLabel
-    local addBox = Glass.Input(page, { width = S(640), height = BUTTON, size = Z.fontRow })
-    addBox:SetPoint("LEFT", addLabel, "RIGHT", S(18), 0)
-    addBox:SetScript("OnEnterPressed", function() Lists:AddTyped() end)
-    Hover(addBox, ts:Words("Type a name, or Shift-click an item"))
-    self.addBox = addBox
-    local add = Glass.Button(page, ts:Words("Add"), { height = BUTTON, size = Z.fontSmall })
-    add:SetPoint("LEFT", addBox, "RIGHT", S(12), 0)
-    add:SetScript("OnClick", function() Lists:AddTyped() end)
-    self.add = add
-    self:BuildSuggest(page)
+    -- Sets That Fit:, in their place while Buy Sets runs.
+    local fitRow = Sell.Block(page, ts:Words("Sets That Fit:"))
+    fitRow:SetPoint("LEFT", page, "BOTTOMLEFT", WORDS_LEFT, Sell.MIDDLE)
+    fitRow:SetWidth(S(300))
+    fitRow:Hide()
+    self.fitRow = fitRow
+    local fit = Glass.Text(fitRow, k.TOTAL_SIZE, "accentHi")
+    fit:SetPoint("LEFT", fitRow, "LEFT", 0, 0)
+    self.fit = fit
 
-    local searchAll = Glass.Button(page, ts:Words("Search All"), { main = true, height = S(60) })
-    searchAll:SetPoint("BOTTOMRIGHT", page, "TOPLEFT", S(2866), -BOTTOM)
+    local searchAll = Glass.Button(page, ts:Words("Search All"),
+        { main = true, width = k.POST_WIDTH, height = k.POST_HEIGHT, size = S(27) })
+    searchAll:SetPoint("RIGHT", page, "BOTTOMLEFT", RIGHT - k.STRIP_PAD, Sell.MIDDLE)
     -- It reads Stop while Buy Sets runs on the list, as Tradeskills' does.
     searchAll:SetScript("OnClick", function()
         local group = Lists:Picked()
@@ -529,21 +558,8 @@ function Lists:Build(page)
         Lists:SearchAll()
     end)
     self.searchAll = searchAll
-    local total = Glass.Text(page, Z.fontRow, "text")
-    total:SetPoint("RIGHT", searchAll, "LEFT", -S(28), 0)
-    self.total = total
-    local totalLabel = Glass.Text(page, Z.fontRow, "label")
-    totalLabel:SetPoint("RIGHT", total, "LEFT", -S(14), 0)
-    totalLabel:SetText(ts:Words("Total:"))
-    self.totalLabel = totalLabel
-    -- Sets That Fit: while Buy Sets runs, left of Total:.
-    local fit = Glass.Text(page, Z.fontRow, "accentHi")
-    fit:SetPoint("RIGHT", totalLabel, "LEFT", -S(40), 0)
-    self.fit = fit
-    local fitLabel = Glass.Text(page, Z.fontRow, "label")
-    fitLabel:SetPoint("RIGHT", fit, "LEFT", -S(14), 0)
-    fitLabel:SetText(ts:Words("Sets That Fit:"))
-    self.fitLabel = fitLabel
+    self.totalRow = Sell.NewTotal(page, searchAll)
+    self.total = self.totalRow.text
 
     self:HookShiftClick()
 end
@@ -569,7 +585,7 @@ end
 function Lists.TakeLink(link)
     if Lists.ownClick or type(link) ~= "string" or not link:find("|Hitem:", 1, true) then return end
     local box = Lists.addBox
-    if not (box and Window():Showing("lists") and box:IsShown()) then return end
+    if not (box and Window():Showing("lists") and box:IsVisible()) then return end
     if ns.CallGlobal("IsShiftKeyDown") ~= true then return end
     if not box:HasFocus() then
         if ChatOpen() then return end
@@ -709,7 +725,7 @@ function Lists:AddTyped(entry)
     self.addBox:SetText("")
     self:Draw()
     -- From the keyboard: keep it in the box for the next name.
-    if not entry and self.addBox:IsShown() then self.addBox:SetFocus() end
+    if not entry and self.addBox:IsVisible() then self.addBox:SetFocus() end
 end
 
 --------------------------------------------------------------------------------
@@ -721,14 +737,16 @@ end
 
 local SUGGEST_DELAY = 0.15  -- after the last key, as Tradeskills waits
 local SUGGEST_PAD = Theme.sizes.popPad
+local SUGGEST_UP = S(46)
 
 function Lists:BuildSuggest(page)
     local box = self.addBox
     -- As solid as the window, so the rows under it don't show through.
     local pop = Glass.Panel(page, { big = true })
     pop:SetFrameLevel((page:GetFrameLevel() or 1) + 30)
-    pop:SetPoint("BOTTOMLEFT", box, "TOPLEFT", 0, S(8))
-    pop:SetPoint("BOTTOMRIGHT", self.add, "TOPRIGHT", 0, S(8))
+    -- Over the box and its label.
+    pop:SetPoint("BOTTOMLEFT", box, "TOPLEFT", 0, SUGGEST_UP)
+    pop:SetPoint("BOTTOMRIGHT", self.addRow, "TOPRIGHT", 0, SUGGEST_UP)
     pop:SetHeight(Z.row + 2 * SUGGEST_PAD)
     pop:EnableMouse(true)
     pop:Hide()
@@ -787,7 +805,7 @@ function Lists:BuildSuggest(page)
         edit:SetText("")
         edit:ClearFocus()
     end)
-    box:HookScript("OnHide", function() Lists:ClearSuggestions() end)
+    self.addRow:HookScript("OnHide", function() Lists:ClearSuggestions() end)
 end
 
 --- Looks the typed words up a moment after the last key.
@@ -808,7 +826,7 @@ end
 
 function Lists:UpdateSuggestions()
     local ts, box = TS(), self.addBox
-    if not (ts and box and box:IsShown() and box:HasFocus() and ts:CanSuggest()) then
+    if not (ts and box and box:IsVisible() and box:HasFocus() and ts:CanSuggest()) then
         return self:ClearSuggestions()
     end
     local name = ts:SplitCount(box:GetText() or "")
@@ -891,7 +909,7 @@ function Lists:Draw()
     -- Copy makes nothing, so it has only Cancel.
     local making = naming and self.naming ~= "copy"
     self.make:SetShown(making)
-    self.cancel:SetPoint("LEFT", making and self.make or self.nameBox, "RIGHT", making and S(12) or S(14), 0)
+    self.cancel:SetPoint("LEFT", making and self.make or self.nameBox, "RIGHT", making and BUTTON_GAP or S(14), 0)
     self.title:SetShown(not naming)
     self.title:SetText(group and group.name or "")
 
@@ -909,19 +927,20 @@ function Lists:Draw()
     local confirming = armed ~= nil and group ~= nil and armed.key == group.key
     self.tools.delete:SetLabel(ts:Words(confirming and "Confirm" or "Delete"))
     self.tools.delete:SetWaiting(confirming and ns.ConfirmHeld(armed))
-    local right = S(2866)
+    local right = TOOLS_RIGHT
     for _, key in ipairs(shown) do
         local button = self.tools[key]
         button:ClearAllPoints()
-        button:SetPoint("TOPRIGHT", self.page, "TOPLEFT", right, -TOP)
+        button:SetPoint("RIGHT", self.page, "TOPLEFT", right, -HEAD_MIDDLE)
         button:Show()
-        right = right - (button:GetWidth() or 0) - S(12)
+        right = right - (button:GetWidth() or 0) - BUTTON_GAP
     end
-    self.title:SetPoint("TOPRIGHT", self.page, "TOPLEFT", right - S(18), -(TOP + S(6)))
+    self.title:SetPoint("RIGHT", self.page, "TOPLEFT", right - S(18), -HEAD_MIDDLE)
 
     local lines = group and group.lines or {}
     local sort = group and self.sorts[group.key]
     self.items:SetSort(sort and sort.key or nil, sort ~= nil and not sort.ascending)
+    self.costTrim = ns.AuctionSell.CoinTrim(lines, CostOf)
     self.items:SetData(self:Sorted(group, lines))
     -- Another list starts at its first row.
     if self.shownKey ~= self.pickedKey then
@@ -932,13 +951,13 @@ function Lists:Draw()
         or ts:Words("That's everything on the list.")) or nil)
 
     local own = group ~= nil and group.own == true
-    for _, part in ipairs({ self.addLabel, self.addBox, self.add }) do part:SetShown(own and not run) end
+    self.addRow:SetShown(own and not run)
 
     -- Spend Up To: and Buy Sets, on your own lists with something wanted.
     local wanted = false
     for _, line in ipairs(lines) do if (line.want or 0) > 0 then wanted = true end end
     local spending = own and not run and not naming and wanted and ts:HasBuySets()
-    for _, part in ipairs(self.spendParts) do part:SetShown(spending) end
+    self.spendRow:SetShown(spending)
     if spending and self.spendFor ~= group.key then
         -- Empty, not 0: nothing happens until a number is typed.
         self.spendFor = group.key
@@ -946,7 +965,6 @@ function Lists:Draw()
         if copper then self.spendBox:SetCopper(copper) else self.spendBox:Clear() end
     end
     if not spending then self.spendFor = nil end
-    self.items:SetHeight(self.itemsHeight - (spending and SPEND_ROW or 0))
 
     local ready = run ~= nil and run.phase == "ready"
     self.items:SetShown(not ready)
@@ -957,17 +975,19 @@ function Lists:Draw()
             rows[i] = { index = i, itemID = row.itemID, buy = row.buy, cost = row.cost,
                 state = row.state, short = row.short, active = i == run.active }
         end
+        self.setTrim = ns.AuctionSell.CoinTrim(rows, "cost")
         self.sets:SetData(rows)
     end
     self.fit:SetText(ready and Big(run.sets) or "")
-    self.fit:SetShown(ready)
-    self.fitLabel:SetShown(ready)
+    self.fitRow:SetShown(ready)
 
     local total = ready and run.total or ts:ListTotal(lines)
-    self.total:SetText(Glass.Coins(total) or "")
-    self.total:SetShown(total > 0)
-    self.totalLabel:SetShown(total > 0)
+    self.total:SetText(Glass.Coins(total, ns.AuctionSell.TOTAL_COIN) or "")
+    self.totalRow:Fit()
+    self.totalRow:SetShown(total > 0)
     self.searchAll:SetLabel(ts:Words(run and "Stop" or "Search All"))
+    -- One bronze button at a time: Make List or the set to buy has it first.
+    self.searchAll:SetStyle((run or making) and "plain" or "main")
     self.searchAll:SetEnabled(run ~= nil or #ts:SearchableIDs(lines) > 0)
 end
 
@@ -1003,7 +1023,9 @@ Window():RegisterTab("lists", {
     label = function() return TS():Words("Lists") end,
     when = function() return TS() ~= nil and TS():HasLists() end,
     build = function(page) Lists:Build(page) end,
-    show = function() Lists:Draw() end,
+    show = function()
+        Lists:Draw()
+    end,
     hide = function()
         TipLeave()
         Lists:ClearSuggestions()

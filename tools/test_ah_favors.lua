@@ -36,16 +36,18 @@ suite.check("a Favors tab while a goal is set", Window.tabButtons.favors:IsShown
     and Text(Window.tabButtons.favors.text) == "Favors")
 suite.check("Favors before Snipe", Window.defs.favors.order < Window.defs.snipe.order)
 Window:SelectTab("favors")
+env.Layout()
 local rows = Favors.list.rows
 suite.check("a row per listing", #Favors.list.data == 3)
 suite.check("one held says Got It", Text(rows[1].cells.state) == "Got It")
 suite.check("the next one says Next and is picked", Text(rows[2].cells.state) == "Next"
     and Favors.list.data[2].isNext == true and Text(rows[3].cells.state) == "")
 suite.check("a stack shows how many", Text(rows[2].cells.name):find("^20 ") ~= nil)
-suite.check("about what it costs", Text(rows[2].detail) == "About 4s 0c")
+suite.check("what it costs, in its own column", env.CoinsText({ coins = rows[2].priceCoins }) == "4s"
+    and Text(Favors.list.headings.price.text) == "Price")
 suite.check("favor so far and gold to go", Text(Favors.have) == "12 of 40 favor"
     and Text(Favors.togo) == "about 3g 20s to go")
-suite.check("what is left", Text(Favors.note) == "2 left for your goal. One click buys one listing.")
+suite.check("what is left", Text(Favors.note) == "2 left for your goal.")
 suite.check("Buy Next ready", Text(Favors.buy.label) == "Buy Next" and Favors.buy:IsEnabled())
 
 -- A stack: Tradeskills' own code asks for it from the click.

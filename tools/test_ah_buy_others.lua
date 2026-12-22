@@ -74,12 +74,13 @@ local function Run(withTS)
     env.Fire("COMMODITY_PURCHASE_SUCCEEDED")
     Wait()
     suite.check(tag .. "a buy made elsewhere sends no search", Searches() == before, (Searches() - before) .. " searches")
-    suite.check(tag .. "and keeps the number typed", Buying.quantity == 150 and Buying.typed,
-        tostring(Buying.quantity))
+    local kept = Buying.kept.buy
+    suite.check(tag .. "and keeps the number typed", kept.quantity == 150 and kept.typed, tostring(kept.quantity))
     Window:SelectTab("buy")
     Wait()
     suite.check(tag .. "back on Buy, the box still reads 150", Pane.quantityBox:GetText() == "150",
         tostring(Pane.quantityBox:GetText()))
+    suite.check(tag .. "and it is the number Buy Now uses", Buying.quantity == 150 and Buying.typed)
 
     -- 3. Our own buy: the prices are asked again and the box starts over.
     Click(Pane.buyButton)

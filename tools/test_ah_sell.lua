@@ -215,12 +215,11 @@ _G.BlackthornesTS, _G.BlackthornesTS_API = nil, nil
 Sell:DrawBags(true)
 suite.check("no Tradeskills, no value line", Text(bags.rows[1].detail) == "")
 
--- Buy lines your gold up with its strip too; off both it goes back to its
--- corner.
-Window:SelectTab("buy")
-suite.check("gold at the strip's middle on Buy", select(5, Window.frame.gold:GetPoint(1)) == Sell.MIDDLE)
-Window:SelectTab("auctions")
-suite.check("gold back in its corner off Sell and Buy", select(5, Window.frame.gold:GetPoint(1)) ~= Sell.MIDDLE)
+-- The other tabs line your gold up with their strips too.
+for _, key in ipairs({ "buy", "auctions", "bids" }) do
+    Window:SelectTab(key)
+    suite.check("gold at the strip's middle on " .. key, select(5, Window.frame.gold:GetPoint(1)) == Sell.MIDDLE)
+end
 Window:SelectTab("buy")
 
 -- Closing forgets the item.

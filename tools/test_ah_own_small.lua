@@ -70,11 +70,11 @@ env.Fire("BIDS_UPDATED")
 env.RunTimers(0.2)
 local btab = OwnUI.tabs.bids
 Click(btab.list.rows[1])
-suite.check("the bid starts at the lowest the game takes", btab.money:GetCopper() == 16000)
-Click(btab.bid)
-suite.check("Bid arms Confirm on Bid", Text(btab.bid.label) == "Confirm",
-    ("Bid reads %q, Buy Now reads %q"):format(Text(btab.bid.label), Text(btab.buyout.label)))
-Confirm(btab.bid)
+suite.check("the bid starts at the lowest the game takes", ns.AuctionBuyPane.bidMoney:GetCopper() == 16000)
+Click(ns.AuctionBuyPane.bidButton)
+suite.check("Bid arms Confirm on Bid", Text(ns.AuctionBuyPane.bidButton.label) == "Confirm",
+    ("Bid reads %q, Buy Now reads %q"):format(Text(ns.AuctionBuyPane.bidButton.label), Text(ns.AuctionBuyPane.buyoutButton.label)))
+Confirm(ns.AuctionBuyPane.bidButton)
 local placed = fake.Called("PlaceBid")
 suite.check("the second click bids 1g 60s", placed and placed[2] == 16000,
     placed and ("PlaceBid sent " .. tostring(placed[2]) .. " copper") or "nothing sent")

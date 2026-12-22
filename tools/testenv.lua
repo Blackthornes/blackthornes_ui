@@ -107,19 +107,28 @@ function Object:GetNumChildren() return #self._children end
 function Object:GetRegions() return unpack(self._regions) end
 
 -- OnShow and OnHide run when the shown state changes, as in the game.
+-- As in the game, OnShow and OnHide run when a frame comes into view or
+-- goes out of it, its children's with it: a frame shown or hidden inside a
+-- hidden one runs neither until its parent shows.
+local function Tell(object, script)
+    local fn = object._scripts and object._scripts[script]
+    if fn then fn(object) end
+    for _, child in ipairs({ unpack(object._children or {}) }) do
+        if child._shown then Tell(child, script) end
+    end
+end
 function Object:Show()
     Record(self, "Show")
-    local was = self._shown
+    if self._shown then return end
     self._shown = true
-    local fn = self._scripts and self._scripts.OnShow
-    if not was and fn then fn(self) end
+    if self:IsVisible() then Tell(self, "OnShow") end
 end
 function Object:Hide()
     Record(self, "Hide")
-    local was = self._shown
+    if not self._shown then return end
+    local seen = self:IsVisible()
     self._shown = false
-    local fn = self._scripts and self._scripts.OnHide
-    if was and fn then fn(self) end
+    if seen then Tell(self, "OnHide") end
 end
 function Object:SetShown(value) if value then self:Show() else self:Hide() end end
 function Object:IsShown() return self._shown end
@@ -612,7 +621,7 @@ function env.TextWidth(text, size)
 end
 
 function Object:GetStringWidth() return env.TextWidth(self._text, self._fontSize or 12) end
-function Object:GetUnboundedStringWidth() return self:GetStringWidth() end
+function Object:GetUnboundedStringWidth() return env.TextWidth(self._text, self._fontSize or 12) end
 function Object:GetStringHeight()
     -- Every line a wrapped text takes, as the game measures it.
     local ok, lines = pcall(self.GetNumLines, self)
