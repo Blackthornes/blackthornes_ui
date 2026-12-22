@@ -199,4 +199,15 @@ suite.check("folded: no scan line", not line:IsShown())
 Window:SetFolded(false)
 suite.check("open again: the line is back", line:IsShown())
 
+-- "Scan complete" is for the visit it came in. Left within its 5 seconds,
+-- it stood over the sale total for the rest of them on the next visit.
+status, scanner.isScanning = nil, false
+Window:ScanFinished({ items = 1234 })
+suite.check("a scan done says so", line:IsShown() and env.Plain(line.text._text) == "Scan complete: 1,234 prices updated",
+    env.Plain(line.text._text))
+fake.Close()
+env.RunTimers(600)
+fake.Open()
+suite.check("the next visit starts without it", not line:IsShown())
+
 suite.done()

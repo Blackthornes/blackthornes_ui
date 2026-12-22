@@ -14,6 +14,11 @@ end })
 local Lists, Window, Buy = ns.AuctionLists, ns.AuctionWindow, ns.AuctionBuy
 
 local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
+-- A click on Confirm, once its half second is over.
+local function Confirm(button)
+    env.RunTimers(0.6)
+    Click(button)
+end
 local function Text(fs) return env.Plain(fs._text) end
 
 tsfake.unit = { [2840] = 350, [2589] = 120 }
@@ -99,7 +104,7 @@ suite.check("Rename renames", tsfake.Called("Rename") and Text(Lists.title) == "
 
 Click(Lists.tools.delete)
 suite.check("Delete asks first", Text(Lists.tools.delete.label) == "Confirm" and not tsfake.Called("Delete"))
-Click(Lists.tools.delete)
+Confirm(Lists.tools.delete)
 suite.check("then deletes", tsfake.Called("Delete") and #Lists.picker.data == 1)
 
 Click(Lists.newList)

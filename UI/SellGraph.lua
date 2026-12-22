@@ -591,11 +591,16 @@ function Graph:PlaceYour()
     end
 end
 
---- Tradeskills' own words for a line with nothing to draw yet.
+--- Tradeskills' own words for a line with nothing to draw yet. It has no
+--- 30 day line of its own, so the words for that one are ours.
 function Graph:PlaceEmpty()
     local ts = TS()
     local window = self.window
     local key
+    if self.days == 30 and not (window and (window.prices or 0) == 1) then
+        self.empty:SetText(L["No scans in the last 30 days. Scan the auction house to start the line."])
+        return
+    end
     if window and (window.prices or 0) == 1 then
         key = "One price so far. Scan again later to draw the line."
     elseif self.days == 7 then

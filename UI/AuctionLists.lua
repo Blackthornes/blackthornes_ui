@@ -391,14 +391,14 @@ function Lists:Build(page)
     local nameBox = Glass.Input(page, { width = S(720), height = BUTTON, size = Z.fontRow })
     nameBox:SetPoint("LEFT", nameLabel, "RIGHT", S(18), 0)
     nameBox:SetScript("OnEnterPressed", function() Lists:FinishNaming() end)
+    nameBox:SetScript("OnEscapePressed", function() Lists:StopNaming() end)
     self.nameBox = nameBox
     local make = Glass.Button(page, ts:Words("Make List"), { main = true, height = BUTTON, size = Z.fontSmall })
     make:SetPoint("LEFT", nameBox, "RIGHT", S(14), 0)
     make:SetScript("OnClick", function() Lists:FinishNaming() end)
     self.make = make
     local cancel = Glass.Button(page, ts:Words("Cancel"), { height = BUTTON, size = Z.fontSmall })
-    cancel:SetPoint("LEFT", make, "RIGHT", S(12), 0)
-    cancel:SetScript("OnClick", function() Lists.naming = nil Lists:Draw() end)
+    cancel:SetScript("OnClick", function() Lists:StopNaming() end)
     self.cancel = cancel
     self.namingParts = { nameLabel, nameBox, make, cancel }
 
@@ -598,7 +598,7 @@ function Lists:StartNaming(mode)
     if mode == "rename" and group then text = group.name end
     if mode == "copy" and group and group.own then text = ts:ExportList(group.index) or "" end
     self.nameBox:SetText(text)
-    local words = { new = "Make List", rename = "Save", save = "Save", paste = "Make List", copy = "Cancel" }
+    local words = { new = "Make List", rename = "Save", save = "Save", paste = "Make List" }
     self.make:SetLabel(ts:Words(words[mode] or "Make List"))
     self.nameLabel:SetText(ts:Words(mode == "paste" and "Paste a copied list here"
         or mode == "copy" and "Press Ctrl+C to copy, then Escape" or "List Name:"))
@@ -631,24 +631,55 @@ function Lists:FinishNaming()
         Say(why)
         return
     end
+    self:StopNaming()
+end
+
+--- Escape, Cancel, or done with it: the list's name and tools come back.
+function Lists:StopNaming()
+    if not self.naming then return end
     self.naming = nil
     self.nameBox:ClearFocus()
     self:Draw()
 end
 
+-- How long Delete reads Confirm, as Tradeskills' own does.
+local DELETE_WAIT = 4
+
 --- Delete, twice to be sure: the first click reads Confirm.
 function Lists:Delete()
     local group = self:Picked()
     if not (group and group.own) then return end
-    if self.armedDelete ~= group.key then
-        self.armedDelete = group.key
+    local armed = self.armedDelete
+    if not armed or armed.key ~= group.key then
+        armed = { key = group.key }
+        self.armedDelete = armed
+        ns.HoldConfirm(armed, function() if Lists.armedDelete then Lists:Draw() end end)
+        ns.After(DELETE_WAIT, function()
+            if Lists.armedDelete ~= armed then return end
+            Lists.armedDelete = nil
+            Lists:Draw()
+        end)
         self:Draw()
+        return
+    end
+    if ns.ConfirmHeld(armed) then
+        ns.HoldConfirm(armed, function() if Lists.armedDelete then Lists:Draw() end end)
         return
     end
     self.armedDelete = nil
     TS():DeleteList(group.index)
     self.pickedKey = nil
     self:Draw()
+end
+
+--- Leaving the tab: Delete stops asking and Copy closes. A name half typed
+--- waits, until the auction house closes.
+function Lists:LetGo(closed)
+    self.armedDelete = nil
+    if self.naming and (closed or self.naming == "copy") then
+        self.naming = nil
+        self.nameBox:ClearFocus()
+    end
 end
 
 --- Add, Enter in Add Item: or a click on a suggested name: puts the item on
@@ -846,6 +877,10 @@ function Lists:Draw()
 
     local naming = self.naming ~= nil
     for _, part in ipairs(self.namingParts) do part:SetShown(naming) end
+    -- Copy makes nothing, so it has only Cancel.
+    local making = naming and self.naming ~= "copy"
+    self.make:SetShown(making)
+    self.cancel:SetPoint("LEFT", making and self.make or self.nameBox, "RIGHT", making and S(12) or S(14), 0)
     self.title:SetShown(not naming)
     self.title:SetText(group and group.name or "")
 
@@ -858,6 +893,11 @@ function Lists:Draw()
         if group.queue and #group.lines > 0 then shown = { "save" } end
     end
     for _, button in pairs(self.tools) do button:Hide() end
+    -- Its word first: the row is laid out by how wide it is.
+    local armed = self.armedDelete
+    local confirming = armed ~= nil and group ~= nil and armed.key == group.key
+    self.tools.delete:SetLabel(ts:Words(confirming and "Confirm" or "Delete"))
+    self.tools.delete:SetWaiting(confirming and ns.ConfirmHeld(armed))
     local right = S(2866)
     for _, key in ipairs(shown) do
         local button = self.tools[key]
@@ -866,13 +906,17 @@ function Lists:Draw()
         button:Show()
         right = right - (button:GetWidth() or 0) - S(12)
     end
-    self.tools.delete:SetLabel(ts:Words(self.armedDelete == (group and group.key) and "Confirm" or "Delete"))
     self.title:SetPoint("TOPRIGHT", self.page, "TOPLEFT", right - S(18), -(TOP + S(6)))
 
     local lines = group and group.lines or {}
     local sort = group and self.sorts[group.key]
     self.items:SetSort(sort and sort.key or nil, sort ~= nil and not sort.ascending)
     self.items:SetData(self:Sorted(group, lines))
+    -- Another list starts at its first row.
+    if self.shownKey ~= self.pickedKey then
+        self.shownKey = self.pickedKey
+        self.items:ScrollToTop()
+    end
     self.items:SetEmpty(#lines == 0 and (group and group.own and ts:Words("Make a list, then add items to it.")
         or ts:Words("That's everything on the list.")) or nil)
 
@@ -931,6 +975,7 @@ function Lists:OnLoad()
     ns.RegisterEvent("BAG_UPDATE_DELAYED", function()
         if Window():Showing("lists") then Lists:DrawSoon() end
     end)
+    ns.OnAuctionHouseClosed(function() Lists:LetGo(true) end)
     -- Buy Sets moves on its own (the game's price, a buy going through).
     ns.RegisterEvent("AUCTION_HOUSE_SHOW", function()
         local ts = TS()
@@ -951,5 +996,6 @@ Window():RegisterTab("lists", {
     hide = function()
         TipLeave()
         Lists:ClearSuggestions()
+        Lists:LetGo()
     end,
 })

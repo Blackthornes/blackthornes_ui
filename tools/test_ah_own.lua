@@ -13,6 +13,11 @@ local Own, OwnUI, Window = ns.AuctionOwn, ns.AuctionOwnTabs, ns.AuctionWindow
 
 local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
 local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
+-- A click on Confirm, once its half second is over.
+local function Confirm(button)
+    env.RunTimers(0.6)
+    Click(button)
+end
 local function Wait() env.RunTimers(2.5) end
 local function Text(fs) return env.Plain(fs._text) end
 local function Label(button) return Text(button.label) end
@@ -58,7 +63,7 @@ Click(list.rows[3])
 suite.check("another pick lets it go", Label(tab.cancel) == "Cancel")
 Click(list.rows[2])
 Click(tab.cancel)
-Click(tab.cancel)
+Confirm(tab.cancel)
 suite.check("Confirm cancels it", fake.Called("CancelAuction") and fake.Called("CancelAuction")[1] == 21)
 suite.check("back to Cancel", Label(tab.cancel) == "Cancel")
 
@@ -101,11 +106,11 @@ Click(blist.rows[1])
 suite.check("bid starts at the lowest the game takes", btab.money:GetCopper() == 16000)
 Click(btab.bid)
 suite.check("Bid arms Confirm", Label(btab.bid) == "Confirm" and fake.Count("PlaceBid") == 0)
-Click(btab.bid)
+Confirm(btab.bid)
 suite.check("Confirm bids", fake.Called("PlaceBid")[1] == 31 and fake.Called("PlaceBid")[2] == 16000)
 Click(btab.buyout)
 suite.check("Buy Now arms Confirm", Label(btab.buyout) == "Confirm" and fake.Count("PlaceBid") == 1)
-Click(btab.buyout)
+Confirm(btab.buyout)
 suite.check("Confirm buys it out", fake.Called("PlaceBid")[2] == 20000)
 Click(blist.rows[2])
 suite.check("no buyout: Buy Now waits", not btab.buyout:IsEnabled())

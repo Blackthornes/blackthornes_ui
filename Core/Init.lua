@@ -237,6 +237,40 @@ function ns.IsPending(key)
 end
 
 --------------------------------------------------------------------------------
+-- Confirm on the same button
+--------------------------------------------------------------------------------
+
+-- A click on Confirm this soon after the click before it is part of a
+-- double-click or a quick run of clicks, not a yes. Each one starts the
+-- wait again, and Confirm is grey until it is over.
+ns.CONFIRM_WAIT = 0.5
+
+--- Runs fn once, `seconds` from now.
+function ns.After(seconds, fn)
+    local timer = rawget(_G, "C_Timer")
+    if type(timer) == "table" and type(timer.After) == "function" then
+        pcall(timer.After, seconds, function() ns.Try(fn) end)
+    end
+end
+
+local function Clock()
+    local clock = rawget(_G, "GetTime")
+    return type(clock) == "function" and clock() or 0
+end
+
+--- Starts Confirm's wait. `armed` is the table that remembers what Confirm
+--- is for; `lit` runs when the wait is over, to draw the button again.
+function ns.HoldConfirm(armed, lit)
+    armed.at = Clock()
+    ns.After(ns.CONFIRM_WAIT + 0.01, lit)
+end
+
+--- Is Confirm still waiting? A click now is not a yes.
+function ns.ConfirmHeld(armed)
+    return armed ~= nil and armed.at ~= nil and Clock() - armed.at < ns.CONFIRM_WAIT
+end
+
+--------------------------------------------------------------------------------
 -- Items: what the game knows of one, and names that come in late
 --------------------------------------------------------------------------------
 -- Forever has no GetItemInfo global, only C_Item.GetItemInfo, so every look at

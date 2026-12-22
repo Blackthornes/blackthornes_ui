@@ -358,6 +358,7 @@ function OwnUI:Draw(kind)
         tab.costLabel:SetShown(can)
         local confirming = can and armed and armed.kind == "cancel" and armed.auctionID == picked.auctionID
         tab.cancel:SetLabel(confirming and L["Confirm"] or L["Cancel"])
+        tab.cancel:SetWaiting(confirming and Own:Held())
         if can then tab.cancel:Enable() else tab.cancel:Disable() end
         if tab.cancelNext and ts then
             tab.cancelNext:SetLabel(undercut > 0 and ts:Format("Cancel next (%d)", undercut) or ts:Words("Cancel Next"))
@@ -368,6 +369,8 @@ function OwnUI:Draw(kind)
         local here = picked ~= nil and armed and armed.auctionID == picked.auctionID
         tab.bid:SetLabel(here and armed.kind == "bid" and L["Confirm"] or L["Bid"])
         tab.buyout:SetLabel(here and armed.kind == "buyout" and L["Confirm"] or L["Buy Now"])
+        tab.bid:SetWaiting(here and armed.kind == "bid" and Own:Held())
+        tab.buyout:SetWaiting(here and armed.kind == "buyout" and Own:Held())
         local canBid = picked ~= nil and (tab.money:GetCopper() or 0) > 0
         local canBuy = picked ~= nil and (picked.buyout or 0) > 0
         if canBid then tab.bid:Enable() else tab.bid:Disable() end

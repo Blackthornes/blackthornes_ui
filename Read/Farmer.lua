@@ -131,6 +131,7 @@ Readouts.Register({
     window = function() return Read.Field(G, "TrackerUI.frame") end,
     hover = function() return Words("Kills & Loot") end,
     click = function() Farmer:ToggleKillsAndLoot() end,
+    clock = true,
     events = { "LOOT_CLOSED", "CHAT_MSG_MONEY", "CHAT_MSG_LOOT" },
 })
 
@@ -157,5 +158,28 @@ Readouts.Register({
     window = function() return Read.Field(G, "UI.grindView") end,
     hover = function() return Words("Grind to 60") end,
     click = function() Farmer:OpenGrindTo60() end,
+    clock = true,
     events = { "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP" },
 })
+
+-- Both numbers fall with every minute nothing is looted or killed, with no
+-- game event. They are read again when the mouse goes over them (clock,
+-- above), when the player moves, 10 seconds apart at most, and when Farmer
+-- draws Kills & Loot again: its timer paused or reset, the panel cleared.
+ns.RegisterEvent("PLAYER_STARTED_MOVING", function()
+    ns.Coalesce("farmer.clock", 10, function()
+        Readouts:Refresh("farmer.hour")
+        Readouts:Refresh("farmer.level")
+    end)
+end)
+
+local heard = false
+local function HearFarmer()
+    if heard then return end
+    local panel = Read.Field(G, "TrackerUI")
+    local hook = rawget(_G, "hooksecurefunc")
+    if type(panel) ~= "table" or type(panel.Refresh) ~= "function" or type(hook) ~= "function" then return end
+    heard = pcall(hook, panel, "Refresh", function() Readouts:RefreshSoon("farmer.hour") end)
+end
+ns.RegisterEvent("PLAYER_LOGIN", HearFarmer)
+ns.RegisterEvent("ADDON_LOADED", HearFarmer)

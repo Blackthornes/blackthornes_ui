@@ -135,6 +135,18 @@ function Menu:Closed()
     if emblem and emblem.SetLit then emblem:SetLit(false) end
 end
 
+--- Would the flyout run off the screen on the menu's right, and fit on its
+--- left? (A short bar the player put by the right edge.)
+function Menu:FlyoutLeft(rim)
+    local screen = rawget(_G, "UIParent")
+    local left, right = self.frame:GetLeft(), self.frame:GetRight()
+    local width = (self.flyout:GetWidth() or 0) - rim
+    if not (screen and left and right) then return false end
+    -- The menu's own units: the screen's width at its scale.
+    local wide = (screen:GetWidth() or 0) * (screen:GetEffectiveScale() or 1) / (self.frame:GetEffectiveScale() or 1)
+    return right + width > wide and left - width >= 0
+end
+
 function Menu:ShowFlyout(row)
     for _, other in ipairs(self.rows) do other:SetPicked(other == row and row.windows ~= nil) end
     local list = row.windows
@@ -162,11 +174,13 @@ function Menu:ShowFlyout(row)
     -- Over a low bar it grows upward from the row. Level with the bar, its
     -- top corners are square, as the menu's are. Its left rim lies on the
     -- menu's right one, so the two share one gold line with no gap.
+    -- With no room for it on the right, it opens on the menu's left.
     local pad, rim = Z.popPad, Glass.Px(self.frame, 2)
-    if self.up then
-        self.flyout:SetPoint("BOTTOMLEFT", row, "BOTTOMRIGHT", pad - rim, -pad)
+    local edge, y = self.up and "BOTTOM" or "TOP", self.up and -pad or pad
+    if self:FlyoutLeft(rim) then
+        self.flyout:SetPoint(edge .. "RIGHT", row, edge .. "LEFT", rim - pad, y)
     else
-        self.flyout:SetPoint("TOPLEFT", row, "TOPRIGHT", pad - rim, pad)
+        self.flyout:SetPoint(edge .. "LEFT", row, edge .. "RIGHT", pad - rim, y)
     end
     self.flyout:SetSquareTop(not self.up and row == self.rows[1])
     self.flyout:Show()

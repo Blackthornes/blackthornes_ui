@@ -16,6 +16,11 @@ local Buy, Pane, Buying = ns.AuctionBuy, ns.AuctionBuyPane, ns.AuctionBuying
 
 local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
 local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
+-- A click on Confirm, once its half second is over.
+local function Confirm(button)
+    env.RunTimers(0.6)
+    Click(button)
+end
 local function Wait() env.RunTimers(2.5) end
 local function Label(button) return env.Plain(button.label._text) end
 
@@ -56,7 +61,7 @@ local start = fake.Called("StartCommoditiesPurchase")
 suite.check("Buy Now asks the price of one", start and start[1] == 2840 and start[2] == 1,
     start and tostring(start[2]))
 env.Fire("COMMODITY_PRICE_UPDATED", 349, 349)
-Click(Pane.buyButton)
+Confirm(Pane.buyButton)
 local confirm = fake.Called("ConfirmCommoditiesPurchase")
 suite.check("Confirm buys one", confirm and confirm[2] == 1, confirm and tostring(confirm[2]))
 

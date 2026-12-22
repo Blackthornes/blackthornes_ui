@@ -182,7 +182,7 @@ suite.check("the views stay, the prices go", Graph.tabs[1]:IsShown() and not Gra
     and not Graph.yours:IsShown() and not Graph.dot:IsShown())
 answer = function(seconds) return { seconds = seconds, now = NOW, points = {}, listed = {}, prices = 0 } end
 Graph:Refresh()
-suite.check("30 Day with no scans", Text(Graph.empty) == "No scans in the last 14 days. Scan the auction house to start the line.")
+suite.check("30 Day with no scans", Text(Graph.empty) == "No scans in the last 30 days. Scan the auction house to start the line.")
 Click(Graph.tabs[1])
 suite.check("7 Day with no scans", Text(Graph.empty) == "No scans in the last 7 days. Scan the auction house to start the line.")
 

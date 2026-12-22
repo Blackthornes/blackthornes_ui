@@ -30,6 +30,7 @@
 --   AuctionBuying:BuyNow()            -- first click: the quote; second: buy
 --   AuctionBuying:Bid(auctionID, amount, kind)  -- kind "bid" or "buyout"; first click arms
 --   AuctionBuying:Cancel()            -- drops a quote or an armed Confirm
+--   AuctionBuying:Held()              -- Confirm is grey: too soon after a click
 --   AuctionBuying.armed               -- nil, "quote", "confirm", "buying", "bid", "buyout"
 --   AuctionBuying.OnChange = function(what) end   -- "rows", "armed"
 --------------------------------------------------------------------------------
@@ -387,11 +388,27 @@ end
 
 local function NoteSend() ns.GateCall("NoteSend") end
 
+--- The click just made starts Confirm's wait (ns.HoldConfirm).
+function Buying:Hold()
+    self.hold = {}
+    ns.HoldConfirm(self.hold, function() if Buying.armed then Tell("armed") end end)
+    Tell("armed")
+end
+
+--- Confirm is up, or on its way, too soon after a click to be a yes.
+function Buying:Held()
+    return self.armed ~= nil and self.armed ~= "buying" and ns.ConfirmHeld(self.hold)
+end
+
 --- First click: asks the game for the price; second, once it answered: buys.
 function Buying:BuyNow()
     local item = self.item
     if not (item and item.commodity) then return false end
     if self.armed == "confirm" and self.quote then
+        if self:Held() then
+            self:Hold()
+            return false
+        end
         local api = Api()
         api.ConfirmCommoditiesPurchase(item.itemID, self.quote.quantity)
         NoteSend()
@@ -410,7 +427,11 @@ function Buying:BuyNow()
         Tell("armed")
         return true
     end
-    if self.armed then return false end
+    if self.armed then
+        -- The price is on its way: a second click only starts the wait again.
+        if self.armed == "quote" then self:Hold() end
+        return false
+    end
     if self.quantity <= 0 then return false end
     local api = Api()
     api.StartCommoditiesPurchase(item.itemID, self.quantity)
@@ -425,7 +446,7 @@ function Buying:BuyNow()
             if Buying.quoteToken == token and Buying.armed == "quote" then Buying:Cancel() end
         end)
     end
-    Tell("armed")
+    self:Hold()
     return true
 end
 
@@ -478,10 +499,13 @@ function Buying:Bid(kind, amount)
     if kind == "buyout" then amount = row.buyout end
     amount = tonumber(amount)
     if not amount or amount <= 0 then return false end
-    if kind == "bid" and row.buyout and amount >= row.buyout then
-        kind, amount = "buyout", row.buyout
-    end
+    -- A bid of the buyout or more pays the buyout, from the same button.
+    if kind == "bid" and row.buyout and amount >= row.buyout then amount = row.buyout end
     if self.armed == kind and self.armedAmount == amount and self.armedAuction == row.auctionID then
+        if self:Held() then
+            self:Hold()
+            return false
+        end
         local api = Api()
         api.PlaceBid(row.auctionID, amount)
         NoteSend()
@@ -493,7 +517,7 @@ function Buying:Bid(kind, amount)
     end
     self.armed = kind
     self.armedAmount, self.armedAuction = amount, row.auctionID
-    Tell("armed")
+    self:Hold()
     return true
 end
 

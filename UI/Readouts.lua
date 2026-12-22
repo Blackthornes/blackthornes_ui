@@ -8,7 +8,8 @@
 --         it), window = fn() -> frame|nil (the
 --         window its click opens: while shown, a short gold line runs under
 --         the readout), calm = bool (its read is heavy: never in a fight,
---         read after) }
+--         read after), clock = bool (its number moves with the clock:
+--         read again when the mouse goes over it) }
 --
 -- A readout's words are the bar's muted color; its numbers are painted
 -- white (Readouts.Format, Readouts.Number). Groups run farmer, tradeskills,
@@ -151,6 +152,9 @@ local function Widget(key)
     end
     widget:SetScript("OnEnter", function(self)
         self.hover:Show()
+        -- A number that moves with the clock is read afresh.
+        local d = Readouts.defs[self.key]
+        if d and d.clock then Readouts:Refresh(self.key) end
         ShowTip(self)
     end)
     widget:SetScript("OnLeave", function(self)
@@ -321,6 +325,8 @@ function Readouts:AfterFight()
         if def and Read(def) then moved = true end
     end
     if moved then self:Relayout() end
+    -- One that shows for the first time may have its window open.
+    self:CheckOpen()
 end
 
 function Readouts:RefreshSoon(key)

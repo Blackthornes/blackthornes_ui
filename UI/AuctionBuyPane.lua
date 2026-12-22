@@ -540,6 +540,7 @@ function Pane:DrawCommodity()
     local armed = Buying.armed
     button:SetLabel(armed == "confirm" and L["Confirm"] or L["Buy Now"])
     local can = (armed == "confirm") or (armed == nil and Buying.quantity > 0 and enough)
+    button:SetWaiting(armed == "confirm" and Buying:Held())
     if can then button:Enable() else button:Disable() end
 end
 
@@ -554,6 +555,8 @@ function Pane:DrawItem()
     local armed = Buying.armed
     self.bidButton:SetLabel(armed == "bid" and L["Confirm"] or L["Bid"])
     self.buyoutButton:SetLabel(armed == "buyout" and L["Confirm"] or L["Buy Now"])
+    self.bidButton:SetWaiting(armed == "bid" and Buying:Held())
+    self.buyoutButton:SetWaiting(armed == "buyout" and Buying:Held())
     local canBid = row ~= nil and not row.mine and (self.bidMoney:GetCopper() or 0) > 0
     local canBuy = row ~= nil and not row.mine and (row.buyout or 0) > 0
     if canBid then self.bidButton:Enable() else self.bidButton:Disable() end

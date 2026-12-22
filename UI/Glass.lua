@@ -1052,7 +1052,7 @@ function Glass.Button(parent, label, opts)
     --- the mouse is on it, sunk while it is held.
     function button:SetStyle(style, lit)
         self.style = style
-        local enabled = self:IsEnabled() and true or false
+        local enabled = self:IsEnabled() and not self.waiting
         local on = lit and enabled or false
         local down = self.held and enabled or false
         self.lit = lit and true or false
@@ -1107,6 +1107,15 @@ function Glass.Button(parent, label, opts)
         end
     end
 
+    --- Grey for now, and still hears its clicks: Confirm, a moment after
+    --- the click that brought it up (ns.HoldConfirm).
+    function button:SetWaiting(waiting)
+        waiting = waiting and true or false
+        if (self.waiting or false) == waiting then return end
+        self.waiting = waiting
+        self:SetStyle(self.style, self.lit)
+    end
+
     function button:SetPicked(picked)
         if self.style == "main" then return end
         self:SetStyle(picked and "picked" or "plain", self.lit)
@@ -1115,7 +1124,7 @@ function Glass.Button(parent, label, opts)
     button:SetScript("OnEnter", function(self) self:SetStyle(self.style, true) end)
     button:SetScript("OnLeave", function(self) self:SetStyle(self.style, false) end)
     button:SetScript("OnMouseDown", function(self)
-        if not self:IsEnabled() then return end
+        if not self:IsEnabled() or self.waiting then return end
         self.held = true
         self.label:SetPoint("CENTER", self, "CENTER", 0, -Glass.Px(self, 2))
         self:SetStyle(self.style, self.lit)
