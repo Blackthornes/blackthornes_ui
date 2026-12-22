@@ -21,6 +21,32 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.8.0
+
+- Auctions: Your auctions are on the left. Pick one to see everyone's listings on the right, with yours lit and how many sell before it. With Blackthornes Tradeskills on, it opens on the one undercut the most.
+- Bids: Pick a bid to bid again or buy out beside the list.
+- Lists, Snipe and Favors: They share the look of Buy and Sell, with prices in coin columns and the main buttons along the foot.
+- More than you have: Total turns red and Buy Now goes grey when you don't have the gold. Bids do the same.
+- Star on Buy: Click the star by an item's name to add it to Favorites or take it out.
+- XP line: Hover it for your level, XP, rested XP and quests to hand in.
+- Open on the Last Tab: A new switch in Settings, off to start.
+
+Fixes and changes:
+- A double-click no longer goes through Confirm when you buy, bid, cancel or delete.
+- A bid of the buyout or more asks for Confirm on the button you clicked.
+- After a bid, the boxes show the next bid you can make.
+- A list's Delete goes back after 4 seconds, on another tab and when the auction house closes.
+- Copy on a list closes on Escape, Cancel and a change of tab.
+- A list opens at its first row.
+- The Price heading is marked after Search All, a list's Search and a search from Tradeskills.
+- "Scan complete" no longer shows on your next visit.
+- The price line's 30 Day view says 30 days.
+- Gold an hour and the time to your next level on the bar stay up to date.
+- The bar menu's side list opens on the left when there is no room on the right.
+- The gold line for an open window shows as soon as a fight ends.
+- Auctions and Bids say when you have none.
+- The auction house uses less memory, and long searches show faster.
+
 ## 1.7.8
 
 Fixes and changes:
