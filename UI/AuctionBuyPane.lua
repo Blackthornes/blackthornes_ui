@@ -460,7 +460,8 @@ local function FillAuction(row, data)
     ns.AuctionSell.FillCoins(row, data.buyout, short and "bad" or nil)
     for _, tex in ipairs(row.glow) do tex:Hide() end
     row.before:Hide()
-    local each = data.buyout and data.buyout > 0 and data.buyout / math.max(1, data.count or 1) or nil
+    local each = data.buyout and data.buyout > 0 and Buying.item
+        and TS():UnitPrice(Buying.item.itemID, data.buyout, data.count or 1) or nil
     local value = Pane.percentOn and Buying.item
         and (data.link and TS():AuctionValue(Buying.item.itemID, data.link) or Pane.valueEach) or nil
     FillPercent(row, each, value)

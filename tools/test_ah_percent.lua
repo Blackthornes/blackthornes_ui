@@ -122,6 +122,13 @@ suite.check("a stack is judged per item", Text(RowFor(12).cells.pct) == "115%", 
 suite.check("a random suffix by its own value", Text(RowFor(13).cells.pct) == "90%", Text(RowFor(13).cells.pct))
 suite.check("a listing with no buyout has none", Text(RowFor(14).cells.pct) == "")
 
+-- Gear never stacks: a count beside it says nothing about the price (an
+-- 84s belt was read as 1s, a player's report, 2026-12-22).
+ts.oneEach[2852] = true
+Pane:Draw()
+suite.check("gear is judged by its whole buyout", Text(RowFor(12).cells.pct) == "230%", Text(RowFor(12).cells.pct))
+ts.oneEach[2852] = nil
+
 -- Off again: gone.
 ts.Config:Set("percentOfValue", false)
 suite.check("turned off, the percent goes", not Shown(auctions))
