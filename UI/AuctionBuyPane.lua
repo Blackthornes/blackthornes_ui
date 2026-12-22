@@ -38,6 +38,7 @@ local PCT_WIDTH = S(110)
 local INNER = S(20)             -- the list and the strip start here
 local ICON, ICON_LEFT, ICON_TOP = S(76), S(30), S(18)
 local NAME_LEFT, NAME_TOP = S(128), S(34)
+local STAR, STAR_GAP = S(30), S(20) -- the star after the name
 local VALUE_MID = S(56)         -- Tradeskills' value each, by the name
 local GRAPH_TOP = S(118)        -- the price line, a little under the icon
 local GRAPH_GAP = S(20)         -- from the line's foot to the rows
@@ -180,6 +181,22 @@ function Pane:Build(pane)
     name:SetJustifyH("LEFT")
     name:SetWordWrap(true)
     self.name = name
+
+    -- The star after it: a click makes the item a favorite, or takes it out.
+    -- It hears clicks a little past its points.
+    local star = CreateFrame("Button", nil, pane)
+    star:SetSize(STAR + S(16), STAR + S(16))
+    star:SetScript("OnClick", function()
+        local item = Buying.item
+        if item then ns.AuctionSearch:ToggleFavorite(item.itemKey) end
+    end)
+    local mark = star:CreateTexture(nil, "ARTWORK")
+    mark:SetSize(STAR, STAR)
+    mark:SetPoint("CENTER", star, "CENTER", 0, 0)
+    star.mark = mark
+    star:SetScript("OnEnter", function(self) self.over = true; Pane:DrawStar() end)
+    star:SetScript("OnLeave", function(self) self.over = false; Pane:DrawStar() end)
+    self.star = star
 
     -- Tradeskills' value each, at the right of the name.
     local value = CreateFrame("Frame", nil, pane)
@@ -387,13 +404,20 @@ local function FillBidCoins(row, copper)
     end
 end
 
+--- What bidding or paying `amount` on a listing takes from your gold.
+function Pane.Cost(data, amount)
+    return Buying.Cost(data, amount, data.mineBid)
+end
+
 -- One listing: its buyout (per item when it holds a stack; a listing with
 -- its own link, a random suffix, has its own value), the percent, the
 -- bid, the time left and Yours or Your Bid.
 local function FillAuction(row, data)
     row.cells.price:SetText("")
     row.coinInset, row.coinColumn = -(Pane.buyoutTrim or 0) * COIN_COLUMN, COIN_COLUMN
-    ns.AuctionSell.FillCoins(row, data.buyout)
+    -- The one picked is red when it costs more than you have.
+    local short = row.isPicked and not Buying.CanPay(Pane.Cost(data, data.buyout))
+    ns.AuctionSell.FillCoins(row, data.buyout, short and "bad" or nil)
     for _, tex in ipairs(row.glow) do tex:Hide() end
     row.before:Hide()
     local each = data.buyout and data.buyout > 0 and data.buyout / math.max(1, data.count or 1) or nil
@@ -522,7 +546,10 @@ function Pane:DrawCommodity()
     local total, enough = Buying:Total()
     local quote = Buying.quote
     if Buying.armed == "confirm" and quote and quote.total then total = quote.total end
-    self.total:SetText(Buying.quantity > 0 and (Glass.Coins(total, ns.AuctionSell.TOTAL_COIN) or "") or "")
+    -- More than you have: Total in red, and Buy Now grey.
+    local pays = Buying.quantity <= 0 or Buying.CanPay(total)
+    self.total:SetText(Buying.quantity > 0
+        and (Glass.Coins(total, ns.AuctionSell.TOTAL_COIN, not pays and "bad" or nil) or "") or "")
     self:PlaceTotal()
 
     local ts = TS()
@@ -540,7 +567,7 @@ function Pane:DrawCommodity()
     local armed = Buying.armed
     button:SetLabel(armed == "confirm" and L["Confirm"] or L["Buy Now"])
     -- While the game's answer is on its way it is grey, and hears the clicks.
-    local can = armed ~= nil or (Buying.quantity > 0 and enough)
+    local can = pays and (armed ~= nil or (Buying.quantity > 0 and enough))
     button:SetWaiting(Buying:Held())
     if can then button:Enable() else button:Disable() end
 end
@@ -558,8 +585,13 @@ function Pane:DrawItem()
     self.buyoutButton:SetLabel(armed == "buyout" and L["Confirm"] or L["Buy Now"])
     self.bidButton:SetWaiting(armed == "bid" and Buying:Held())
     self.buyoutButton:SetWaiting(armed == "buyout" and Buying:Held())
-    local canBid = row ~= nil and not row.mine and (self.bidMoney:GetCopper() or 0) > 0
+    local amount = self.bidMoney:GetCopper() or 0
+    local canBid = row ~= nil and not row.mine and amount > 0
     local canBuy = row ~= nil and not row.mine and (row.buyout or 0) > 0
+    local short = canBid and not Buying.CanPay(Pane.Cost(row, amount))
+    self.bidMoney:SetBad(short)
+    canBid = canBid and not short
+    canBuy = canBuy and Buying.CanPay(Pane.Cost(row, row.buyout))
     if canBid then self.bidButton:Enable() else self.bidButton:Disable() end
     if canBuy then self.buyoutButton:Enable() else self.buyoutButton:Disable() end
 end
@@ -594,7 +626,7 @@ function Pane:DrawValue()
     local item = Buying.item
     local each = ts and ts:Present() and item and ts:Price(item.itemID) or nil
     self.valueRow:SetShown(each ~= nil)
-    local room = (self.pane:GetWidth() or 0) - NAME_LEFT - Strip().STRIP_PAD
+    local room = (self.pane:GetWidth() or 0) - NAME_LEFT - Strip().STRIP_PAD - STAR_GAP - STAR
     if each then
         self.value:SetText((Glass.Coins(each) or "") .. " " .. Theme.Paint("muted", L["each"]))
         room = room - (self.value:GetStringWidth() or 0) - S(14)
@@ -606,8 +638,26 @@ function Pane:DrawValue()
     -- stay clear of the headings under it.
     Theme.Font(self.name, Z.fontItem)
     local measure = self.name.GetUnboundedStringWidth or self.name.GetStringWidth
-    local ok, full = pcall(measure, self.name)
-    if ok and (tonumber(full) or 0) > width then Theme.Font(self.name, Z.fontTab) end
+    local function Full()
+        local ok, full = pcall(measure, self.name)
+        return ok and tonumber(full) or 0
+    end
+    local full = Full()
+    if full > width then
+        Theme.Font(self.name, Z.fontTab)
+        full = Full()
+    end
+    self.star:ClearAllPoints()
+    self.star:SetPoint("CENTER", self.name, "LEFT", math.min(full, width) + STAR_GAP + STAR / 2, 0)
+end
+
+--- The star: gold for a favorite, an outline for the rest, lighter under
+--- the mouse.
+function Pane:DrawStar()
+    local item = Buying.item
+    if not (self.star and item) then return end
+    local on = ns.AuctionSearch:IsFavorite(item.itemKey)
+    Glass.Art(self.star.mark, on and "star_fill" or "star", on and "accentHi" or (self.star.over and "text" or "muted"))
 end
 
 function Pane:Draw()
@@ -619,6 +669,7 @@ function Pane:Draw()
     self.pane:SetShown(shown)
     self.holder:SetShown(shown)
     self.name:SetShown(shown)
+    self.star:SetShown(shown and type(item.itemKey) == "table")
     self.commodity:SetShown(shown and item.commodity == true)
     self.item:SetShown(shown and item.commodity ~= true)
     if Buy().DrawNote then Buy():DrawNote() end
@@ -629,8 +680,14 @@ function Pane:Draw()
     local r, g, b = Theme.QualityColor(item.quality or 1)
     if r then self.name:SetTextColor(r, g, b) else self.name:SetTextColor(Theme.Unpack("text")) end
     self:DrawValue()
+    self:DrawStar()
     self:DrawLine()
-    if item.commodity then self:DrawCommodity() else self:DrawItem() end
+    self:DrawGoods()
+end
+
+--- The item's prices or listings, and the buttons under them.
+function Pane:DrawGoods()
+    if Buying.item.commodity then self:DrawCommodity() else self:DrawItem() end
 end
 
 --- The link a random suffix ("of the Monkey") needs, from its auctions;
@@ -682,6 +739,7 @@ function Pane:OnLoad()
     local buy = Buy()
     buy.OnBuilt = function() Pane:Build(buy.pane) end
     buy.OnPick = function(data) Pane:Pick(data) end
+    buy.OnFavorites = function() Pane:DrawStar() end
     buy.OnHidden = function()
         Buying:Cancel()
         if Pane.graph then Pane.graph:HoverStop() end
@@ -700,6 +758,12 @@ function Pane:OnLoad()
         -- Listings that came in may be new prices on the line.
         if what == "rows" and Pane.graph and Buying.state == "done" then Pane.graph:RefreshSoon() end
     end
+    -- Gold came or went: what you can pay for changed.
+    Window():On("PLAYER_MONEY", function()
+        ns.Coalesce("auctionBuy.money", 0.1, function()
+            if Window():Showing("buy") and Buying.item then Pane:DrawGoods() end
+        end)
+    end)
     -- Tradeskills' "Show Percent of Value:" turned on or off.
     ns.RegisterEvent("AUCTION_HOUSE_SHOW", function()
         local ts = TS()

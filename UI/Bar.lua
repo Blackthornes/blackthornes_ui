@@ -307,6 +307,7 @@ local function CursorX(frame)
     if not (ok and okScale and type(x) == "number" and type(scale) == "number" and scale > 0) then return nil end
     return x / scale
 end
+Bar.CursorX = CursorX
 
 local function Round(value)
     return math.floor(value * 100 + 0.5) / 100

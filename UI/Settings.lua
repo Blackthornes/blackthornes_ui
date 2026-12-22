@@ -11,6 +11,8 @@
 --                                  for the addons that are loaded
 --   Use the Game's Auction House:  db.useGameAH (false; our auction house
 --                                  reads it)
+--   Open on the Last Tab:          db.openLastTab (false; our auction house
+--                                  keeps the tab as db.lastTab)
 --
 -- The one window is the five's (their UI/OneSettings.lua, shared through
 -- _G.BlackthornesOneSettings). This addon joins it as an entry with one
@@ -124,6 +126,11 @@ local function Rows()
                 DB().useGameAH = on
             end
         end,
+    }
+    rows[#rows + 1] = {
+        label = L["Open on the Last Tab:"],
+        get = function() return DB().openLastTab == true end,
+        set = function(on) DB().openLastTab = on and true or false end,
     }
     return rows
 end

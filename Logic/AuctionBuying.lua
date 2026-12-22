@@ -386,6 +386,23 @@ function Buying:SetQuantity(n)
     if self.armed then self:Cancel() end
 end
 
+--- Has the player gold for `copper`? Yes when the game won't say how much
+--- there is: nothing is blocked on a guess.
+function Buying.CanPay(copper)
+    if type(copper) ~= "number" then return true end
+    local ok, enough = pcall(function() return tonumber(ns.CallGlobal("GetMoney")) >= copper end)
+    return not ok or enough
+end
+
+--- What a bid or buyout of `amount` on a listing takes from the player's
+--- gold: never more than its buyout, and only the rest while the highest bid
+--- is theirs (`highest`), as the game holds that one already.
+function Buying.Cost(row, amount, highest)
+    if type(amount) ~= "number" then return nil end
+    if (row.buyout or 0) > 0 then amount = math.min(amount, row.buyout) end
+    return math.max(0, amount - (highest and row.bid or 0))
+end
+
 local function NoteSend() ns.GateCall("NoteSend") end
 
 --- The click just made starts Confirm's wait (ns.HoldConfirm).

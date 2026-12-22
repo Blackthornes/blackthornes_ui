@@ -586,6 +586,7 @@ function Window:SelectTab(key)
         if def.build then def.build(page) end
     end
     self.current = key
+    ns.DB().lastTab = key
     for tabKey, tab in pairs(self.tabButtons) do
         tab.on = tabKey == key
         tab:SetOn(tab.on)
@@ -659,7 +660,16 @@ function Window:SetFolded(folded)
     self:WheelSoon()
 end
 
---- Opens ours on Buy, as the game's own window opens.
+--- The tab to open on: Buy, as the game's own window does, or the one used
+--- last with "Open on the Last Tab:" on (Buy when it isn't there now).
+function Window:FirstTab()
+    local db = ns.DB()
+    local last = db.openLastTab == true and self.defs[db.lastTab or ""] or nil
+    if last and self:Offers(last) then return db.lastTab end
+    return self.order[1] and self.order[1].key
+end
+
+--- Opens ours.
 function Window:Open()
     local frame = self:Build()
     self.folded = false
@@ -675,8 +685,7 @@ function Window:Open()
     self:UpdateGold()
     self:BuildTabs()
     self:UpdateScan()
-    local first = self.order[1] and self.order[1].key
-    self:SelectTab(first)
+    self:SelectTab(self:FirstTab())
 end
 
 --- Hides ours without closing the auction house (the switch, a close the

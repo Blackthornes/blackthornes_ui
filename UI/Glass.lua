@@ -1605,13 +1605,15 @@ local function Big(n)
     end
     return tostring(n)
 end
+Glass.Big = Big
 
 --- Copper as the game draws money: gold, silver and copper numbers each
 --- beside its own coin. Copper is left off when there is gold and no
 --- copper. nil for anything that is not a plain number. `coin` (optional):
 --- { size = units, room = units } for coins smaller than the line, set off
---- the number (a large Total).
-function Glass.Coins(copper, coin)
+--- the number (a large Total). `key` (optional): one Theme color for every
+--- number ("bad" for more than the player has); the coins stay as they are.
+function Glass.Coins(copper, coin, key)
     if type(copper) ~= "number" then return nil end
     local ok = pcall(function() return copper + 0 end)
     if not ok then return nil end
@@ -1623,13 +1625,13 @@ function Glass.Coins(copper, coin)
     local parts = {}
     local size, room = coin and coin.size, coin and coin.room
     if gold > 0 then
-        parts[#parts + 1] = Theme.Paint("gold", Big(gold)) .. Coin("gold", room, size)
+        parts[#parts + 1] = Theme.Paint(key or "gold", Big(gold)) .. Coin("gold", room, size)
     end
     if gold > 0 or silver > 0 then
-        parts[#parts + 1] = Theme.Paint("silver", silver) .. Coin("silver", room, size)
+        parts[#parts + 1] = Theme.Paint(key or "silver", silver) .. Coin("silver", room, size)
     end
     if not (gold > 0 and rest == 0) then
-        parts[#parts + 1] = Theme.Paint("copper", rest) .. Coin("copper", room, size)
+        parts[#parts + 1] = Theme.Paint(key or "copper", rest) .. Coin("copper", room, size)
     end
     local text = table.concat(parts, " ")
     if negative then text = "-" .. text end
@@ -1638,8 +1640,9 @@ end
 
 --- Copper for money in columns, as a list of prices lines up: the gold,
 --- silver and copper words, each beside its coin, or nil where that coin
---- is 0 (nothing at all shows 0 copper). nil for no plain number.
-function Glass.CoinColumns(copper)
+--- is 0 (nothing at all shows 0 copper). nil for no plain number. `key`: as
+--- in Coins.
+function Glass.CoinColumns(copper, key)
     if type(copper) ~= "number" then return nil end
     local ok = pcall(function() return copper + 0 end)
     if not ok then return nil end
@@ -1647,7 +1650,7 @@ function Glass.CoinColumns(copper)
     local gold = math.floor(copper / 10000)
     local silver = math.floor((copper % 10000) / 100)
     local rest = copper % 100
-    local function Part(kind, n) return Theme.Paint(kind, Big(n)) .. Coin(kind) end
+    local function Part(kind, n) return Theme.Paint(key or kind, Big(n)) .. Coin(kind) end
     return gold > 0 and Part("gold", gold) or nil,
         silver > 0 and Part("silver", silver) or nil,
         (rest > 0 or copper == 0) and Part("copper", rest) or nil

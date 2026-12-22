@@ -1,7 +1,7 @@
 -- Settings: Blackthornes UI's page in the five addons' one Settings window,
 -- or with none of them loaded its own glass window: Show the Bar, Unlock
--- Bar and Bar Location, one switch per readout and Use the Game's Auction
--- House. /bui and the emblem menu open it.
+-- Bar and Bar Location, one switch per readout, Use the Game's Auction
+-- House and Open on the Last Tab. /bui and the emblem menu open it.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("settings")
@@ -65,7 +65,8 @@ suite.check("under Unlock Bar", locationRow and Settings.switches[2]:GetTop() > 
 suite.check("a switch per readout", all:find("Kills & Loot:", 1, true) and all:find("Grind to 60:", 1, true)
     and all:find("Goblin Gold:", 1, true) and all:find("Craft Queue:", 1, true) and all:find("Sales:", 1, true)
     and all:find("My Gear:", 1, true) and all:find("Pet:", 1, true) and all:find("Butler:", 1, true), all)
-suite.check("the auction house switch is last", labels[#labels] == "Use the Game's Auction House:", labels[#labels])
+suite.check("the auction house switches are last", labels[#labels - 1] == "Use the Game's Auction House:"
+    and labels[#labels] == "Open on the Last Tab:", labels[#labels])
 local heading = Settings.headings and Settings.headings[1]
 suite.check("its own window heads the readout switches with Show on the Bar:",
     heading ~= nil and env.Plain(heading._text) == "Show on the Bar:", heading and heading._text)
@@ -200,7 +201,8 @@ do
     suite.check("Bar Location's hover", rows[3].hover == "Puts the bar back where it started.")
     suite.check("a switch per readout", all:find("switch:Kills & Loot:", 1, true) ~= nil, all)
     suite.check("the auction house last, under its own heading",
-        list[#list - 1] == "section:Auction House" and list[#list] == "switch:Use the Game's Auction House:", all)
+        list[#list - 2] == "section:Auction House" and list[#list - 1] == "switch:Use the Game's Auction House:"
+            and list[#list] == "switch:Open on the Last Tab:", all)
     suite.check("no See-Through row", not all:find("See", 1, true), all)
     local headingAt, firstReadout
     for i, text in ipairs(list) do

@@ -142,6 +142,7 @@ Theme.colors = {
     readyBottom = RGB(201, 160, 74, 0.40),
     readyStripe = RGB(255, 240, 200, 0.22),
     rested = RGB(40, 110, 235, 0.62),   -- the game's own rested blue
+    restedWords = Hex("#6FB0FF"),       -- and its number in the line's hover
     xpTick = Black(0.70),
     xpTip = Hex("#FFF6DC"),     -- where earned XP ends
     -- The B emblem: a crisp pale gold diamond on a dark fill.

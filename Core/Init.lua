@@ -457,6 +457,9 @@ ns.DEFAULTS = {
     },
     -- "Use the Game's Auction House:"; ours is on unless this is ticked.
     useGameAH = false,
+    -- "Open on the Last Tab:" (off to start). The tab used last is kept as
+    -- lastTab, with no default. Never rename these keys.
+    openLastTab = false,
     -- Where each window was dragged: [key] = { point, relativePoint, x, y }.
     windowSpots = {},
     -- Auctions sold since the player last looked, per character GUID.
