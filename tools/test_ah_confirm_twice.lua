@@ -150,6 +150,52 @@ suite.check("a price that took a second: ready at once", Label(Pane.buyButton) =
 Click(Pane.buyButton)
 suite.check("one click buys it", Bought() == buys + 2)
 
+-- Clicks while the price is on its way count too: the button is grey, and
+-- still hears them.
+local function Ask()
+    Buying:OnBought()
+    env.RunTimers(2.5)
+    env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2840)
+    env.RunTimers(0.2)
+    Buying:SetQuantity(20)
+    Pane:DrawCommodity()
+    Click(Pane.buyButton)
+end
+Ask()
+for _ = 1, 3 do
+    env.RunTimers(0.2)
+    Click(Pane.buyButton)
+end
+suite.check("the price on its way: grey", Label(Pane.buyButton) == "Buy Now" and Grey(Pane.buyButton))
+env.Fire("COMMODITY_PRICE_UPDATED", 349, 6980)
+env.RunTimers(0.1)
+Click(Pane.buyButton)
+suite.check("a run of clicks that ends on Confirm buys nothing", Bought() == buys + 2 and Buying.armed == "confirm")
+
+-- The game can answer Confirm with a new price in place of a sale. The
+-- second click of a double-click is not a yes to that one.
+env.RunTimers(0.6)
+Click(Pane.buyButton)
+suite.check("Confirm goes to the game", Bought() == buys + 3)
+env.RunTimers(0.1)
+env.Fire("COMMODITY_PRICE_UPDATED", 900, 18000)
+suite.check("a new price: Confirm, grey", Label(Pane.buyButton) == "Confirm" and Grey(Pane.buyButton))
+env.RunTimers(0.1)
+Click(Pane.buyButton)
+suite.check("the second click doesn't buy at it", Bought() == buys + 3 and Buying.armed == "confirm")
+env.RunTimers(0.6)
+suite.check("then it lights up", not Grey(Pane.buyButton))
+
+-- The price moves under a Confirm that is lit: a click on its way was for
+-- the old total. The same total again changes nothing.
+env.Fire("COMMODITY_PRICE_UPDATED", 900, 18000)
+suite.check("the same price again: still lit", not Grey(Pane.buyButton))
+env.Fire("COMMODITY_PRICE_UPDATED", 950, 19000)
+suite.check("a new total waits half a second", Grey(Pane.buyButton))
+Click(Pane.buyButton)
+suite.check("a click right then buys nothing", Bought() == buys + 3)
+Buying:Cancel()
+
 --------------------------------------------------------------------------------
 -- Bids and Auctions
 --------------------------------------------------------------------------------
@@ -219,6 +265,12 @@ local press = Lists.sets.rows[1].press
 suite.check("Buy Sets: Buy", press:IsVisible() and Label(press) == "Buy" and not Grey(press))
 Click(press)
 suite.check("one click asks the price", Pressed() == 1)
+Set("asking")
+for _ = 1, 2 do
+    env.RunTimers(0.2)
+    Click(press)
+end
+suite.check("clicks while it is on its way ask nothing more", Pressed() == 1 and Grey(press))
 Set("quoted")
 suite.check("the price is here: Confirm, grey", Label(press) == "Confirm" and Grey(press))
 Click(press)

@@ -539,8 +539,9 @@ function Pane:DrawCommodity()
     local button = self.buyButton
     local armed = Buying.armed
     button:SetLabel(armed == "confirm" and L["Confirm"] or L["Buy Now"])
-    local can = (armed == "confirm") or (armed == nil and Buying.quantity > 0 and enough)
-    button:SetWaiting(armed == "confirm" and Buying:Held())
+    -- While the game's answer is on its way it is grey, and hears the clicks.
+    local can = armed ~= nil or (Buying.quantity > 0 and enough)
+    button:SetWaiting(Buying:Held())
     if can then button:Enable() else button:Disable() end
 end
 

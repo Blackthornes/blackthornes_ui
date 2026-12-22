@@ -74,6 +74,7 @@ Buying:Cancel()
 env.Type(box, "5")
 Click(Pane.buyButton)
 env.Fire("COMMODITY_PRICE_UPDATED", 120, 600)
+env.RunTimers(0.6)     -- Confirm's half second
 Click(Pane.buyButton)
 suite.check("bought 5", fake.Called("ConfirmCommoditiesPurchase")[2] == 5)
 env.Fire("COMMODITY_PURCHASE_SUCCEEDED")

@@ -218,7 +218,7 @@ suite.check("Buy goes to Tradeskills, from the click", tsfake.Called("PressSet")
 run.rows[1].state = "asking"
 ts.ShoppingListsView:Refresh(true)
 env.RunTimers(0.2)
-suite.check("waiting on the game, the button rests", setRows[1].press:IsShown() and not setRows[1].press:IsEnabled())
+suite.check("waiting on the game, the button is grey", setRows[1].press:IsShown() and setRows[1].press.waiting == true)
 run.rows[1].state, run.rows[1].quote = "quoted", 500
 ts.ShoppingLists.version = 1
 ts.ShoppingListsView:Refresh(true)

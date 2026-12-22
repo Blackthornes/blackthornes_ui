@@ -218,7 +218,7 @@ local function MakeSetRow(row)
     press:SetScript("OnClick", function()
         if not row.setIndex then return end
         -- The game's price can come between the two clicks of a double-click.
-        local early = row.quoted and Lists.SetHeld(row.setIndex)
+        local early = row.asking or (row.quoted and Lists.SetHeld(row.setIndex))
         Lists.setHold = { index = row.setIndex }
         ns.HoldConfirm(Lists.setHold, function() Lists:Draw() end)
         if not early then TS():PressSet(row.setIndex) end
@@ -246,6 +246,8 @@ local function FillSetRow(row, data)
     row.cells.cost:SetText(Glass.Coins(data.cost or 0) or "")
     row.cells.cost:SetTextColor(Theme.Unpack(got and "muted" or "text"))
     row.setIndex, row.quoted = data.index, data.state == "quoted"
+    -- The game's answer is on its way: the button is grey, and hears clicks.
+    row.asking = not row.quoted and data.state ~= "todo"
     row.press:Hide()
     row.tag:Hide()
     if got then
@@ -263,10 +265,8 @@ local function FillSetRow(row, data)
     end
     local quoted = row.quoted
     row.press:SetLabel(ts:Words(quoted and "Confirm" or "Buy"))
-    row.press:SetWaiting(quoted and Lists.SetHeld(data.index))
+    row.press:SetWaiting(row.asking or (quoted and Lists.SetHeld(data.index)))
     row.press:SetStyle(data.active and "main" or "plain")
-    -- Waiting on the game: the button rests until it answers.
-    row.press:SetEnabled(data.state == "todo" or quoted)
     row.press:Show()
 end
 

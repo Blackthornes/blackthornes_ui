@@ -395,9 +395,11 @@ function Buying:Hold()
     Tell("armed")
 end
 
---- Confirm is up, or on its way, too soon after a click to be a yes.
+--- Too soon after a click for the next one to be a yes. While the game's
+--- answer is on its way no click is one.
 function Buying:Held()
-    return self.armed ~= nil and self.armed ~= "buying" and ns.ConfirmHeld(self.hold)
+    if self.armed == nil then return false end
+    return self.armed == "quote" or self.armed == "buying" or ns.ConfirmHeld(self.hold)
 end
 
 --- First click: asks the game for the price; second, once it answered: buys.
@@ -424,12 +426,13 @@ function Buying:BuyNow()
                 Buying:Reload()
             end
         end)
-        Tell("armed")
+        -- The game may answer with a new price: this click is no yes to it.
+        self:Hold()
         return true
     end
     if self.armed then
-        -- The price is on its way: a second click only starts the wait again.
-        if self.armed == "quote" then self:Hold() end
+        -- The game's answer is on its way: a click only starts the wait again.
+        self:Hold()
         return false
     end
     if self.quantity <= 0 then return false end
@@ -457,9 +460,13 @@ end
 function Buying:OnQuote(unit, total)
     local armed = self.armed
     if not self.quote or not (armed == "quote" or armed == "confirm" or armed == "buying") then return end
+    local before = self.quote.total
     self.quote.unit = tonumber(unit)
     self.quote.total = tonumber(total)
     self.armed = "confirm"
+    -- Another total under Confirm: a click already on its way was for the
+    -- old one.
+    if before and before ~= self.quote.total then self:Hold() end
     -- The game keeps a quote a short while; it is dropped when it runs out.
     local seconds = tonumber(Call("GetQuoteDurationRemaining")) or 30
     self.quoteToken = (self.quoteToken or 0) + 1
