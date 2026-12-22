@@ -140,11 +140,14 @@ function fake.New()
     function ts.Prices:GetAge(id) return fake.scanAge[id] end
     ts.Util = ts.Util or {}
     function ts.Util.FormatAge(seconds)
+        if seconds < 60 then return "just now" end
         if seconds < 3600 then return ("%dm"):format(math.floor(seconds / 60)) end
         if seconds < 86400 then return ("%dh"):format(math.floor(seconds / 3600)) end
         return ("%dd"):format(math.floor(seconds / 86400))
     end
-    function ts.Util.FormatAgeAgo(seconds) return ts.Util.FormatAge(seconds) .. " ago" end
+    function ts.Util.FormatAgeAgo(seconds)
+        return ts.Util.FormatAge(seconds) .. (seconds < 60 and "" or " ago")
+    end
     ts.Recipes = ts.Recipes or {}
     fake.names = {}
     function ts.Recipes:GetCharacterName(who) return fake.names[who] end

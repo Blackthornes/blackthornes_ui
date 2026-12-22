@@ -53,6 +53,37 @@ suite.check("Cheapest marked", Text(list.rows[3].cells.mark) == "Cheapest")
 suite.check("the alt's row says to log in", Text(list.rows[5].cells.mark) == "Log in to cancel")
 suite.check("and names the character in full, then the price each",
     Text(list.rows[5].detail):find("^Brannoc Stormfallow   90s 0c each") ~= nil, Text(list.rows[5].detail))
+-- The line under an alt's name says what its right end has no room for.
+local alt = tsfake.auctionRows[4]
+suite.check("an alt's with no fresh scan says how old the last one is",
+    Text(list.rows[5].detail):find("Scanned 2h ago$") ~= nil, Text(list.rows[5].detail))
+alt.state, alt.gap = "undercut", 1000
+OwnUI:Draw("auctions")
+suite.check("an alt's auction that is undercut says by how much",
+    Text(list.rows[5].detail) == "Brannoc Stormfallow   90s 0c each   10s 0c under", Text(list.rows[5].detail))
+alt.state, alt.gap = "cheapest", nil
+OwnUI:Draw("auctions")
+suite.check("a cheapest one does not", Text(list.rows[5].detail) == "Brannoc Stormfallow   90s 0c each", Text(list.rows[5].detail))
+-- A long name and a big price: the price each goes, never the name.
+tsfake.names["Player-1-0002"] = "Maximiliana Stormfallowmere"
+-- The game gives words that wrap no more than the room they have.
+local detail = list.rows[5].detail
+local room = detail:GetWidth()
+detail.GetStringWidth = function(self) return math.min(self:GetUnboundedStringWidth(), room) end
+alt.state, alt.gap, alt.unit = "undercut", 129999, 1239999
+OwnUI:Draw("auctions")
+suite.check("with no room for it all, whose it is and how far under stay",
+    Text(list.rows[5].detail) == "Maximiliana Stormfallowmere   12g 99s 99c under", Text(list.rows[5].detail))
+suite.check("on one line", detail:GetUnboundedStringWidth() <= room)
+detail.GetStringWidth = nil
+tsfake.names["Player-1-0002"], alt.unit = "Brannoc Stormfallow", 9000
+alt.state = "unknown"
+-- The last minute of an auction.
+tsfake.auctionRows[1].left = 40
+OwnUI:Draw("auctions")
+suite.check("under a minute left reads 1m, never just now", Text(list.rows[2].cells.time) == "1m", Text(list.rows[2].cells.time))
+tsfake.auctionRows[1].left = 25300
+OwnUI:Draw("auctions")
 suite.check("it opens on the one undercut the most", tab.picked == 23 and list.rows[2].isPicked)
 Click(list.rows[5])
 suite.check("the alt's row can't be picked", tab.picked == 23)

@@ -178,6 +178,8 @@ function Buying:Use(tab)
     self:Cancel()
     local kept = {}
     for _, key in ipairs(KEPT) do kept[key] = self[key] end
+    -- A buy or bid just sent: what is up is not known until it is asked.
+    if self.sentBidAt and kept.item then kept.state = "waiting" end
     self.kept[self.tab] = kept
     self.token = self.token + 1
     self.sentBidAt = nil

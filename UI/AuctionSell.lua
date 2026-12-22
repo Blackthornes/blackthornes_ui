@@ -384,7 +384,7 @@ local function FillListed(row, data)
         words:SetTextColor(Theme.Unpack("accentHi"))
         -- before is nil when the rows end before yours: how many is not known.
         local text = data.before == nil and "" or data.before > 0 and L.Format("%d sell before yours", data.before)
-            or L["Yours sells first"]
+            or data.tie or L["Yours sells first"]
         row.before:SetText(text)
         local start = math.max(BEFORE_LEFT, PRICE_RIGHT + COUNT_WIDTH + WORDS_GAP + (words:GetStringWidth() or 0) + S(24))
         row.before:ClearAllPoints()
@@ -486,13 +486,10 @@ end
 local function Block(parent, label)
     local block = CreateFrame("Frame", nil, parent)
     block:SetHeight(BOX_HEIGHT)
-    local text = Glass.Text(parent, Z.fontHeading, "label")
+    local text = Glass.Text(block, Z.fontHeading, "label")
     text:SetPoint("TOPLEFT", block, "BOTTOMLEFT", 0, LABEL_TOP - Sell.MIDDLE + BOX_HEIGHT / 2)
     text:SetText(label)
     block.label = text
-    -- Shown and hidden with its label.
-    block:SetScript("OnShow", function(self) self.label:Show() end)
-    block:SetScript("OnHide", function(self) self.label:Hide() end)
     return block
 end
 

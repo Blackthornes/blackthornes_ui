@@ -144,9 +144,79 @@ suite.check("and asked when it shows again", fake.Count("SendSearchQuery") == as
 suite.check("for the same bid", Buying.picked == 32 and tab.picked == 32)
 
 --------------------------------------------------------------------------------
--- 5. A bid that is gone, and leaving
+-- 5. A bid placed: the boxes go on to the next bid the game takes
 --------------------------------------------------------------------------------
 
+local function Listing31()
+    for _, listing in ipairs(fake.items[2852]) do if listing.auctionID == 31 then return listing end end
+end
+Listing31().minBid = 45000
+Click(tab.list.rows[1])
+Steps(4)
+env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
+env.RunTimers(0.1)
+Click(tab.list.rows[1])
+suite.check("the boxes start at the lowest bid", Pane.bidMoney:GetCopper() == 45000, Pane.bidMoney:GetCopper())
+Click(Pane.bidButton)
+env.RunTimers(0.6)
+Click(Pane.bidButton)
+suite.check("a bid is placed", fake.Called("PlaceBid")[1] == 31 and fake.Called("PlaceBid")[2] == 45000)
+fake.bids[1].minBid, fake.bids[1].bidAmount, fake.bids[1].bidder = 47000, 45000, ME
+Listing31().minBid = 47000
+env.Fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 31)
+Steps(2)
+env.Fire("BIDS_UPDATED")
+env.RunTimers(0.2)
+suite.check("it stays picked with the next bid in the boxes", Buying.picked == 31 and Pane.bidMoney:GetCopper() == 47000,
+    Pane.bidMoney:GetCopper())
+suite.check("and Bid can be clicked", Pane.bidButton:IsEnabled())
+env.Type(Pane.bidMoney.gold, "6")
+local typed = Pane.bidMoney:GetCopper()
+fake.bids[1].minBid = 48000
+env.Fire("BIDS_UPDATED")
+env.RunTimers(0.2)
+suite.check("a bid being typed is left as it is", Pane.bidMoney:GetCopper() == typed)
+
+--------------------------------------------------------------------------------
+-- 6. Bought, then away before the game answers
+--------------------------------------------------------------------------------
+
+for _, away in ipairs({ "auctions", "bids" }) do
+    Window:SelectTab("buy")
+    fake.items[2852] = {
+        { auctionID = 90, quantity = 1, buyoutAmount = 8000, timeLeft = 1 },
+        { auctionID = 91, quantity = 1, buyoutAmount = 9000, timeLeft = 1 },
+    }
+    Buy:Pick({ itemKey = Key(2852), itemID = 2852, name = "Copper Chain Pants", commodity = false })
+    Steps(4)
+    env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
+    env.RunTimers(0.2)
+    Buying:Pick(90)
+    Click(Pane.buyoutButton)
+    env.RunTimers(0.6)
+    Click(Pane.buyoutButton)
+    Window:SelectTab(away)
+    table.remove(fake.items[2852], 1)
+    env.RunTimers(0.2)
+    env.Fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 90)
+    Steps(4)
+    asked = fake.Count("SendSearchQuery")
+    Window:SelectTab("buy")
+    Steps(6)
+    suite.check("back from " .. away .. ": the listings are asked for again", fake.Count("SendSearchQuery") == asked + 1,
+        fake.Count("SendSearchQuery") - asked)
+    env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
+    env.RunTimers(0.2)
+    suite.check("and the one bought is gone", Ids() == "91" and Buying:PickedRow() == nil, Ids())
+end
+Window:SelectTab("bids")
+
+--------------------------------------------------------------------------------
+-- 7. A bid that is gone, and leaving
+--------------------------------------------------------------------------------
+
+Click(tab.list.rows[2])
+suite.check("the other bid is picked", tab.picked == 32)
 table.remove(fake.bids, 2)
 env.Fire("BIDS_UPDATED")
 env.RunTimers(0.2)

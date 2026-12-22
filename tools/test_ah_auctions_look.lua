@@ -83,7 +83,7 @@ fake.commodities[2840] = {
 env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2840)
 env.RunTimers(0.1)
 suite.check("your auction is out of its price level, and one row of its own",
-    Listed(tab) == "2s 70c x60 | 2s 80c x60 Yours | 2s 80c x40 Your Price, 110 sell before yours | 3s x112", Listed(tab))
+    Listed(tab) == "2s 70c x60 | 2s 80c x60 Yours | 2s 80c x40 Your Price, 60 sell before yours | 3s x112", Listed(tab))
 suite.check("Searching is gone", not tab.note:IsVisible())
 suite.check("the cost is beside Cancel", Text(tab.cost) == "45c" and tab.cancel:IsVisible() and tab.cancel:IsEnabled())
 
@@ -150,6 +150,23 @@ out = Among(auction, rows, false, false)
 suite.check("the game has no more: the count is right", out[2].before == 1)
 out = Among({ auctionID = 21, unit = 280, count = 40 }, { { price = 280, count = 40, mineCount = 40, mine = true } }, true, true)
 suite.check("yours alone at its price: one row, and it sells first", #out == 1 and out[1].yours and out[1].before == 0)
+-- Materials at one price: the game does not say whose sell first.
+local function Said(...)
+    local listed = Among({ auctionID = 21, unit = 280, count = 40 }, { ... }, true, false)
+    for _, row in ipairs(listed) do
+        if row.yours then
+            local line = tab.listed.rows[1]
+            ns.AuctionSell.FillListed(line, row)
+            return Text(line.before)
+        end
+    end
+end
+suite.check("others at your price are never said to sell first",
+    Said({ price = 270, count = 60 }, { price = 280, count = 100, mineCount = 40 }) == "60 sell before yours")
+suite.check("with none cheaper, how many share your price is said instead",
+    Said({ price = 280, count = 100, mineCount = 40 }) == "60 more at your price", Said({ price = 280, count = 100, mineCount = 40 }))
+suite.check("none cheaper and none at your price: yours sells first",
+    Said({ price = 280, count = 40, mineCount = 40, mine = true }, { price = 300, count = 5 }) == "Yours sells first")
 
 --------------------------------------------------------------------------------
 -- 5. No answer, and nothing up
@@ -189,6 +206,18 @@ for _, locale in ipairs({ "enUS", "deDE", "ruRU" }) do
     suite.check(locale .. ": the list and its buttons end before the line down",
         list[1] + list[3] < slot[1] and cancelNext[1] + cancelNext[3] <= list[1] + list[3] + 0.5)
     suite.check(locale .. ": the rows end over the buttons", list[2] > cancelNext[2] + cancelNext[4])
+    -- Each heading sorted by has room for its word and the arrow.
+    for _, col in ipairs(tab.list.columns) do
+        if col.sort and not col.hidden then
+            local heading = tab.list.headings[col.key]
+            Click(heading)
+            if not heading.arrow:IsShown() then Click(heading) end
+            env.Layout()
+            local room = heading:GetWidth() - (heading.arrow:IsShown() and heading.arrow:GetWidth() + 2 or 0)
+            suite.check(("%s: %s fits with its arrow"):format(locale, col.label), heading.arrow:IsShown()
+                and heading.text:GetStringWidth() <= room, ("%s of %s"):format(heading.text:GetStringWidth(), room))
+        end
+    end
 end
 
 --------------------------------------------------------------------------------

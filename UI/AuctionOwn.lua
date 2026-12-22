@@ -125,7 +125,7 @@ end
 local function Columns(twoLines)
     return {
         { key = "name", label = L["Item"], sort = true, y = twoLines and Z.rowTwoLift or nil },
-        { key = "count", label = L["Count"], width = S(120), align = "RIGHT", sort = true },
+        { key = "count", label = L["Count"], width = S(140), align = "RIGHT", sort = true },
         { key = "time", label = L["Time Left"], width = S(180), align = "RIGHT", sort = true },
         { key = "mark", label = "", width = S(240), align = "RIGHT" },
         { key = "bid", label = L["Bid"], width = S(230), align = "RIGHT", sort = true },
@@ -148,6 +148,14 @@ local function Make(row, list)
     row.detail = detail
 end
 
+-- How wide the words are on one line. They may wrap, and then the game's
+-- plain width is never more than the room they have.
+local function OneLine(text)
+    if Glass.Shrunk(text) then return Glass.TextWidth(text) end
+    local ok, width = pcall(text.GetUnboundedStringWidth or text.GetStringWidth, text)
+    return ok and tonumber(width) or 0
+end
+
 local function Fill(row, data, tab)
     row.icon:SetTexture(data.icon)
     row.iconEdge:SetQuality(data.quality)
@@ -167,6 +175,10 @@ local function Fill(row, data, tab)
     end
     if row.detail then
         row.detail:SetText(data.detail or "")
+        -- One line: with a long name and a big price, the rest waits.
+        if data.detailShort and OneLine(row.detail) > row.detail:GetWidth() then
+            row.detail:SetText(data.detailShort)
+        end
         row.owner:SetCellY(row, "name", data.detail and Z.rowTwoLift or 0)
     end
     cells.bid:SetText("")
@@ -281,10 +293,14 @@ end
 --- than it sent, so an auction not among them can't say how many.
 function OwnUI.Among(auction, rows, commodity, more)
     local out, at = {}, nil
+    -- Others' units of a material at your very price. The game does not say
+    -- whose sell first, so they never count as before yours.
+    local ties = 0
     if commodity then
         local left = auction.count
         for _, row in ipairs(rows) do
             local take = row.price == auction.unit and math.min(left, row.mineCount or 0) or 0
+            if row.price == auction.unit then ties = ties + math.max(0, (row.count or 0) - (row.mineCount or 0)) end
             if take > 0 then
                 at = #out + 1
                 left = left - take
@@ -321,7 +337,13 @@ function OwnUI.Among(auction, rows, commodity, more)
         end
     end
     local listed, yours = ns.AuctionSell.ListedRows(out, auction.unit, auction.count)
-    if yours and more and not at then yours.before = nil end
+    if yours and more and not at then
+        yours.before = nil
+    elseif yours and ties > 0 then
+        yours.before = yours.before - ties
+        local ts = TSAuctions()
+        yours.tie = ts and ts:AtYourPrice(ties) or ""
+    end
     return listed
 end
 
@@ -388,14 +410,21 @@ function OwnUI:BuildTSFoot(tab, page, ts)
     tab.checkPlaces = checkPlaces
 end
 
---- The line under a name: whose it is (another character's), the price
---- each of a stack, and its place in line or how old its last scan is.
+--- The line under a name: whose it is (another character's, with how much
+--- it is undercut), the price each of a stack, and its place in line or how
+--- old its last scan is. For another character's also a shorter line, for
+--- when that one has no room.
 local function Detail(ts, t, count, unit)
     local parts = {}
     if t.alt then parts[1] = ts:AuctionWho(t) end
     if count > 1 and unit then parts[#parts + 1] = (Glass.Coins(unit) or "") .. " " .. L["each"] end
-    if not t.alt then parts[#parts + 1] = ts:AuctionPlace(t) or ts:AuctionScanned(t) end
-    return #parts > 0 and table.concat(parts, "   ") or nil
+    parts[#parts + 1] = t.alt and ts:AuctionUnder(t) or not t.alt and ts:AuctionPlace(t) or ts:AuctionScanned(t)
+    local short
+    if t.alt then
+        local under = ts:AuctionUnder(t)
+        short = under and parts[1] .. "   " .. under or parts[1]
+    end
+    return #parts > 0 and table.concat(parts, "   ") or nil, short
 end
 
 --- A row for an auction on another character, as Tradeskills last saw it.
@@ -407,9 +436,10 @@ local function AltRow(t, order, ts)
     end
     local count = tonumber(t.quantity) or 1
     local badge, color = ts:AuctionBadge(t)
+    local detail, short = Detail(ts, t, count, t.unit)
     return { alt = true, name = name or "", quality = quality, icon = ns.ItemIcon(t.itemID), link = t.link,
         count = count, buyout = (tonumber(t.unit) or 0) * count, tsOrder = order, left = t.left,
-        leftText = ts:AuctionLeft(t), detail = Detail(ts, t, count, t.unit), badge = badge, badgeColor = color }
+        leftText = ts:AuctionLeft(t), detail = detail, detailShort = short, badge = badge, badgeColor = color }
 end
 
 --- Puts Tradeskills' judgment on our rows, adds your other characters'
@@ -431,9 +461,7 @@ function OwnUI:Judge(tab, rows)
         row.badge, row.badgeColor = nil, nil
         if t then
             row.badge, row.badgeColor = ts:AuctionBadge(t)
-            if not row.badge and t.state == "undercut" and t.gap then
-                row.badge, row.badgeColor = ts:Format("%s under", Glass.Coins(t.gap) or ""), "loss"
-            end
+            if not row.badge then row.badge, row.badgeColor = ts:AuctionUnder(t), "loss" end
         end
     end
     for i, t in ipairs(tsRows) do
@@ -501,10 +529,14 @@ function OwnUI:Follow(kind, picked)
             if kind == "bids" then ns.AuctionBuyPane:Pick(nil) else Buying:Load(nil) end
         end
     elseif kind == "bids" and tab.shownBid ~= picked and Buying.item then
+        local moved = tab.shownBid ~= nil and tab.shownBid.minBid ~= picked.minBid
         tab.shownBid = picked
         local item = Buying.item
         item.name, item.quality, item.icon = picked.name, picked.quality, picked.icon
         Buying:Know(ListingOf(picked))
+        -- A bid placed empties the boxes: they go on to the next one.
+        local Pane = ns.AuctionBuyPane
+        if moved and Buying.picked == picked.auctionID and Pane.bidMoney:GetCopper() == 0 then Pane:FillBid() end
     end
 end
 

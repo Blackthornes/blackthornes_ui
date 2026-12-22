@@ -33,6 +33,7 @@ suite.check("copper goes out", fake.Count("SendBrowseQuery") == 1)
 -- 2. Half a second later: Lists, Search on Linen Cloth.
 env.RunTimers(0.4)
 Window:SelectTab("lists")
+env.Layout()
 Click(Lists.items.rows[1].search)
 suite.check("the list's search waits its turn (spacing)", fake.Count("SearchForItemKeys") == 0)
 -- 3. copper's answer lands now.

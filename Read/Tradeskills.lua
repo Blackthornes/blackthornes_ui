@@ -1344,6 +1344,15 @@ function TS:AuctionPlace(row)
     return type(text) == "string" and text or nil
 end
 
+--- For an undercut auction: "10c under". Nil for any other.
+function TS:AuctionUnder(row)
+    if row.state ~= "undercut" or not row.gap then return nil end
+    return self:Format("%s under", Glass.Coins(row.gap) or "")
+end
+
+--- `n` units of others at your price ("60 more at your price").
+function TS:AtYourPrice(n) return self:Format("%d more at your price", n) end
+
 --- For an auction no scan can judge: how old the item's last one is.
 function TS:AuctionScanned(row)
     if row.state ~= "unknown" then return nil end
@@ -1362,7 +1371,8 @@ end
 --- How long an auction has left, in Tradeskills' short words ("7h").
 function TS:AuctionLeft(row)
     local left = Read.Number(row.left)
-    local text = left and Plain("Util.FormatAge", left)
+    -- Under a minute FormatAge says "just now", which is for the past.
+    local text = left and Plain("Util.FormatAge", math.max(60, left))
     return type(text) == "string" and text or nil
 end
 
