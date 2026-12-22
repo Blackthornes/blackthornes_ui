@@ -360,10 +360,11 @@ local function FillListed(row, data)
     end
 end
 
---- Price Each in its three columns: `copper` in gold, silver and copper.
-function Sell.FillCoins(row, copper)
+--- Price Each in its three columns: `copper` in gold, silver and copper,
+--- or all in the one Theme color `key`.
+function Sell.FillCoins(row, copper, key)
     PlaceCoins(row)
-    local g, s, c = Glass.CoinColumns(copper)
+    local g, s, c = Glass.CoinColumns(copper, key)
     row.coins[1]:SetText(g or "")
     row.coins[2]:SetText(s or "")
     row.coins[3]:SetText(c or "")

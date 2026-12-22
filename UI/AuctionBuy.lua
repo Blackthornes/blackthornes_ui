@@ -290,6 +290,8 @@ end
 function Buy:SearchItems(itemIDs, forList)
     if type(itemIDs) ~= "table" or #itemIDs == 0 then return false end
     local window = ns.AuctionWindow
+    -- This is the visit's first search on Buy, in place of the favorites'.
+    self.askedThisVisit = true
     if window.current ~= "buy" then window:SelectTab("buy") end
     self.favoritesPicked = false
     self.forList = forList == true
@@ -405,7 +407,6 @@ end
 local function ResultClick(row, data, mouse)
     if mouse == "RightButton" then
         Search:ToggleFavorite(data.itemKey)
-        Buy:Redraw()
         return
     end
     if ns.CallGlobal("IsModifiedClick") then
@@ -861,7 +862,10 @@ function Buy:OnLoad()
             Buy:ShowTaken(Search.adopted)
             return
         end
-        if Window():Showing("buy") then Buy:Redraw() end
+        if Window():Showing("buy") then
+            Buy:Redraw()
+            if what == "favorites" and Buy.OnFavorites then Buy.OnFavorites() end
+        end
     end
     -- After a list's search: a buy, or the bags filling, may cover an item.
     -- Tradeskills counts the buy on the same event, so ours looks a moment on.

@@ -10,6 +10,7 @@
 --   AuctionOwn:Rows(kind)        -- auctions: { auctionID, itemKey, link, name, quality, icon, count, timeLeft, bid, buyout, sold }
 --                                -- bids:     { auctionID, itemKey, link, name, quality, icon, count, timeLeft, bid, minBid, buyout, outbid }
 --   AuctionOwn:State(kind)       -- nil, "waiting" or "done"
+--   AuctionOwn:Answered(kind)    -- done, and the game did send the list
 --   AuctionOwn:CancelCost(auctionID)
 --   AuctionOwn:Cancel(auctionID) -- first call arms; second (same auction) cancels
 --   AuctionOwn:Bid(row, kind, amount)  -- kind "bid" or "buyout"; first call arms
@@ -72,6 +73,7 @@ Own.ANSWER_WAIT = 6
 Own.token = { auctions = 0, bids = 0 }
 Own.sent = {}
 Own.retried = {}
+Own.heard = {}
 
 --- Asks for the player's auctions or bids through the gate. With no answer
 --- after ANSWER_WAIT, or a request the game dropped, it is asked once more;
@@ -81,6 +83,7 @@ function Own:Query(kind, again)
     if not again then
         self.token[kind] = (self.token[kind] or 0) + 1
         self.retried[kind] = false
+        self.heard[kind] = false
     end
     local token = self.token[kind]
     self.sent[kind] = nil
@@ -222,6 +225,9 @@ end
 
 function Own:Rows(kind) return self.rows[kind] or {} end
 function Own:State(kind) return self.state[kind] end
+--- True once the game sent the list. "done" without it means no answer came,
+--- so an empty list says nothing about what the player has.
+function Own:Answered(kind) return self.state[kind] == "done" and self.heard[kind] == true end
 
 -- The list an armed Confirm belongs to: a Cancel is on Auctions, a bid
 -- or buyout on Bids.
@@ -345,13 +351,18 @@ function Own:Reset()
     for kind in pairs(self.token) do self.token[kind] = self.token[kind] + 1 end
     self.sent = {}
     self.retried = {}
+    self.heard = {}
     ns.Try(function() ns.Gate():Cancel("bui.own.auctions", true) end)
     ns.Try(function() ns.Gate():Cancel("bui.own.bids", true) end)
 end
 
 function Own:OnLoad()
-    ns.RegisterEvent("OWNED_AUCTIONS_UPDATED", function() Own:OnRows("auctions") end)
-    ns.RegisterEvent("BIDS_UPDATED", function() Own:OnRows("bids") end)
+    local function Answer(kind)
+        Own.heard[kind] = true
+        Own:OnRows(kind)
+    end
+    ns.RegisterEvent("OWNED_AUCTIONS_UPDATED", function() Answer("auctions") end)
+    ns.RegisterEvent("BIDS_UPDATED", function() Answer("bids") end)
     ns.RegisterEvent("AUCTION_CANCELED", function() Own:Stale("auctions") end)
     ns.RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED", function() Own:Stale("auctions") end)
     ns.RegisterEvent("BID_ADDED", function() Own:Stale("bids") end)

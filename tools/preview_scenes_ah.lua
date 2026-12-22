@@ -942,7 +942,8 @@ local BUY_DE = { ["Potential Sale Total:"] = "Möglicher Verkaufswert:", ["Lists
 -- the price line: `opts.days` the view, `opts.daily` { first, last } one
 -- price a day (else the hourly week), `opts.one` one price so far,
 -- `opts.noscans` nothing yet, `opts.hover` a time to hover, `opts.noreader`
--- a Tradeskills without the line's reader.
+-- a Tradeskills without the line's reader; `opts.money` the player's gold,
+-- `opts.favorite` the item picked is a favorite.
 local function BuyLookScene(state, german, locale, opts)
     opts = opts or {}
     local mockup = state == "list" and "3-ah-buy-nobars.png" or ("states/s-ah-buy-" .. state .. ".png")
@@ -953,7 +954,7 @@ local function BuyLookScene(state, german, locale, opts)
         clear = { { 2, 60, 2879, 1231 } },
         stack = true,
         build = function(env)
-            env.money = 1195892
+            env.money = opts.money or 1195892
             local ns, fake, tsfake = Load(env, function(ts)
                 if opts.noreader then ts.PriceGraph = nil end
                 if german then
@@ -1048,6 +1049,7 @@ local function BuyLookScene(state, german, locale, opts)
                     Pane:DrawCommodity()
                 end
             end
+            if opts.favorite then Search:ToggleFavorite(ns.AuctionBuying.item.itemKey) end
             env.Layout()
             env.RunTimers(0.1)
             if opts.hover then
@@ -1085,7 +1087,11 @@ scenes["ah-buy-look-zh"] = BuyLookScene("ruby", false, "zhCN")
 -- A long gear name beside Value, and a Total in the thousands of gold.
 scenes["ah-buy-look-longname-ru"] = BuyLookScene("gear", false, "ruRU",
     { name = "Сапоги заклинателя Каналов из древних Пещер Приливов" })
-scenes["ah-buy-look-bigtotal-de"] = BuyLookScene("list", true, nil, { total = 123456789 })
+scenes["ah-buy-look-bigtotal-de"] = BuyLookScene("list", true, nil, { total = 123456789, money = 987654321 })
+-- More than you have: Total (gear's Buyout and Bid) red, the buttons grey;
+-- and a favorite's gold star by the name.
+scenes["ah-buy-look-cantpay"] = BuyLookScene("list", false, nil, { money = 1100, favorite = true })
+scenes["ah-buy-look-gear-cantpay"] = BuyLookScene("gear", false, nil, { money = 1100, favorite = true })
 
 -- Buy's Upgrades Only (2026-12-17): an Armor search with the Filter menu
 -- open. `state`: "today" (no Equipment, the menu as it was), "off", "on",

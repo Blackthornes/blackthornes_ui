@@ -153,7 +153,8 @@ local function Fill(row, data)
         row.owner:SetCellY(row, "name", data.tsDetail and Z.rowTwoLift or 0)
     end
     cells.bid:SetText(Glass.Coins(data.bid) or "")
-    cells.buyout:SetText(Glass.Coins(data.buyout) or "")
+    -- A buyout picked on Bids is red when it costs more than you have.
+    cells.buyout:SetText(Glass.Coins(data.buyout, nil, row.isPicked and data.short and "bad" or nil) or "")
 end
 
 function OwnUI:Build(kind, page)
@@ -331,6 +332,13 @@ function OwnUI:Picked(kind)
     return nil
 end
 
+--- Has the player gold to bid or pay `amount` on a row of Bids? Their own
+--- bid, while it is the highest, is paid already.
+function OwnUI.CanPay(row, amount)
+    local Buying = ns.AuctionBuying
+    return Buying.CanPay(Buying.Cost(row, amount, not row.outbid))
+end
+
 function OwnUI:Draw(kind)
     local tab = self.tabs[kind]
     if not tab then return end
@@ -342,11 +350,16 @@ function OwnUI:Draw(kind)
     local list = tab.list
     if Own:State(kind) == "waiting" and #rows == 0 then
         list.emptyText = L["Searching"]
+    elseif Own:Answered(kind) then
+        list.emptyText = kind == "bids" and L["You have no bids."] or L["You have nothing up for sale."]
     else
         list.emptyText = nil
     end
     local picked = self:Picked(kind)
     if not picked then tab.picked = nil end
+    if kind == "bids" and picked then
+        picked.short = (picked.buyout or 0) > 0 and not OwnUI.CanPay(picked, picked.buyout)
+    end
     list:SetData(rows)
 
     local armed = Own.armed
@@ -371,8 +384,12 @@ function OwnUI:Draw(kind)
         tab.buyout:SetLabel(here and armed.kind == "buyout" and L["Confirm"] or L["Buy Now"])
         tab.bid:SetWaiting(here and armed.kind == "bid" and Own:Held())
         tab.buyout:SetWaiting(here and armed.kind == "buyout" and Own:Held())
-        local canBid = picked ~= nil and (tab.money:GetCopper() or 0) > 0
-        local canBuy = picked ~= nil and (picked.buyout or 0) > 0
+        local amount = tab.money:GetCopper() or 0
+        local canBid = picked ~= nil and amount > 0
+        local canBuy = picked ~= nil and (picked.buyout or 0) > 0 and not picked.short
+        local short = canBid and not OwnUI.CanPay(picked, amount)
+        tab.money:SetBad(short)
+        canBid = canBid and not short
         if canBid then tab.bid:Enable() else tab.bid:Disable() end
         if canBuy then tab.buyout:Enable() else tab.buyout:Disable() end
         tab.money:SetShown(picked ~= nil)
@@ -405,6 +422,10 @@ function OwnUI:OnLoad()
             OwnUI:Draw(what)
         end
     end
+    -- Gold came or went: what you can pay for changed.
+    Window():On("PLAYER_MONEY", function()
+        if Window():Showing("bids") then OwnUI:DrawSoon("bids") end
+    end)
     ns.OnAuctionHouseClosed(function()
         for _, tab in pairs(OwnUI.tabs) do tab.picked = nil end
     end)

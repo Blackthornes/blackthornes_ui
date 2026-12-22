@@ -100,6 +100,14 @@ function Glass.MoneyInput(parent, opts)
         return total
     end
 
+    --- The numbers in red: more than the player has.
+    function money:SetBad(bad)
+        bad = bad and true or false
+        if self.bad == bad then return end
+        self.bad = bad
+        for _, box in ipairs(self.boxes) do box:SetTextColor(Theme.Unpack(bad and "bad" or "text")) end
+    end
+
     --- Blank boxes (no price known).
     function money:Clear()
         for _, box in ipairs(self.boxes) do box:SetText("") end

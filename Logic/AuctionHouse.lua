@@ -215,6 +215,8 @@ end
 --- error handler.
 function AH:Fallback(err)
     self.failedThisVisit = true
+    -- "Open on the Last Tab:" must not open on the same error next time.
+    ns.DB().lastTab = nil
     pcall(function() if Window() then Window():HideQuietly() end end)
     self:Uncover()
     self:UpdateGameButton()
