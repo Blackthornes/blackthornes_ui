@@ -573,6 +573,8 @@ function Pane:NextBid()
         Buying.sentBids[row.auctionID] = nil
     elseif now ~= row.minBid then
         sent.filled = row.minBid
+        -- A Confirm was for the amount before.
+        if Buying.armed == "bid" then Buying:Cancel() end
         self.bidMoney:SetCopper(row.minBid)
     end
 end

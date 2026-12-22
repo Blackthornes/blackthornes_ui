@@ -226,8 +226,11 @@ function Buying:LetGo()
 end
 
 --- Asks for the auctions of the item on `row` (from AuctionSearch).
-function Buying:Load(row, known)
+--- `picked`: the listing that stays picked when the same item is asked again.
+function Buying:Load(row, known, picked)
     self:Cancel()
+    -- The sale on its way is of the item before: it says nothing of this one.
+    if not (row and self.item and Same(row.itemKey, self.item.itemKey)) then self.sentBuyAt = nil end
     self.token = self.token + 1
     local token = self.token
     self.item = row
@@ -236,7 +239,7 @@ function Buying:Load(row, known)
     self.quantity = 0
     self.typed = false
     self.state = row and "waiting" or nil
-    self.picked = self.known and known.auctionID or nil
+    self.picked = self.known and known.auctionID or picked
     self.retried = false
     Tell("rows")
     if not row then return end
@@ -261,7 +264,7 @@ function Buying:Reload()
     if not item then return end
     local picked = self.picked
     local quantity, typed = self.quantity, self.typed
-    self:Load(item, self.known)
+    self:Load(item, self.known, picked)
     self.picked = picked
     self.quantity, self.typed = quantity, typed
 end
@@ -567,6 +570,8 @@ function Buying:OnQuote(unit, total)
     self.quote.unit = tonumber(unit)
     self.quote.total = tonumber(total)
     self.armed = "confirm"
+    -- A new price in place of a sale: nothing was bought.
+    self.sentBuyAt = nil
     -- Another total than the one on the screen: a click already on its way
     -- was for that one.
     if before and before ~= self.quote.total then self:Hold() end
@@ -656,6 +661,7 @@ end
 function Buying:OnPurchased()
     local ours = self.armed == "buying" or JustSent(self.sentBuyAt)
     self.sentBuyAt = nil
+    for _, kept in pairs(self.kept) do kept.sentBuyAt = nil end
     if ours then self:OnBought() end
 end
 
@@ -665,6 +671,7 @@ end
 function Buying:OnBidDone(auctionID)
     local ours = JustSent(self.sentBidAt)
     self.sentBidAt = nil
+    for _, kept in pairs(self.kept) do kept.sentBidAt = nil end
     auctionID = tonumber(auctionID)
     -- What we knew of it is old now, and a buyout took it.
     if self.known and self.known.auctionID == auctionID then self.known = nil end

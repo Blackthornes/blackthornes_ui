@@ -198,6 +198,16 @@ env.Fire("BIDS_UPDATED")
 Steps(2)
 suite.check("nothing is written under the player's typing", Pane.bidMoney:GetCopper() == 0, Pane.bidMoney:GetCopper())
 Pane.bidMoney:ClearFocus()
+-- And what is typed while the answers come in stays.
+PlaceNext(48500, 48500)
+env.Type(Pane.bidMoney.gold, "7")
+Pane.bidMoney.gold:SetFocus()
+typed = Pane.bidMoney:GetCopper()
+env.Fire("BID_ADDED", 31)
+Steps(2)
+suite.check("typing is not wiped when the bid goes through", Pane.bidMoney:GetCopper() == typed and typed >= 70000,
+    Pane.bidMoney:GetCopper())
+Pane.bidMoney:ClearFocus()
 -- The bids come in before the game says the bid went through.
 PlaceNext(48500, 49000)
 env.Fire("BIDS_UPDATED")
@@ -207,6 +217,14 @@ Steps(4)
 env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
 env.RunTimers(0.2)
 suite.check("in the other order the next bid is there too", Pane.bidMoney:GetCopper() == 49000, Pane.bidMoney:GetCopper())
+-- Outbid between the two clicks: the boxes move on, and Confirm with them.
+Click(Pane.bidButton)
+suite.check("the next bid waits for Confirm", Buying.armed == "bid")
+fake.bids[1].minBid, Listing31().minBid = 52000, 52000
+env.Fire("BIDS_UPDATED")
+env.RunTimers(0.2)
+suite.check("the button is back to Bid with the new amount", Pane.bidMoney:GetCopper() == 52000 and Buying.armed == nil
+    and Text(Pane.bidButton.label) == "Bid", Pane.bidMoney:GetCopper())
 -- Away right after the bid.
 PlaceNext(49000, 49500)
 Window:SelectTab("buy")
@@ -285,6 +303,81 @@ for _, away in ipairs({ "auctions", "bids", "sell" }) do
     suite.check("and the units bought are gone, with the box started over", #Buying:Rows() == 1
         and Buying.typed == false, #Buying:Rows())
 end
+
+-- Clicks Buy Now and Confirm on 12 Copper Bars; the sale is still on its way.
+local function SendTwelve()
+    fake.commodities[2840] = { { unitPrice = 100, quantity = 60, numOwnerItems = 0 } }
+    Buy:Pick({ itemKey = Key(2840), itemID = 2840, name = "Copper Bar", commodity = true })
+    Steps(4)
+    env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2840)
+    env.RunTimers(0.2)
+    Pane:SetQuantity(12)
+    Buying:BuyNow()
+    Steps(3)
+    env.Fire("COMMODITY_PRICE_UPDATED", 100, 1200)
+    env.RunTimers(0.6)
+    Buying:BuyNow()
+    suite.check("12 are being bought", Buying.armed == "buying", Buying.armed)
+end
+
+-- Answered on another tab: asked for once on the way back, and then no more.
+local function BackAndForth(what, event, id)
+    Window:SelectTab("auctions")
+    env.RunTimers(0.2)
+    env.Fire(event, id)
+    env.RunTimers(0.2)
+    for turn = 1, 2 do
+        asked = fake.Count("SendSearchQuery")
+        Window:SelectTab("buy")
+        Steps(6)
+        env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2840)
+        env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
+        env.RunTimers(0.1)
+        suite.check(("%s, back the %s time"):format(what, turn == 1 and "first" or "second"),
+            fake.Count("SendSearchQuery") - asked == (turn == 1 and 1 or 0), fake.Count("SendSearchQuery") - asked)
+        if turn == 1 and Buying:IsCommodity() then Pane:SetQuantity(33) end
+        Window:SelectTab("auctions")
+        env.RunTimers(0.2)
+    end
+    Window:SelectTab("buy")
+end
+SendTwelve()
+BackAndForth("a material bought", "COMMODITY_PURCHASE_SUCCEEDED")
+suite.check("and the 33 typed since stay", Buying.quantity == 33, Buying.quantity)
+Steps(8)
+Buy:Pick({ itemKey = Key(2852), itemID = 2852, name = "Copper Chain Pants", commodity = false })
+Steps(4)
+env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
+env.RunTimers(0.2)
+Buying:Pick(91)
+Click(Pane.buyoutButton)
+env.RunTimers(0.6)
+Click(Pane.buyoutButton)
+BackAndForth("gear bought", "AUCTION_HOUSE_PURCHASE_COMPLETED", 91)
+
+-- The next item picked before the sale comes in is not touched by it.
+SendTwelve()
+fake.commodities[2770] = { { unitPrice = 50, quantity = 600, numOwnerItems = 0 } }
+Buy:Pick({ itemKey = Key(2770), itemID = 2770, name = "Copper Ore", commodity = true })
+Steps(3)
+env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2770)
+env.RunTimers(0.2)
+Pane:SetQuantity(20)
+asked = fake.Count("SendSearchQuery")
+env.Fire("COMMODITY_PURCHASE_SUCCEEDED")
+Steps(3)
+suite.check("a sale of the item before leaves the next one as it is", Buying.quantity == 20 and #Buying:Rows() == 1
+    and fake.Count("SendSearchQuery") == asked, Buying.quantity)
+
+-- A new price in place of the sale, then away: nothing was bought.
+SendTwelve()
+env.Fire("COMMODITY_PRICE_UPDATED", 110, 1320)
+suite.check("the new price waits for Confirm", Buying.armed == "confirm")
+Window:SelectTab("auctions")
+Steps(2)
+Window:SelectTab("buy")
+Steps(2)
+suite.check("not bought: the 12 typed are still there", Buying.quantity == 12, Buying.quantity)
 
 -- A buyout the game refused is not waited for.
 Buy:Pick({ itemKey = Key(2852), itemID = 2852, name = "Copper Chain Pants", commodity = false })
