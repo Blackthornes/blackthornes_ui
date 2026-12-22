@@ -139,6 +139,12 @@ function fake.New()
     fake.scanAge = {}
     function ts.Prices:GetAge(id) return fake.scanAge[id] end
     ts.Util = ts.Util or {}
+    -- Items in ts.oneEach never stack: their buyout is left whole.
+    ts.oneEach = {}
+    function ts.Util.UnitPriceFromStack(itemID, total, quantity)
+        if ts.oneEach[itemID] or not quantity or quantity <= 1 then return total end
+        return math.floor(total / quantity)
+    end
     function ts.Util.FormatAge(seconds)
         if seconds < 60 then return "just now" end
         if seconds < 3600 then return ("%dm"):format(math.floor(seconds / 60)) end

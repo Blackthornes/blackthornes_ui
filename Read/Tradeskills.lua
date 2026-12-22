@@ -37,6 +37,8 @@
 --   TS:AnywayQuantity(line), TS:OpenKeepBox(line, anchor),
 --   TS:OpenPriceHistory(itemID, link), TS:KeepPrice(...), TS:KeepQuantity(...)
 --                      the Sell rows' tools
+--   TS:UnitPrice(itemID, buyout, count)  what one costs in a listing
+--                      (Util.UnitPriceFromStack)
 --   TS:LoneLow(itemID, listings), TS:PostGuard(itemID, price, byHand),
 --   TS:GuardWords(kind, value)  Ready to Sell's checks against a bait
 --                      price, for our own Sell form
@@ -239,6 +241,17 @@ function TS:AuctionValue(itemID, link)
     local value = Read.Number(Read.Call(G, "ItemTooltip.AuctionValue", itemID, link))
     if not value or value <= 0 then return nil end
     return value
+end
+
+--- What one costs in a listing with this buyout and count, as Tradeskills
+--- reads it: a count beside gear is no stack, so its buyout is left whole
+--- (Util.UnitPriceFromStack, a plain function, not a method).
+function TS:UnitPrice(itemID, buyout, count)
+    if not self:Present() then return nil end
+    local fn = Read.Field(G, "Util.UnitPriceFromStack")
+    if type(fn) ~= "function" then return nil end
+    local ok, unit = pcall(fn, itemID, buyout, count)
+    return ok and Read.Number(unit) or nil
 end
 
 --- `price` as a whole percent of `value`, or nil.
