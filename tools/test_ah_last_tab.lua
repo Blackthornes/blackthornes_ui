@@ -42,6 +42,25 @@ db.lastTab = "lists"
 suite.check("a tab that isn't there now: Buy", Visit() == "buy")
 db.lastTab = 7
 suite.check("anything else in the save: Buy", Visit() == "buy")
+-- A list's Search is the first thing Buy does this visit: only its items
+-- are searched for, not the favorites first.
+Visit("auctions")
+_G.C_AuctionHouse.SetFavoriteItem(_G.C_AuctionHouse.MakeItemKey(2852), true)
+fake.Open()
+for _ = 1, 5 do env.RunTimers(1) end
+local before = fake.Count("SearchForFavorites")
+ns.AuctionBuy:SearchItems({ 2840 })
+for _ = 1, 5 do env.RunTimers(1) end
+suite.check("a list's Search from the last tab: no favorites search first", Window.current == "buy"
+    and fake.Count("SearchForFavorites") == before and fake.Count("SearchForItemKeys") == 1,
+    fake.Count("SearchForFavorites") - before .. " and " .. fake.Count("SearchForItemKeys"))
+fake.Close()
+fake.Open()
+Window:SelectTab("buy")
+for _ = 1, 5 do env.RunTimers(1) end
+suite.check("Buy itself still opens with them", fake.Count("SearchForFavorites") == before + 1)
+fake.Close()
+
 -- A tab that breaks is not opened on again.
 Visit("auctions")
 local show = Window.defs.auctions.show

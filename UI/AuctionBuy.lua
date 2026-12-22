@@ -290,6 +290,8 @@ end
 function Buy:SearchItems(itemIDs, forList)
     if type(itemIDs) ~= "table" or #itemIDs == 0 then return false end
     local window = ns.AuctionWindow
+    -- This is the visit's first search on Buy, in place of the favorites'.
+    self.askedThisVisit = true
     if window.current ~= "buy" then window:SelectTab("buy") end
     self.favoritesPicked = false
     self.forList = forList == true

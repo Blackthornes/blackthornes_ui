@@ -350,7 +350,7 @@ function OwnUI:Draw(kind)
     local list = tab.list
     if Own:State(kind) == "waiting" and #rows == 0 then
         list.emptyText = L["Searching"]
-    elseif Own:State(kind) == "done" then
+    elseif Own:Answered(kind) then
         list.emptyText = kind == "bids" and L["You have no bids."] or L["You have nothing up for sale."]
     else
         list.emptyText = nil
