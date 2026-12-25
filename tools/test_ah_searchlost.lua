@@ -105,4 +105,77 @@ env.RunTimers(40)
 ListSearch()
 suite.check("kept too long, the same search is not taken", not Search.ours)
 
+--------------------------------------------------------------------------------
+-- 5. Lost twice: Buy must not stay on "Searching" for good. It goes back to
+--    the rows it had, or to none.
+--------------------------------------------------------------------------------
+
+local Buy = ns.AuctionBuy
+local function Steps(seconds) for _ = 1, seconds * 2 do env.RunTimers(0.5) end end
+local function Settled(rows)
+    return Search:State() ~= "waiting" and #Buy.results.data == rows and Buy.results.emptyText ~= "Searching"
+end
+local function Seen()
+    return Search:State() .. ", " .. #Buy.results.data .. " rows, '" .. tostring(Buy.results.emptyText) .. "'"
+end
+
+fake.Close()
+fake.Open()
+Steps(16)
+Window:SelectTab("buy")
+fake.calls = {}
+Search:Browse({ text = "copper" })
+Steps(1)
+fake.browse = { Row(2840), Row(2589) }
+env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+Steps(1)
+suite.check("a search with two rows", #Buy.results.data == 2 and Search:State() == "done", Seen())
+
+Search:Browse({ text = "linen" })
+Steps(1)
+suite.check("the next search waits", Buy.results.emptyText == "Searching" and Search:State() == "waiting", Seen())
+Steps(40)
+suite.check("no answer: asked once more", fake.Count("SendBrowseQuery") == 3, fake.Count("SendBrowseQuery"))
+suite.check("no answer twice: the rows it had come back", Settled(2), Seen())
+fake.browseFull = false
+suite.check("and no more rows of the lost search are asked for", Search:More() == false)
+fake.browseFull = true
+fake.browse = { Row(2589) }
+env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+Steps(1)
+suite.check("a late answer still fills the list", Search:State() == "done" and #Buy.results.data == 1, Seen())
+
+-- Someone else's search takes the answer, twice.
+Search:Browse({ text = "wool" })
+Steps(1)
+C_AuctionHouse.SendBrowseQuery({ searchString = "theirs" })
+fake.browse = { Row(2840), Row(2589), Row(2592) }
+env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+suite.check("taken once: ours still waits, for its second try", Search:State() == "waiting", Seen())
+env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+suite.check("their second page while ours waits its turn ends nothing", Search:State() == "waiting", Seen())
+Steps(2)
+suite.check("ours went out again", Search.ours == true)
+C_AuctionHouse.SendBrowseQuery({ searchString = "theirs too" })
+env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+Steps(1)
+suite.check("taken twice: the rows it had come back", Settled(1), Seen())
+
+-- With no rows from before, the list is empty.
+fake.Close()
+fake.Open()
+Steps(16)
+Window:SelectTab("buy")
+Search:Browse({ text = "silk" })
+Steps(40)
+suite.check("no answer twice, no rows before: an empty list", Settled(0) and Search:State() == "idle", Seen())
+
+-- A list's search Tradeskills sends again itself, until it stops.
+Search.TakeClaim({ items = { 2840, 2589 } })
+ListSearch()
+Steps(20)
+suite.check("a list's search waits while Tradeskills may send it again", Search:State() == "waiting", Seen())
+Steps(40)
+suite.check("then it stops waiting too", Settled(0), Seen())
+
 suite.done()

@@ -190,7 +190,8 @@ function AH:Apply()
             AH:Cover()
             Window():Open()
         end)
-        TS():CloseItsAuctionWindow()
+        -- Not when ours just failed: the player still needs Tradeskills' window.
+        if self:IsOurs() then TS():CloseItsAuctionWindow() end
     else
         if Window() then Window():HideQuietly() end
         self:Uncover()
