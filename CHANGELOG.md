@@ -4,6 +4,22 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.8.2
+
+**This round of updates is all about making the Blackthornes addons faster and lighter on memory.** Here is what got better, along with a few fixes.
+
+For WoW: Forever (interface 16001). Restart the game fully after updating.
+
+- **Auction house:** It opens with about 50% less work.
+- **Buy:** A long search redraws with about 80% less work.
+- **Sell:** The first visit takes about 80% less work, and a change in your bags about 90% less.
+- **Memory:** The windows are built from about 65% fewer pieces.
+- **Fix.** The silver and copper boxes on the Sell tab show the whole number.
+- **Fix.** Clicking a money box picks its number, and typing replaces it.
+- **Fix.** Post says why in chat when nothing goes up.
+- **Fix.** Sell keeps your item, price and amount while the auction house is busy.
+- **Fix.** On Sell, the deposit and total no longer run into each other in Deutsch.
+
 ## 1.8.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
