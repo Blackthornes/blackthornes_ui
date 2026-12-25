@@ -14,25 +14,19 @@ local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")
 local tsfake = dofile(lfs_cwd .. "/tools/fake_ts_ah.lua")
 local suite = env.NewSuite("own_armed")
 
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
-local function Click(button) button:GetScript("OnClick")(button, "LeftButton") end
+local Key, Click, Label = env.Key, env.Click, env.Label
 -- A click on Confirm, once its half second is over.
 local function Confirm(button)
     env.RunTimers(0.6)
     Click(button)
 end
-local function Label(button) return env.Plain(button.label._text) end
 
 local function Run(withTS)
     local tag = withTS and "with Tradeskills: " or "without Tradeskills: "
     local ns = env.Load(nil, { before = function()
         fake.Install(env)
         _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
-        if withTS then
-            local ts = tsfake.New()
-            ts.L.Format = function(key, ...) return string.format(key, ...) end
-            _G.BlackthornesTS = ts
-        end
+        if withTS then _G.BlackthornesTS = tsfake.New() end
     end })
     local Own, OwnUI, Window = ns.AuctionOwn, ns.AuctionOwnTabs, ns.AuctionWindow
     local Buying, Pane = ns.AuctionBuying, ns.AuctionBuyPane

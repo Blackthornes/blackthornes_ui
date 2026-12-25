@@ -8,7 +8,6 @@ local suite = env.NewSuite("ah_altsort")
 
 local ns = env.Load(nil, { before = function()
     fake.Install(env)
-    _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
     _G.BlackthornesTS = tsfake.New()
 end })
 local OwnUI, Window = ns.AuctionOwnTabs, ns.AuctionWindow

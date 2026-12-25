@@ -15,12 +15,9 @@ end })
 local Search, Buy, Window = ns.AuctionSearch, ns.AuctionBuy, ns.AuctionWindow
 local Sort, F = Enum.AuctionHouseSortOrder, Enum.AuctionHouseFilter
 
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
+local Key, Click = env.Key, env.Click
 local function Row(id, count, price, mine)
     return { itemKey = Key(id), totalQuantity = count, minPrice = price, containsOwnerItem = mine or false }
-end
-local function Click(button, mouse)
-    button:GetScript("OnClick")(button, mouse or "LeftButton")
 end
 local function Results() return Buy.results end
 local function RowWith(list, text)
@@ -29,13 +26,7 @@ local function RowWith(list, text)
     end
     return nil
 end
-local function Names(list)
-    local out = {}
-    for i, row in ipairs(list.rows) do
-        if row:IsShown() then out[#out + 1] = env.Plain(row.cells[list.columns[1].key]._text) end
-    end
-    return table.concat(out, ",")
-end
+local Names = env.Names
 
 -- The categories come from the game's own list; the token is left out.
 local cats = Search:Categories()
@@ -50,7 +41,6 @@ suite.check("filter names from the game", groups[1].filters[2].name == "Usable O
 suite.check("group names from the game", groups[2].name == "Rarity")
 
 -- Opening the auction house opens ours on Buy.
-fake.favorites = {}
 fake.Open()
 suite.check("Buy is the first tab", Window.current == "buy")
 local page = Window.pages.buy
@@ -124,7 +114,7 @@ fake.browse = { Row(2589, 50, 20) }
 env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 env.RunTimers(0.1)
 suite.check("results that are not ours are not shown", #Results().data == 3 and RowWith(Results(), "Copper Bar") ~= nil)
-suite.check("ours says it lost the slot", not Search:IsOurs())
+suite.check("ours says it lost the slot", not Search.ours)
 
 -- Asked again: ours again.
 fake.browse = { Row(2840, 3425, 349), Row(2770, 10467, 250, true), Row(2852, 224, 19000) }
@@ -132,7 +122,7 @@ Click(Buy.searchButton)
 env.RunTimers(2.5)
 env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 env.RunTimers(0.1)
-suite.check("ours again", Search:IsOurs() and #Results().data == 3)
+suite.check("ours again", Search.ours and #Results().data == 3)
 
 -- Price and Name sort on the server; Available and Value sort here.
 local before = fake.Count("SendBrowseQuery")

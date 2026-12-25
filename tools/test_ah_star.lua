@@ -14,8 +14,7 @@ end })
 local Buy, Pane, Buying, Theme = ns.AuctionBuy, ns.AuctionBuyPane, ns.AuctionBuying, ns.Theme
 local S = Theme.S
 
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
+local Key, Click = env.Key, env.Click
 local function ResultRow(id)
     for _, row in ipairs(Buy.results.rows) do
         if row:IsShown() and row.data and row.data.itemID == id then return row end

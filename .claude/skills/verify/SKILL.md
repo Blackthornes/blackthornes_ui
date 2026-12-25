@@ -50,9 +50,8 @@ em-dashes, hype words, questions and "..." in player words; short labels
 ending in ":" that are not Title Case; color numbers outside `UI/Theme.lua`
 (use a Theme key); old row bands; a check box on a Settings page (use a
 switch); a sound that never asks `ns.Muted()`; and a new `L["..."]` key with
-no line in one of the five translations (`Locale/xxXX.lua`). On GitHub, `check_locale.py --new` fails that
-last one too, and `check_pr_text.py` fails a PR whose title or body names a
-person.
+no line in one of the five translations (`Locale/xxXX.lua`). On GitHub, `check_pr_text.py` also fails
+a PR whose title or body names a person.
 
 `checklist_for_change.py` prints the items in Docs/change-checklist.md that
 this change touches. Make sure of each one, or say in the PR why it does not

@@ -22,8 +22,7 @@ local ns = env.Load(nil, { before = function()
 end })
 local Sell, Selling, Window, Wheel = ns.AuctionSell, ns.AuctionSelling, ns.AuctionWindow, ns.AuctionWheel
 local L = _G.BlackthornesTS.L
-local function Click(button) button:GetScript("OnClick")(button, "LeftButton") end
-local function Text(fs) return env.Plain(fs._text) end
+local Click, Text = env.Click, env.Text
 local function Warning() return Sell.warning:IsShown() and Text(Sell.warning) or nil end
 local function PostWords() return Text(Sell.postButton.label) end
 

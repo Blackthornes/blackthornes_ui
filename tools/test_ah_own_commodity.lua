@@ -21,8 +21,7 @@ local ns = env.Load(nil, { before = function()
     _G.BlackthornesTS = tsfake.New()
 end })
 local Window = ns.AuctionWindow
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
-local function Text(fs) return env.Plain(fs._text) end
+local Key, Text = env.Key, env.Text
 
 -- As Forever answers for a commodity: buyoutAmount is the unit price.
 fake.owned = {

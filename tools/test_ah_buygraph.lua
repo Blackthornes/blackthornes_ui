@@ -20,29 +20,17 @@ local Buy, Pane, Buying, Window, Sell = ns.AuctionBuy, ns.AuctionBuyPane, ns.Auc
 local ts = _G.BlackthornesTS
 local S = ns.Theme.S
 
-local DAY, HOUR = 86400, 3600
+local DAY = 86400
 local NOW = os.time({ year = 2026, month = 12, day = 10, hour = 16, min = 0, sec = 0 })
 
 local function Key(id, suffix) return C_AuctionHouse.MakeItemKey(id, 0, suffix) end
-local function Click(button) button:GetScript("OnClick")(button, "LeftButton") end
-local function Wait() env.RunTimers(2.5) end
-local function Text(fs) return env.Plain(fs._text) end
+local Click, Text, Wait = env.Click, env.Text, env.Wait
 local function Near(a, b, room) return a and b and math.abs(a - b) <= (room or 1) end
-
-local function Week()
-    local points, listed = {}, {}
-    for i = 0, 167 do
-        local t = NOW - 7 * DAY + (i + 1) * HOUR
-        points[#points + 1] = { t = t, p = 400 - math.floor(i * 48 / 167) }
-        listed[#listed + 1] = { t = t, q = 100 + i }
-    end
-    return { kind = "hourly", tracked = true, seconds = 7 * DAY, now = NOW, points = points, listed = listed, prices = #points }
-end
 
 local asked = {}
 tsfake.priceWindow = function(itemID, seconds, link)
     asked[#asked + 1] = { itemID = itemID, seconds = seconds, link = link }
-    return Week()
+    return tsfake.Week(NOW)
 end
 
 fake.Open()
@@ -201,7 +189,5 @@ for _, fn in ipairs(tsfake.scanWatchers) do fn() end
 env.RunTimers(1)
 suite.check("with the game's window, a scan reads nothing", not Window.frame:IsShown() and #asked == before,
     #asked - before)
-fake.Close()
-ns.DB().useGameAH = false
 
 suite.done()

@@ -18,9 +18,6 @@ drawer:EnableMouse(true)
 drawer:SetAlpha(1)
 _G.BlackthornesTSPostPanel = drawer
 local overcut = env.New("CheckButton", drawer)
-overcut:EnableMouse(true)
-local flipped = 0
-overcut:SetScript("OnClick", function() flipped = flipped + 1 end)
 local row1 = env.New("Button", drawer)
 
 fake.Open()
@@ -31,12 +28,7 @@ suite.check("the drawer's pieces take no mouse at open", not overcut:IsMouseClic
 
 -- The bags move (the player posts an item). Tradeskills refreshes its
 -- drawer: the box's mouse goes back on, and a new row is built.
--- The real client's EnableMouse(true) turns clicks and mouse-over on
--- together. The fake game's EnableMouse leaves the two flags Veil cleared
--- as they are, which hides this; set them as the client does.
 overcut:EnableMouse(true)
-overcut:SetMouseClickEnabled(true)
-overcut:SetMouseMotionEnabled(true)
 local row2 = env.New("Button", drawer)
 env.Fire("BAG_UPDATE_DELAYED")
 env.RunTimers(2)
@@ -47,7 +39,6 @@ drawer:Hide()
 drawer:Show()
 env.RunTimers(2)
 suite.check("a row built after the first cover is caught by the second", not row2:IsMouseClickEnabled())
-print(string.format("  after the second cover: overcut box takes clicks = %s", tostring(overcut:IsMouseClickEnabled())))
 suite.check("the unseen Overcutting box takes no clicks", not overcut:IsMouseClickEnabled(),
     "the faded box takes clicks again, and a second cover skips it: a click there flips Tradeskills' Overcutting unseen")
 suite.done()

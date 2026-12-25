@@ -12,21 +12,10 @@ local saleOn, confirming = true, false
 local ns = env.Load(nil, { before = function()
     fake.Install(env)
     local ts = tsfake.New()
-    ts.L.Format = function(key, ...) return string.format(key, ...) end
-    -- Tradeskills' Sale Total, as UI/SaleTotal.lua works it out.
     ts.SaleTotal = {
         listed = 0, listings = 0,
         IsOn = function() return saleOn end,
-        Left = function(lines)
-            local total, count = 0, 0
-            for _, line in ipairs(lines) do
-                if not line.held and not line.noted then
-                    count = count + 1
-                    total = total + (line.postTotal or 0)
-                end
-            end
-            return total, count
-        end,
+        Left = tsfake.SaleLeft,
         Confirming = function() return confirming end,
     }
     ts.UI = {
@@ -37,14 +26,11 @@ local ns = env.Load(nil, { before = function()
     }
     ts.Scanner = { GetScanStatus = function() return nil end }
     _G.BlackthornesTS = ts
-    _G.BlackthornesTS_API = { version = 1, GetPrice = function() return nil end }
 end })
 local Window = ns.AuctionWindow
 local ts = _G.BlackthornesTS
 
-local function Text(fs) return env.Plain(fs._text) end
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
-local function Wait() env.RunTimers(2.5) end
+local Click, Text, Wait = env.Click, env.Text, env.Wait
 
 local lines = {
     { itemID = 2840, label = "Copper Bar", count = 25, postQuantity = 20, unitPrice = 380, postTotal = 7600 },
@@ -85,11 +71,7 @@ suite.check("and holds still once it went up", Text(worth.coins) == "2g 86s", Te
 
 -- Its card, in Tradeskills' words.
 worth:GetScript("OnEnter")(worth)
-local tipText = table.concat((function()
-    local out = {}
-    for _, line in ipairs(GameTooltip._lines) do out[#out + 1] = tostring(line) end
-    return out
-end)(), "\n")
+local tipText = env.TipText()
 suite.check("the card names it", tipText:find("Potential Sale Total", 1, true) ~= nil, tipText)
 suite.check("says what it is", tipText:find("It stays the same as you list things", 1, true) ~= nil)
 suite.check("how many went up", tipText:find("Listed: 2 of 2", 1, true) ~= nil, tipText)

@@ -86,7 +86,6 @@ function fake.New()
             return false
         end,
         FarUnderUsual = function(self, id, price, byHand)
-            if fake.farUnder == id then return true end
             if byHand or type(price) ~= "number" or self:PostsAnyway() then return false end
             local below, vendor = fake.farBelow[id], fake.vendor[id]
             return below ~= nil and price < below and not (vendor and price < vendor)
@@ -357,7 +356,6 @@ function fake.New()
     function snipe:Ignore(find) Note("Ignore", find.itemID) end
     function snipe:Buy(find) Note("Buy", find.itemID) self.pending = { find = find, phase = "asking" } end
     function snipe:Pay() Note("Pay", self.pending and self.pending.find.itemID) end
-    function snipe:CancelBuy() Note("CancelBuy") self.pending = nil end
     function snipe:BuyNext() Note("BuyNext") end
     function snipe:OnBrowseResults() end
     snipe.Profit = function(find) return (find.worth or 0) - (find.price or 0) end
@@ -444,6 +442,30 @@ function fake.New()
 
     fake.ts = ts
     return ts
+end
+
+--- Tradeskills' Sale Total still to list, as UI/SaleTotal.lua works it out.
+function fake.SaleLeft(lines)
+    local total, count = 0, 0
+    for _, line in ipairs(lines) do
+        if not line.held and not line.noted then
+            count = count + 1
+            total = total + (line.postTotal or 0)
+        end
+    end
+    return total, count
+end
+
+--- A falling week of prices up to `now`: one an hour from 7 days ago, 400
+--- down to 352, with how many were up each hour.
+function fake.Week(now)
+    local points, listed = {}, {}
+    for i = 0, 167 do
+        local t = now - (167 - i) * 3600
+        points[#points + 1] = { t = t, p = 400 - math.floor(i * 48 / 167) }
+        listed[#listed + 1] = { t = t, q = 100 + i }
+    end
+    return { kind = "hourly", tracked = true, seconds = 7 * 86400, now = now, points = points, listed = listed, prices = #points }
 end
 
 --- Did a call named `name` run? Gives the first one's values.

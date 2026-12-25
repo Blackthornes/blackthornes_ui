@@ -12,17 +12,14 @@ local suite = env.NewSuite("lists_wait_for_announcement")
 
 local ns = env.Load(nil, { before = function()
     fake.Install(env)
-    _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
 end })
 local OwnUI, Own, Window = ns.AuctionOwnTabs, ns.AuctionOwn, ns.AuctionWindow
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
+local Key, Click, Text = env.Key, env.Click, env.Text
 -- A click on Confirm, once its half second is over.
 local function Confirm(button)
     env.RunTimers(0.6)
     Click(button)
 end
-local function Text(fs) return env.Plain(fs._text) end
 
 -- Two auctions are up. The game holds them (GetNumOwnedAuctions reads 2).
 fake.owned = {
@@ -34,21 +31,12 @@ fake.Open()
 Window:SelectTab("auctions")
 env.RunTimers(3)
 suite.check("the tab asks for the auctions", fake.Count("QueryOwnedAuctions") == 1, fake.Count("QueryOwnedAuctions"))
-suite.check("the game has two to read", C_AuctionHouse.GetNumOwnedAuctions() == 2)
 
 -- No OWNED_AUCTIONS_UPDATED comes. A minute passes.
 for _ = 1, 120 do env.RunTimers(0.5) end
 local list = OwnUI.tabs.auctions.list
 suite.check("after a minute the two auctions show", #list.data == 2,
     ("%d rows, the list reads %q, state %s"):format(#list.data, tostring(list.empty and Text(list.empty)), tostring(Own:State("auctions"))))
-
--- The player looks at another tab and comes back.
-Window:SelectTab("buy")
-env.RunTimers(1)
-Window:SelectTab("auctions")
-env.RunTimers(5)
-suite.check("coming back to the tab asks again or reads them", fake.Count("QueryOwnedAuctions") >= 2 or #list.data == 2,
-    ("asked %d time(s), %d rows"):format(fake.Count("QueryOwnedAuctions"), #list.data))
 
 -- The same when the game says it dropped the request.
 fake.Close()

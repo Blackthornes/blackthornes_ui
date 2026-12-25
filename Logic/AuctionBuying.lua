@@ -56,13 +56,6 @@ local QUOTE_WAIT = 10
 Buying.ANSWER_WAIT = 6
 Buying.BUY_WAIT = 10
 
-local function After(seconds, fn)
-    local timer = rawget(_G, "C_Timer")
-    if type(timer) == "table" and type(timer.After) == "function" then
-        pcall(timer.After, seconds, function() ns.Try(fn) end)
-    end
-end
-
 Buying.rows = {}
 Buying.quantity = 0
 Buying.token = 0
@@ -74,12 +67,8 @@ Buying.watch = {}
 Buying.sentBids = {}
 
 local function Api() return rawget(_G, "C_AuctionHouse") end
+local Call, Priority, Now = ns.AHCall, ns.AHPriority, ns.Now
 local function TS() return ns.Read and ns.Read.Tradeskills end
-
-local function Now()
-    local clock = rawget(_G, "GetTime")
-    return type(clock) == "function" and clock() or 0
-end
 
 -- Is the tab whose item this is in view in our window?
 local function InView()
@@ -87,15 +76,6 @@ local function InView()
     return window ~= nil and window:Showing(Buying.tab) == true
 end
 Buying.InView = InView
-
-local function Call(name, ...)
-    local api = Api()
-    local fn = type(api) == "table" and api[name]
-    if type(fn) ~= "function" then return nil end
-    local ok, a, b = pcall(fn, ...)
-    if ok then return a, b end
-    return nil
-end
 
 local function Tell(what)
     local fn = Buying.watch[Buying.tab] or Buying.OnChange
@@ -105,18 +85,7 @@ local function Tell(what)
     end
 end
 
-local function Same(a, b)
-    if ns.AuctionBuy and ns.AuctionBuy.SameKey then return ns.AuctionBuy.SameKey(a, b) end
-    return type(a) == "table" and type(b) == "table" and a.itemID == b.itemID
-end
-
-local function Priority(kind)
-    local gate = ns.Gate()
-    local p = type(gate.PRIORITY) == "table" and gate.PRIORITY[kind]
-    return p or ({ urgent = 10, normal = 50 })[kind]
-end
-
-local function Sorts()
+function Buying.Sorts()
     local enum = rawget(_G, "Enum")
     local order = type(enum) == "table" and type(enum.AuctionHouseSortOrder) == "table" and enum.AuctionHouseSortOrder
     return { { sortOrder = order and order.Price or 0, reverseSort = false } }
@@ -138,9 +107,9 @@ local function Ask(token, key)
         send = function()
             if token ~= Buying.token then return true end
             local api = Api()
-            api.SendSearchQuery(key, Sorts(), true)
+            api.SendSearchQuery(key, Buying.Sorts(), true)
             Buying.sentToken = token
-            After(Buying.ANSWER_WAIT, function()
+            ns.After(Buying.ANSWER_WAIT, function()
                 if token ~= Buying.token or Buying.state ~= "waiting" then return end
                 if not Buying:AskAgain() then
                     Buying.state = "done"
@@ -230,7 +199,7 @@ end
 function Buying:Load(row, known, picked)
     self:Cancel()
     -- The sale on its way is of the item before: it says nothing of this one.
-    if not (row and self.item and Same(row.itemKey, self.item.itemKey)) then self.sentBuyAt = nil end
+    if not (row and self.item and ns.AuctionBuy.SameKey(row.itemKey, self.item.itemKey)) then self.sentBuyAt = nil end
     self.token = self.token + 1
     local token = self.token
     self.item = row
@@ -273,7 +242,7 @@ function Buying:IsCommodity()
     return self.item ~= nil and self.item.commodity == true
 end
 
-local function ReadCommodities(itemID)
+function Buying.ReadCommodities(itemID)
     local rows = {}
     local n = tonumber(Call("GetNumCommoditySearchResults", itemID)) or 0
     for i = 1, n do
@@ -337,7 +306,7 @@ function Buying:OnCommodities(itemID)
     -- its commodity says so.
     if item.commodity == nil then item.commodity = true end
     if not item.commodity then return end
-    self.rows = ReadCommodities(itemID)
+    self.rows = Buying.ReadCommodities(itemID)
     self.state = "done"
     if self.quantity == 0 then
         -- Start at 1, as the game's own window does, never at the whole
@@ -361,7 +330,7 @@ function Buying:OnCommodities(itemID)
 end
 
 function Buying:OnItems(key)
-    if not (self.item and not self.item.commodity and Same(self.item.itemKey, key)) then return end
+    if not (self.item and not self.item.commodity and ns.AuctionBuy.SameKey(self.item.itemKey, key)) then return end
     self.rows = ReadItems(self.item.itemKey)
     KeepKnown(self.rows, self.known)
     self.state = "done"
@@ -414,15 +383,6 @@ function Buying:Rows() return self.rows end
 --------------------------------------------------------------------------------
 -- Commodities
 --------------------------------------------------------------------------------
-
---- How many there are to buy (not the player's own).
-function Buying:Buyable()
-    local total = 0
-    for _, row in ipairs(self.rows) do
-        if not row.mine then total = total + Buyable(row) end
-    end
-    return total
-end
 
 --- What `quantity` costs, walking the cheapest first; and whether there
 --- are that many to buy.
@@ -525,7 +485,7 @@ function Buying:BuyNow()
         -- dropped): Buy Now comes back, and the prices are asked again.
         self.quoteToken = (self.quoteToken or 0) + 1
         local token = self.quoteToken
-        After(self.BUY_WAIT, function()
+        ns.After(self.BUY_WAIT, function()
             if Buying.quoteToken == token and Buying.armed == "buying" then
                 Buying.armed, Buying.quote = nil, nil
                 Tell("armed")
@@ -549,12 +509,9 @@ function Buying:BuyNow()
     self.quote = { quantity = self.quantity }
     self.quoteToken = (self.quoteToken or 0) + 1
     local token = self.quoteToken
-    local timer = rawget(_G, "C_Timer")
-    if type(timer) == "table" and type(timer.After) == "function" then
-        timer.After(QUOTE_WAIT, function()
-            if Buying.quoteToken == token and Buying.armed == "quote" then Buying:Cancel() end
-        end)
-    end
+    ns.After(QUOTE_WAIT, function()
+        if Buying.quoteToken == token and Buying.armed == "quote" then Buying:Cancel() end
+    end)
     self:Hold()
     return true
 end
@@ -563,11 +520,10 @@ end
 --- button reads Confirm (cheaper ones sold meanwhile), or as the answer to
 --- the Confirm click in place of a sale. Each one is the total to show, and
 --- Confirm waits for a click on that total.
-function Buying:OnQuote(unit, total)
+function Buying:OnQuote(_, total)
     local armed = self.armed
     if not self.quote or not (armed == "quote" or armed == "confirm" or armed == "buying") then return end
     local before = self.quote.total or self:Total()
-    self.quote.unit = tonumber(unit)
     self.quote.total = tonumber(total)
     self.armed = "confirm"
     -- A new price in place of a sale: nothing was bought.
@@ -579,12 +535,9 @@ function Buying:OnQuote(unit, total)
     local seconds = tonumber(Call("GetQuoteDurationRemaining")) or 30
     self.quoteToken = (self.quoteToken or 0) + 1
     local token = self.quoteToken
-    local timer = rawget(_G, "C_Timer")
-    if type(timer) == "table" and type(timer.After) == "function" then
-        timer.After(math.max(1, seconds), function()
-            if Buying.quoteToken == token and Buying.armed == "confirm" then Buying:Cancel() end
-        end)
-    end
+    ns.After(math.max(1, seconds), function()
+        if Buying.quoteToken == token and Buying.armed == "confirm" then Buying:Cancel() end
+    end)
     Tell("armed")
 end
 

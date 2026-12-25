@@ -90,7 +90,6 @@ suite.check("the count sits at the right", countRight and countRight > S(1300), 
 -- The scroll bar: wide enough to grab, in a lane of its own so it never
 -- sits over the rows, and its track pages (the owner, 2026-12-10: the thin
 -- bar over the rows was hard to hit, and clicks landed on items).
-list:SetData(data)
 list:ScrollToTop()
 env.Layout()
 suite.check("the scroll bar is wide enough to grab", list.bar:GetWidth() >= S(36), list.bar:GetWidth())

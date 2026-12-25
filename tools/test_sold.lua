@@ -6,7 +6,6 @@ local suite = env.NewSuite("sold")
 
 local function Setup()
     _G.ERR_AUCTION_SOLD_S = "A buyer has been found for your auction of %s."
-    _G.Enum = _G.Enum or {}
     _G.Enum.AuctionHouseNotification = { AuctionSold = 4, AuctionOutbid = 1 }
 end
 local ns = env.Load(nil, { before = Setup })

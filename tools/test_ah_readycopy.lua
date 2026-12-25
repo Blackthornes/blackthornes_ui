@@ -14,8 +14,7 @@ local ns = env.Load(nil, { before = function()
 end })
 local Selling, Window, Ready = ns.AuctionSelling, ns.AuctionWindow, ns.AuctionReady
 
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
-local function Wait() env.RunTimers(2.5) end
+local Click, Wait = env.Click, env.Wait
 local function Link(name) return "|cff1eff00|Hitem:2852|h[" .. name .. "]|h|r" end
 
 local monkey, bear = Link("Bandit Cloak of the Monkey"), Link("Bandit Cloak of the Bear")

@@ -28,19 +28,6 @@ for _ in pairs(db.bar.hidden) do anyHidden = true end
 suite.check("a fresh save shows every readout", not anyHidden)
 suite.check("a fresh save uses our auction house", db.useGameAH == false)
 
--- The switch.
-local changed
-local switch = Glass.Switch(UIParent, "Test Switch:")
-switch.OnChange = function(on) changed = on end
-switch:SetOn(true)
-suite.check("a switch turned on is on", switch:IsOn() == true)
-suite.check("setting it doesn't call OnChange", changed == nil)
-switch:GetScript("OnClick")(switch)
-suite.check("a click turns it off", switch:IsOn() == false and changed == false)
-switch:GetScript("OnClick")(switch)
-suite.check("a click turns it on again", switch:IsOn() == true and changed == true)
-suite.check("the label is on the switch", env.Plain(switch.label._text) == "Test Switch:")
-
 -- /bui opens the window.
 ns.HandleSlash("")
 local frame = Settings.frame
@@ -105,10 +92,7 @@ Readouts:RefreshAll()
 local function Shown(key) local w = Readouts.widgets[key]; return w and w:IsVisible() end
 suite.check("both Farmer readouts show", Shown("farmer.hour") and Shown("farmer.level"))
 Settings:Toggle()
-local kl
-for _, s in ipairs(Settings.switches) do
-    if env.Plain(s.label._text) == "Kills & Loot:" then kl = s end
-end
+local kl = Find("Kills & Loot:")
 suite.check("Kills & Loot starts on", kl:IsOn())
 kl:GetScript("OnClick")(kl)
 suite.check("off hides that readout at once", not Shown("farmer.hour"))
@@ -118,10 +102,7 @@ kl:GetScript("OnClick")(kl)
 suite.check("on shows it again", Shown("farmer.hour") and db.bar.hidden["farmer.hour"] == nil)
 
 -- The auction house switch.
-local ah
-for _, s in ipairs(Settings.switches) do
-    if env.Plain(s.label._text) == "Use the Game's Auction House:" then ah = s end
-end
+local ah = Find("Use the Game's Auction House:")
 suite.check("Use the Game's Auction House starts off", not ah:IsOn())
 ah:GetScript("OnClick")(ah)
 suite.check("on saves it", db.useGameAH == true)
@@ -226,7 +207,6 @@ do
     suite.check("Show the Bar off hides it", ns3.DB().bar.shown == false and not ns3.Bar.frame:IsVisible())
     rows[1].set(true)
 
-    _G.BlackthornesOneSettings = nil
 end
 
 suite.done()

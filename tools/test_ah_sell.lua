@@ -14,10 +14,7 @@ local ns = env.Load(nil, { before = function()
 end })
 local Sell, Selling, Window = ns.AuctionSell, ns.AuctionSelling, ns.AuctionWindow
 
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
-local function Wait() env.RunTimers(2.5) end
-local function Text(fs) return env.Plain(fs._text) end
+local Key, Click, Text, Wait = env.Key, env.Click, env.Text, env.Wait
 local function Same(fs, key)
     local r, g, b = fs:GetTextColor()
     local R, G, B = ns.Theme.Unpack(key)
@@ -165,10 +162,11 @@ suite.check("its bag row's icon too", pantsRow.edge.lines.LEFT._color[2] == 1)
 local oreEdge = RowWith(bags, "name", "Copper Ore").edge.lines.TOP
 suite.check("a common item keeps the faint edge", oreEdge._color[1] == oreEdge._color[2] and oreEdge._color[4] < 0.5)
 suite.check("starting bid shows for an item", Sell.bidRow:IsShown())
-fake.items[2852] = {
+local pants = {
     { auctionID = 11, quantity = 1, minBid = 15000, buyoutAmount = 19001, timeLeft = 3 },
     { auctionID = 12, quantity = 1, minBid = 15000, buyoutAmount = 18000, timeLeft = 3, containsOwnerItem = true },
 }
+fake.items[2852] = pants
 env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
 env.RunTimers(0.1)
 suite.check("price: the lowest buyout not yours, to the copper", Selling.price == 19001, Selling.price)
@@ -177,10 +175,7 @@ env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
 env.RunTimers(0.1)
 suite.check("nobody else sells it: your row and Nothing found. under it", #listed.data == 1 and listed.data[1].yours
     and Text(Sell.listedNote) == "Nothing found." and Sell.listedNote:IsShown())
-fake.items[2852] = {
-    { auctionID = 11, quantity = 1, minBid = 15000, buyoutAmount = 19001, timeLeft = 3 },
-    { auctionID = 12, quantity = 1, minBid = 15000, buyoutAmount = 18000, timeLeft = 3, containsOwnerItem = true },
-}
+fake.items[2852] = pants
 env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
 env.RunTimers(0.1)
 env.Type(Sell.bid.boxes[1], "1")

@@ -1,6 +1,5 @@
 --------------------------------------------------------------------------------
--- UI/AuctionBuy.lua: the Buy tab (the new look, 2026-12-15: bui-look-ideas
--- 3-ah-buy-nobars).
+-- UI/AuctionBuy.lua: the Buy tab.
 --
 -- Top: the star (searches favorites), the search box, Filter and Search.
 -- Left: the game's categories, Favorites first; a click picks one, opens
@@ -56,7 +55,6 @@ local CATS_SPLIT = S(300)
 local RESULTS_LEFT, RESULTS_RIGHT, RESULTS_TOP = S(316), S(1700), S(202)
 local RESULT_ROW = S(58)
 local RESULT_ICON, RESULT_ICON_LEFT, RESULT_ICON_GAP = S(42), S(16), S(16)
-local RESULT_NAME = Z.fontRow
 local AVAILABLE_WIDTH, PRICE_WIDTH, VALUE_WIDTH = S(200), S(360), S(182)
 local COIN_COLUMN = S(78)
 local NOTE_TOP = S(560)         -- Searching and Nothing found.
@@ -80,12 +78,6 @@ Buy.JUDGE_WAIT = 5
 
 local function Window() return ns.AuctionWindow end
 
--- A value from the game's Enum tables, or nil.
-local function Enum_(group, key)
-    local enum = rawget(_G, "Enum")
-    local t = type(enum) == "table" and enum[group]
-    return type(t) == "table" and t[key] or nil
-end
 local function TS() return ns.Read and ns.Read.Tradeskills end
 
 --- Is the same item behind both keys?
@@ -94,20 +86,6 @@ function Buy.SameKey(a, b)
     return a.itemID == b.itemID and (a.itemLevel or 0) == (b.itemLevel or 0)
         and (a.itemSuffix or 0) == (b.itemSuffix or 0)
         and (a.battlePetSpeciesID or 0) == (b.battlePetSpeciesID or 0)
-end
-
--- The game's quality color, poor, rare and epic a lighter shade on the
--- glass (Theme.QualityColor).
-local function QualityColor(quality)
-    local r, g, b = Theme.QualityColor(quality or 1)
-    if r then return r, g, b end
-    return Theme.Unpack("text")
-end
-
---- The item's link, for a modified click, or nil.
-function Buy:Link(data)
-    local _, link = ns.ItemInfo(data.itemID)
-    return type(link) == "string" and link or nil
 end
 
 --------------------------------------------------------------------------------
@@ -291,12 +269,7 @@ function Buy:WaitForJudging()
     local stamp = Buy.JudgeStamp()
     if self.judgeWaitFor == stamp then return end
     self.judgeWaitFor = stamp
-    local timer = rawget(_G, "C_Timer")
-    if not (type(timer) == "table" and type(timer.After) == "function") then
-        self.judgedFor = stamp
-        return
-    end
-    timer.After(Buy.JUDGE_WAIT, function()
+    ns.After(Buy.JUDGE_WAIT, function()
         if Buy.JudgeStamp() ~= stamp then return end
         Buy.judgedFor = stamp
         if Buy:UpgradesShown() and Window():Showing("buy") then Buy:Redraw() end
@@ -391,9 +364,8 @@ function Buy:DrawNote()
 end
 
 local function MakeResult(row)
-    Theme.Font(row.cells.name, RESULT_NAME, "text")
     Theme.Font(row.cells.count, Z.fontRow, "muted")
-    ns.AuctionSell.MakeCoins(row)
+    row.coins = ns.AuctionSell.NewCoins(row)
     row.coinInset, row.coinColumn = 0, COIN_COLUMN
     local star = row:CreateTexture(nil, "OVERLAY", nil, 2)
     star:SetSize(S(18), S(18))
@@ -409,7 +381,7 @@ local function FillResult(row, data)
     row.iconEdge:SetQuality(data.quality)
     local cells = row.cells
     cells.name:SetText(data.name or "")
-    cells.name:SetTextColor(QualityColor(data.quality))
+    cells.name:SetTextColor(Theme.NameColor(data.quality or 1))
     local big = rawget(_G, "BreakUpLargeNumbers")
     cells.count:SetText(type(big) == "function" and big(data.count or 0) or tostring(data.count or 0))
     -- The price in coin columns, so prices line up down the list.
@@ -430,7 +402,7 @@ local function ResultClick(row, data, mouse)
         return
     end
     if ns.CallGlobal("IsModifiedClick") then
-        local link = Buy:Link(data)
+        local _, link = ns.ItemInfo(data.itemID)
         if link then ns.CallGlobal("HandleModifiedItemClick", link) end
         return
     end
@@ -448,11 +420,6 @@ local function ResultEnter(row, data)
         pcall(tip.SetItemByID, tip, key.itemID)
     end
     tip:Show()
-end
-
-local function ResultLeave()
-    local tip = rawget(_G, "GameTooltip")
-    if type(tip) == "table" then tip:Hide() end
 end
 
 --- Picks an item: the pane shows its auctions.
@@ -616,7 +583,7 @@ function Buy:BuildMenu(page)
     -- Equipment can judge. It stands in for the game's Upgrades Only, if a
     -- client ever offers that one.
     local ours = Upgrades:Shown()
-    local gameUpgrades = Enum_("AuctionHouseFilter", "UpgradesOnly")
+    local gameUpgrades = Search.EnumValue("AuctionHouseFilter", "UpgradesOnly")
     local function AddUpgrades()
         local switch = Glass.Switch(menu, SwitchLabel(L["Upgrades Only"]))
         switch:SetPoint("TOPLEFT", menu, "TOPLEFT", pad, -y)
@@ -707,15 +674,11 @@ function Buy:DrawStar()
     Glass.Art(self.star.mark, picked and "star_fill" or "star", picked and "accentHi" or "text", picked and 1 or 0.85)
 end
 
--- A line cut into the glass across the page, `y` down from its top.
-local function Across(page, y, left, right)
+--- A line cut into the glass across a tab's page, `y` down from its top.
+function Buy.Across(page, y)
     local line = Glass.Etch(page)
-    line:SetPoint("TOPLEFT", page, "TOPLEFT", left, -y)
-    if right then
-        line:SetPoint("TOPRIGHT", page, "TOPLEFT", right, -y)
-    else
-        line:SetPoint("TOPRIGHT", page, "TOPRIGHT", -EDGE, -y)
-    end
+    line:SetPoint("TOPLEFT", page, "TOPLEFT", EDGE, -y)
+    line:SetPoint("TOPRIGHT", page, "TOPRIGHT", -EDGE, -y)
     return line
 end
 
@@ -724,7 +687,7 @@ function Buy:Build(page)
     self.filters = Search:DefaultFilters()
     local Sell = ns.AuctionSell
 
-    Across(page, HEADER_LINE, EDGE)
+    Buy.Across(page, HEADER_LINE)
 
     -- The search row.
     local star = Glass.Button(page, "", {
@@ -767,7 +730,7 @@ function Buy:Build(page)
     })
     search:SetPoint("LEFT", page, "TOPLEFT", SEARCH_LEFT, -SEARCH_MID)
     self.searchButton = search
-    Across(page, Buy.BODY_LINE, EDGE)
+    Buy.Across(page, Buy.BODY_LINE)
 
     -- The categories, a line down beside them, and a line over your gold.
     local cats = Glass.List(page, {
@@ -815,7 +778,7 @@ function Buy:Build(page)
         fill = FillResult,
         onClick = ResultClick,
         onEnter = ResultEnter,
-        onLeave = ResultLeave,
+        onLeave = Glass.TipLeave,
         onScrollEnd = function() Search:More() end,
     })
     results:SetPoint("TOPLEFT", page, "TOPLEFT", RESULTS_LEFT, -RESULTS_TOP)
@@ -867,7 +830,7 @@ end
 
 function Buy:Hide()
     if self.menu then self.menu:Hide() end
-    ResultLeave()
+    Glass.TipLeave()
     if self.OnHidden then pcall(self.OnHidden) end
 end
 

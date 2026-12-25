@@ -6,17 +6,14 @@ local suite = env.NewSuite("own_small")
 
 local ns = env.Load(nil, { before = function()
     fake.Install(env)
-    _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
 end })
 local Own, OwnUI, Window = ns.AuctionOwn, ns.AuctionOwnTabs, ns.AuctionWindow
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
+local Key, Click, Text = env.Key, env.Click, env.Text
 -- A click on Confirm, once its half second is over.
 local function Confirm(button)
     env.RunTimers(0.6)
     Click(button)
 end
-local function Text(fs) return env.Plain(fs._text) end
 
 --------------------------------------------------------------------------------
 -- 1. An auction whose item the game has not loaded yet (first look after

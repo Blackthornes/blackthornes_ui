@@ -55,12 +55,6 @@ function Sold.MatchLine(text)
     return nil
 end
 
-local function Now()
-    local ok, now = pcall(GetTime)
-    if ok and type(now) == "number" then return now end
-    return 0
-end
-
 local memory = 0 -- the count when the GUID can't be read
 
 function Sold:Count()
@@ -76,7 +70,6 @@ local function Set(count)
     local key = ns.PlayerKey()
     local db = ns.DB()
     if key and db then
-        if type(db.soldSeen) ~= "table" then db.soldSeen = {} end
         db.soldSeen[key] = count
     else
         memory = count
@@ -97,7 +90,7 @@ end
 --- One report of a sale from `via` ("chat" or "notice"). A report of the
 --- same item from the other way a moment later is the same sale.
 function Sold:Heard(item, via)
-    local now = Now()
+    local now = ns.Now()
     for i = #unpaired, 1, -1 do
         local earlier = unpaired[i]
         if now - earlier.at > PAIR_SECONDS then

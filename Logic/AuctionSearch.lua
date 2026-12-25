@@ -14,8 +14,8 @@
 --   AuctionSearch:Favorites(sort)    AuctionSearch:More()
 --   AuctionSearch:Results()          -- our copy: { itemKey, itemID, count, price, mine, name, quality, icon, commodity }
 --   AuctionSearch:State()            -- "idle", "waiting" or "done"
---   AuctionSearch:IsOurs()
---   AuctionSearch:Categories()       -- the game's AuctionCategories as { name, filters, implicitFilter, children, depth }
+--   AuctionSearch.ours           -- the search showing is ours
+--   AuctionSearch:Categories()       -- the game's AuctionCategories as { name, filters, children, depth }
 --   AuctionSearch:FilterGroups()     -- { { category, name, filters = { { filter, name } } } }
 --   AuctionSearch:DefaultFilters()   -- { [filter] = on }
 --   AuctionSearch:ToggleFavorite(itemKey)  AuctionSearch:IsFavorite(itemKey)  AuctionSearch:HasFavorites()
@@ -43,17 +43,10 @@ Search.ours = false
 Search.waitingNames = {}
 
 local function Api() return rawget(_G, "C_AuctionHouse") end
+local Call, Priority = ns.AHCall, ns.AHPriority
 
-local function Call(name, ...)
-    local api = Api()
-    local fn = type(api) == "table" and api[name]
-    if type(fn) ~= "function" then return nil end
-    local ok, a, b = pcall(fn, ...)
-    if ok then return a, b end
-    return nil
-end
-
-local function Enum_(group, key, fallback)
+--- A value from the game's Enum tables, or `fallback`.
+function Search.EnumValue(group, key, fallback)
     local enum = rawget(_G, "Enum")
     local t = type(enum) == "table" and enum[group]
     local value = type(t) == "table" and t[key]
@@ -66,12 +59,6 @@ local function Tell(what)
         local ok, err = pcall(Search.OnChange, what)
         if not ok then ns.Debug("search redraw:", tostring(err)) end
     end
-end
-
-local function Priority(kind)
-    local gate = ns.Gate()
-    local p = type(gate.PRIORITY) == "table" and gate.PRIORITY[kind]
-    return p or ({ urgent = 10, normal = 50, scan = 90 })[kind]
 end
 
 --------------------------------------------------------------------------------
@@ -94,7 +81,6 @@ local function Walk(list, depth, parent)
             local item = {
                 name = node.name,
                 filters = Copy(node.filters) or {},
-                implicitFilter = node.implicitFilter,
                 depth = depth,
                 parent = parent,
             }
@@ -157,11 +143,10 @@ local function Sorts(sort)
     local first = SERVER_SORTS[sort.key] or "Price"
     local second = first == "Price" and "Name" or "Price"
     return {
-        { sortOrder = Enum_("AuctionHouseSortOrder", first, first == "Price" and 0 or 1), reverseSort = sort.reverse == true },
-        { sortOrder = Enum_("AuctionHouseSortOrder", second, second == "Price" and 0 or 1), reverseSort = false },
+        { sortOrder = Search.EnumValue("AuctionHouseSortOrder", first, first == "Price" and 0 or 1), reverseSort = sort.reverse == true },
+        { sortOrder = Search.EnumValue("AuctionHouseSortOrder", second, second == "Price" and 0 or 1), reverseSort = false },
     }
 end
-Search.Sorts = Sorts
 
 local function BuildQuery(q)
     local filters = {}
@@ -182,19 +167,10 @@ local function BuildQuery(q)
         itemClassFilters = classes,
     }
 end
-Search.BuildQuery = BuildQuery
 
 -- Seconds a search of ours that went out is given to answer before it is
 -- asked once more.
 Search.ANSWER_WAIT = 6
-
--- One wait, then fn. Not a ticker: nothing here polls.
-local function After(seconds, fn)
-    local timer = rawget(_G, "C_Timer")
-    if type(timer) == "table" and type(timer.After) == "function" then
-        pcall(timer.After, seconds, function() ns.Try(fn) end)
-    end
-end
 
 -- Sends through the gate under one key, so a newer search replaces one still
 -- waiting. kind is "browse" or "favorites".
@@ -221,7 +197,7 @@ local function Ask(kind, send)
             Search.sentToken = token
             -- The game says nothing when a request is lost: with no answer
             -- by then, it is asked once more.
-            After(Search.ANSWER_WAIT, function()
+            ns.After(Search.ANSWER_WAIT, function()
                 if token == Search.token then Search:AskAgain() end
             end)
             return true
@@ -241,7 +217,6 @@ end
 function Search:Browse(q)
     q = q or {}
     local query = BuildQuery(q)
-    self.lastQuery = q
     Ask("browse", function()
         local api = Api()
         api.SendBrowseQuery(query)
@@ -251,7 +226,6 @@ end
 --- Searches the player's favorites.
 function Search:Favorites(sort)
     local sorts = Sorts(sort)
-    self.lastQuery = { favorites = true, sort = sort }
     Ask("favorites", function()
         local api = Api()
         api.SearchForFavorites(sorts)
@@ -320,7 +294,7 @@ function Search:More()
             api.RequestMoreBrowseResults()
             local sent = {}
             Search.moreSent = sent
-            After(Search.ANSWER_WAIT, function()
+            ns.After(Search.ANSWER_WAIT, function()
                 if token == Search.token and Search.moreSent == sent then Search:MoreAgain() end
             end)
             return true
@@ -437,9 +411,7 @@ function Search:Adopt(claim, query)
     self.askingMore, self.moreLost = false, false
     ns.Try(function() ns.Gate():Cancel(KEY, true) end)
     if claim.name then
-        local q = { text = claim.name }
-        local built = BuildQuery(q)
-        self.lastQuery = q
+        local built = BuildQuery({ text = claim.name })
         self.lastKind = "browse"
         self.lastSend = function() Api().SendBrowseQuery(built) end
     else
@@ -454,7 +426,7 @@ function Search:Adopt(claim, query)
     -- it never does, so that one is asked once more here when no answer comes.
     if claim.name then
         local token = self.token
-        After(self.ANSWER_WAIT, function()
+        ns.After(self.ANSWER_WAIT, function()
             if token == Search.token then Search:AskAgain() end
         end)
     end
@@ -547,7 +519,6 @@ end
 
 function Search:Results() return self.results end
 function Search:State() return self.state end
-function Search:IsOurs() return self.ours == true end
 
 function Search:OnNames(itemID)
     if not (itemID and self.waitingNames[itemID]) then return end

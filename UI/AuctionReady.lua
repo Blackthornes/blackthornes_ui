@@ -1,6 +1,5 @@
 --------------------------------------------------------------------------------
--- UI/AuctionReady.lua: Tradeskills' Ready to Sell on our Sell tab (the new
--- look, 2026-12-15).
+-- UI/AuctionReady.lua: Tradeskills' Ready to Sell on our Sell tab.
 --
 -- When Tradeskills is loaded, the Sell tab's narrow list on the left is its
 -- Ready to Sell: each row an icon, the name, one note under it (Tradeskills'
@@ -45,7 +44,6 @@ local COUNT_TOP = S(8)
 local LIST_HEIGHT, LIST_TOP = Z.rowButton, S(6)
 local LIST_RIGHT = S(64)        -- from the rail's right edge to List's right
 local NAME_GAP = S(14)          -- between the name and List
--- The X is as wide as the thinner one it took over from.
 local CROSS, CROSS_HIT = S(12), S(36)
 local CROSS_RIGHT, CROSS_MID = S(35), S(24)
 local SKIP_GAP = S(10)
@@ -66,15 +64,6 @@ local function Color(key) return COLORS[key] or key or "muted" end
 function Ready:Active()
     local ts = TS()
     return ts ~= nil and ts:HasSell()
-end
-
--- The game's quality color, poor, rare and epic a lighter shade on the
--- glass (Theme.QualityColor).
-local function QualityColor(itemID)
-    local _, _, quality = ns.ItemInfo(itemID)
-    local r, g, b = Theme.QualityColor(quality)
-    if r then return r, g, b end
-    return Theme.Unpack("text")
 end
 
 local function ItemName(line)
@@ -162,15 +151,9 @@ function Ready:ShowActions(row)
 end
 
 local function MakeRow(row)
-    local holder = CreateFrame("Frame", nil, row)
-    holder:SetSize(ICON, ICON)
+    local holder, icon, edge = Glass.ItemIcon(row, ICON)
     holder:SetPoint("TOPLEFT", row, "TOPLEFT", ICON_LEFT, -ICON_TOP)
-    local icon = holder:CreateTexture(nil, "ARTWORK")
-    icon:SetPoint("TOPLEFT", holder, "TOPLEFT", Glass.Pixel(holder), -Glass.Pixel(holder))
-    icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -Glass.Pixel(holder), Glass.Pixel(holder))
-    icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    row.edge = Glass.IconEdges(holder)
-    row.icon = icon
+    row.icon, row.edge = icon, edge
 
     local name = Glass.Text(row, Z.fontRow, "text")
     name:SetPoint("TOPLEFT", row, "TOPLEFT", TEXT_LEFT, -NAME_TOP)
@@ -244,7 +227,8 @@ local function FillRow(row, line)
     local shape = shapes[line]
     if not (shape and shape.width == width) then shape = Ready:Shape(line, width) end
     row.icon:SetTexture(ns.ItemIcon(line.itemID))
-    row.edge:SetQuality(select(3, ns.ItemInfo(line.itemID)))
+    local quality = select(3, ns.ItemInfo(line.itemID))
+    row.edge:SetQuality(quality)
     row.name:SetWidth(shape.nameWidth)
     row.name:SetText(ItemName(line))
     if line.held then
@@ -252,7 +236,7 @@ local function FillRow(row, line)
     elseif line.atALoss then
         row.name:SetTextColor(Theme.Unpack("bad"))
     else
-        row.name:SetTextColor(QualityColor(line.itemID))
+        row.name:SetTextColor(Theme.NameColor(quality))
     end
 
     row.detail:ClearAllPoints()
@@ -291,11 +275,6 @@ local function RowEnter(row, line)
         pcall(tip.AddLine, tip, hover, 1, 1, 1, true)
     end
     tip:Show()
-end
-
-local function TipLeave()
-    local tip = rawget(_G, "GameTooltip")
-    if type(tip) == "table" then tip:Hide() end
 end
 
 --------------------------------------------------------------------------------
@@ -363,16 +342,7 @@ local function MakeSwitch(parent, which)
     local switch = Glass.Switch(parent, label, { size = Z.fontHeading })
     switch.which = which
     switch.OnChange = function(on) TS():SetSwitch(which, on) Ready:DrawSoon() end
-    if hover then
-        switch:HookScript("OnEnter", function(self)
-            local tip = rawget(_G, "GameTooltip")
-            if type(tip) ~= "table" then return end
-            tip:SetOwner(self, "ANCHOR_TOP")
-            tip:SetText(hover, 1, 1, 1, 1, true)
-            tip:Show()
-        end)
-        switch:HookScript("OnLeave", TipLeave)
-    end
+    Glass.Hover(switch, hover)
     return switch
 end
 
@@ -482,7 +452,7 @@ function Ready:Build(page)
         onClick = function(row, line, mouse)
             -- Right-click: Tradeskills' Keep on This Character box.
             if mouse == "RightButton" then
-                TipLeave()
+                Glass.TipLeave()
                 TS():OpenKeepBox(line, row)
                 return
             end
@@ -493,7 +463,7 @@ function Ready:Build(page)
             Ready:Pick(line)
         end,
         onEnter = RowEnter,
-        onLeave = TipLeave,
+        onLeave = Glass.TipLeave,
     })
     sell:PlaceRailList(list)
     list:SetPicked(function(line)
@@ -576,7 +546,7 @@ end
 
 function Ready:Hide()
     self.shown = false
-    TipLeave()
+    Glass.TipLeave()
     for _, part in ipairs(self.parts or {}) do part:Hide() end
 end
 

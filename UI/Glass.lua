@@ -8,7 +8,7 @@
 --                     bottom color first)
 --   1 pixel edges     textures one screen pixel thick (Glass.Pixel)
 --   soft shadows      a blurred box cut into corners and edges, tinted
---   glows             the same pieces, or a soft bump under a thin line
+--   glows             the same pieces
 -- No blur of the world behind: the glass is see-through, never frosted.
 
 local _, ns = ...
@@ -102,11 +102,7 @@ function Glass.Px(region, n)
     return math.max(1, math.floor(S(n) / px + 0.5)) * px
 end
 
-local function Color(key)
-    local color = type(key) == "table" and key or C[key]
-    if type(color) ~= "table" then return 1, 1, 1, 1 end
-    return color[1], color[2], color[3], color[4] or 1
-end
+local Color = Theme.Unpack
 Glass.Color = Color
 
 -- The color as the game's color object. One for a key of ours is kept and
@@ -118,13 +114,7 @@ local function MakeColor(key, alpha)
     local value = alpha or a
     local kept = type(key) == "string" and (made[key] or {}) or nil
     if kept and kept[value] then return kept[value] end
-    local maker = rawget(_G, "CreateColor")
-    local color
-    if type(maker) == "function" then
-        color = maker(r, g, b, value)
-    else
-        color = { r = r, g = g, b = b, a = value }
-    end
+    local color = CreateColor(r, g, b, value)
     if kept then
         kept[value] = color
         made[key] = kept
@@ -142,12 +132,7 @@ end
 --- A vertical gradient, `top` color at the top, `bottom` at the bottom.
 function Glass.Vertical(texture, top, bottom, topAlpha, bottomAlpha)
     texture:SetColorTexture(1, 1, 1, 1)
-    local ok = pcall(texture.SetGradient, texture, "VERTICAL",
-        MakeColor(bottom, bottomAlpha), MakeColor(top, topAlpha))
-    if not ok then
-        local r, g, b, a = Color(top)
-        texture:SetColorTexture(r, g, b, topAlpha or a)
-    end
+    texture:SetGradient("VERTICAL", MakeColor(bottom, bottomAlpha), MakeColor(top, topAlpha))
     return texture
 end
 
@@ -155,24 +140,14 @@ end
 --- texture's own alpha gives the shape (a fading end), the colors tint it.
 function Glass.VerticalOn(texture, file, top, bottom, topAlpha, bottomAlpha)
     texture:SetTexture(MEDIA .. file)
-    local ok = pcall(texture.SetGradient, texture, "VERTICAL",
-        MakeColor(bottom, bottomAlpha), MakeColor(top, topAlpha))
-    if not ok then
-        local r, g, b, a = Color(top)
-        texture:SetVertexColor(r, g, b, topAlpha or a)
-    end
+    texture:SetGradient("VERTICAL", MakeColor(bottom, bottomAlpha), MakeColor(top, topAlpha))
     return texture
 end
 
 --- A horizontal gradient, `left` color at the left, `right` at the right.
 function Glass.Horizontal(texture, left, right, leftAlpha, rightAlpha)
     texture:SetColorTexture(1, 1, 1, 1)
-    local ok = pcall(texture.SetGradient, texture, "HORIZONTAL",
-        MakeColor(left, leftAlpha), MakeColor(right, rightAlpha))
-    if not ok then
-        local r, g, b, a = Color(left)
-        texture:SetColorTexture(r, g, b, leftAlpha or a)
-    end
+    texture:SetGradient("HORIZONTAL", MakeColor(left, leftAlpha), MakeColor(right, rightAlpha))
     return texture
 end
 
@@ -201,8 +176,7 @@ end
 --- Our own art, tinted with a color key.
 function Glass.Art(texture, name, key, alpha)
     texture:SetTexture(MEDIA .. name)
-    local r, g, b, a = Color(key or "text")
-    if key == nil then r, g, b, a = 1, 1, 1, 1 end
+    local r, g, b, a = Color(key)
     texture:SetVertexColor(r, g, b, alpha or a)
     return texture
 end
@@ -215,7 +189,6 @@ Glass.GOLD_WORDS = { accent = true, accentHi = true, gold = true, goldLight = tr
 
 --- Give `fs` the word shadow for words in `colorKey`.
 function Glass.Shade(fs, colorKey)
-    if type(fs) ~= "table" then return fs end
     local r, g, b, a = Color(Glass.GOLD_WORDS[colorKey] and "wordShadowGold" or "wordShadow")
     pcall(fs.SetShadowColor, fs, r, g, b, a)
     pcall(fs.SetShadowOffset, fs, 1, -1)
@@ -233,19 +206,18 @@ function Glass.Text(parent, size, colorKey, layer)
 end
 
 --- A 1 pixel line along one side of `frame`: "TOP", "BOTTOM", "LEFT" or
---- "RIGHT", inset by `inset` units at both ends.
-function Glass.Line(frame, side, key, layer, inset, sublevel)
-    local line = frame:CreateTexture(nil, layer or "BORDER", nil, sublevel or 0)
+--- "RIGHT".
+function Glass.Line(frame, side, key, layer)
+    local line = frame:CreateTexture(nil, layer, nil, 0)
     Glass.Fill(line, key)
     local px = Glass.Pixel(frame)
-    inset = inset or 0
     if side == "TOP" or side == "BOTTOM" then
-        line:SetPoint(side .. "LEFT", frame, side .. "LEFT", inset, 0)
-        line:SetPoint(side .. "RIGHT", frame, side .. "RIGHT", -inset, 0)
+        line:SetPoint(side .. "LEFT", frame, side .. "LEFT", 0, 0)
+        line:SetPoint(side .. "RIGHT", frame, side .. "RIGHT", 0, 0)
         line:SetHeight(px)
     else
-        line:SetPoint("TOP" .. side, frame, "TOP" .. side, 0, -inset)
-        line:SetPoint("BOTTOM" .. side, frame, "BOTTOM" .. side, 0, inset)
+        line:SetPoint("TOP" .. side, frame, "TOP" .. side, 0, 0)
+        line:SetPoint("BOTTOM" .. side, frame, "BOTTOM" .. side, 0, 0)
         line:SetWidth(px)
     end
     return line
@@ -303,176 +275,94 @@ function Glass.IconEdges(holder)
     return edge
 end
 
+--- An item icon, `size` across, on `parent`: its holder (a Frame, or
+--- `kind`), the picture inside its edge, and the edge (Glass.IconEdges).
+function Glass.ItemIcon(parent, size, kind)
+    local holder = CreateFrame(kind or "Frame", nil, parent)
+    holder:SetSize(size, size)
+    local icon = holder:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT", holder, "TOPLEFT", Glass.Pixel(holder), -Glass.Pixel(holder))
+    icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -Glass.Pixel(holder), Glass.Pixel(holder))
+    icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    return holder, icon, Glass.IconEdges(holder)
+end
+
+--------------------------------------------------------------------------------
+-- Hovers
+--------------------------------------------------------------------------------
+
+--- Hides the game's tooltip: an OnLeave.
+function Glass.TipLeave()
+    local tip = rawget(_G, "GameTooltip")
+    if type(tip) == "table" then tip:Hide() end
+end
+
+--- Shows `words`, when there are any, over `control` under the mouse.
+function Glass.Hover(control, words)
+    if not words then return end
+    control:HookScript("OnEnter", function(self)
+        local tip = rawget(_G, "GameTooltip")
+        if type(tip) ~= "table" then return end
+        tip:SetOwner(self, "ANCHOR_TOP")
+        tip:SetText(words, 1, 1, 1, 1, true)
+        tip:Show()
+    end)
+    control:HookScript("OnLeave", Glass.TipLeave)
+end
+
+--- The game's tooltip for a list row's item (`data.itemID`): an onEnter.
+function Glass.ItemEnter(row, data)
+    local tip = rawget(_G, "GameTooltip")
+    if type(tip) ~= "table" then return end
+    tip:SetOwner(row, "ANCHOR_RIGHT")
+    if type(tip.SetItemByID) == "function" then pcall(tip.SetItemByID, tip, data.itemID) end
+    tip:Show()
+end
+
 --------------------------------------------------------------------------------
 -- Rounded rectangles
 --------------------------------------------------------------------------------
 
-local CORNERS = {
-    -- point, x sign, y sign, texcoords (left, right, top, bottom)
-    { "TOPLEFT", 1, -1, 0, 1, 0, 1 },
-    { "TOPRIGHT", -1, -1, 1, 0, 0, 1 },
-    { "BOTTOMLEFT", 1, 1, 0, 1, 1, 0 },
-    { "BOTTOMRIGHT", -1, 1, 1, 0, 1, 0 },
+-- The corners: point, x and y signs, the art's texcoords, and
+-- whether it is at the top.
+local SHAPE_CORNERS = {
+    { "TOPLEFT", 1, -1, 0, 1, 0, 1, true },
+    { "TOPRIGHT", -1, -1, 1, 0, 0, 1, true },
+    { "BOTTOMLEFT", 1, 1, 0, 1, 1, 0, false },
+    { "BOTTOMRIGHT", -1, 1, 1, 0, 1, 0, false },
 }
 
--- The rounded rectangle's own functions, shared by all of them.
-local function FitBody(parts)
-    local upperHeight = parts.px
-    if parts.mid then
-        local height = (parts.frame:GetHeight() or 0) - 2 * parts.inset
-        upperHeight = math.max(parts.px, height * (parts.midAt or 0.55) - parts.radius)
+--- A rounded rectangle in one color (`key`), filling `frame`, its corners
+--- `radius` units. Returns it, with :SetColor(key).
+function Glass.RoundRect(frame, radius, key)
+    local pieces = {}
+    local function Tex()
+        local tex = frame:CreateTexture(nil, "BACKGROUND", nil, 0)
+        pieces[#pieces + 1] = tex
+        return tex
     end
-    parts.upper:SetHeight(upperHeight)
-end
-
-local function SetBody(self, top, bottom, topAlpha, bottomAlpha, mid, midAlpha, midAt)
-    self.top, self.bottom, self.mid = top, bottom, mid
-    self.topAlpha, self.bottomAlpha, self.midAlpha = topAlpha, bottomAlpha, midAlpha
-    self.midAt = midAt
-    local _, _, _, ta = Color(top)
-    local _, _, _, ba = Color(bottom)
-    ta, ba = topAlpha or ta, bottomAlpha or ba
-    for _, tex in ipairs(self.corners) do
-        local key, alpha = top, ta
-        if not tex._top then key, alpha = bottom, ba end
-        local cr, cg, cb = Color(key)
-        if tex:GetTexture() then
-            tex:SetVertexColor(cr, cg, cb, alpha)
-        else
-            tex:SetColorTexture(cr, cg, cb, alpha)
-        end
+    for _, corner in ipairs(SHAPE_CORNERS) do
+        local tex = Tex()
+        tex:SetSize(radius, radius)
+        tex:SetPoint(corner[1], frame, corner[1], 0, 0)
+        tex:SetTexture(MEDIA .. "corner_fill")
+        tex:SetTexCoord(corner[4], corner[5], corner[6], corner[7])
     end
-    Glass.Fill(self.topStrip, top, ta)
-    Glass.Fill(self.bottomStrip, bottom, ba)
-    if mid then
-        Glass.Vertical(self.upper, top, mid, ta, midAlpha)
-        Glass.Vertical(self.lower, mid, bottom, midAlpha, ba)
-    else
-        -- One gradient: the upper piece is a pixel of the top color.
-        Glass.Fill(self.upper, top, ta)
-        Glass.Vertical(self.lower, top, bottom, ta, ba)
+    -- The strips between the corners, and the body between the strips.
+    local top, bottom, body = Tex(), Tex(), Tex()
+    top:SetPoint("TOPLEFT", pieces[1], "TOPRIGHT")
+    top:SetPoint("BOTTOMRIGHT", pieces[2], "BOTTOMLEFT")
+    bottom:SetPoint("TOPLEFT", pieces[3], "TOPRIGHT")
+    bottom:SetPoint("BOTTOMRIGHT", pieces[4], "BOTTOMLEFT")
+    body:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -radius)
+    body:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, radius)
+
+    function pieces:SetColor(color)
+        for i = 1, 4 do self[i]:SetVertexColor(Color(color)) end
+        for i = 5, 7 do Glass.Fill(self[i], color) end
     end
-    FitBody(self)
-end
-
-local function SetEdge(self, key, alpha)
-    local er, eg, eb, ea = Color(key)
-    for _, tex in ipairs(self.edges) do
-        if tex._ring then
-            tex:SetVertexColor(er, eg, eb, alpha or ea)
-        else
-            tex:SetColorTexture(er, eg, eb, alpha or ea)
-        end
-    end
-end
-
-local function SetPartsShown(self, shown)
-    for _, tex in ipairs(self.corners) do tex:SetShown(shown) end
-    for _, tex in ipairs(self.edges) do tex:SetShown(shown) end
-    self.topStrip:SetShown(shown)
-    self.bottomStrip:SetShown(shown)
-    self.upper:SetShown(shown)
-    self.lower:SetShown(shown)
-end
-
---- A rounded rectangle drawn on `frame`: a body (a gradient from `top` to
---- `bottom`, through `mid` at `midAt` when given) and a 1 pixel edge.
---- opts: radius, top, bottom, mid, midAt, topAlpha, bottomAlpha, midAlpha,
---- edge (color key or false), layer, sublevel, squareTop, inset.
---- Returns the parts, with :SetBody(top, bottom) and :SetEdge(key).
-function Glass.RoundRect(frame, opts)
-    opts = opts or {}
-    local r = opts.radius or Z.radius
-    local layer = opts.layer or "BACKGROUND"
-    local sub = opts.sublevel or 0
-    local inset = opts.inset or 0
-    local px = Glass.Pixel(frame)
-    local parts = { frame = frame, corners = {}, edges = {}, radius = r, inset = inset, px = px,
-        SetBody = SetBody, SetEdge = SetEdge, SetShown = SetPartsShown }
-
-    local function Tex(lay, sublevel)
-        return frame:CreateTexture(nil, lay, nil, sublevel)
-    end
-
-    -- The corners and the strips between them, top and bottom.
-    for i, corner in ipairs(CORNERS) do
-        local point, sx, sy = corner[1], corner[2], corner[3]
-        local isTop = point:find("^TOP") ~= nil
-        local tex = Tex(layer, sub)
-        tex:SetSize(r, r)
-        tex:SetPoint(point, frame, point, sx * inset, sy * inset)
-        if isTop and opts.squareTop then
-            tex:SetColorTexture(1, 1, 1, 1)
-        else
-            tex:SetTexture(MEDIA .. "corner_fill")
-            tex:SetTexCoord(corner[4], corner[5], corner[6], corner[7])
-        end
-        tex._top = isTop
-        parts.corners[i] = tex
-    end
-    local topStrip = Tex(layer, sub)
-    topStrip:SetPoint("TOPLEFT", parts.corners[1], "TOPRIGHT")
-    topStrip:SetPoint("BOTTOMRIGHT", parts.corners[2], "BOTTOMLEFT")
-    local bottomStrip = Tex(layer, sub)
-    bottomStrip:SetPoint("TOPLEFT", parts.corners[3], "TOPRIGHT")
-    bottomStrip:SetPoint("BOTTOMRIGHT", parts.corners[4], "BOTTOMLEFT")
-    parts.topStrip, parts.bottomStrip = topStrip, bottomStrip
-
-    -- The body between the strips, in one or two gradients.
-    local upper = Tex(layer, sub)
-    upper:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -(r + inset))
-    upper:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -inset, -(r + inset))
-    local lower = Tex(layer, sub)
-    lower:SetPoint("TOPLEFT", upper, "BOTTOMLEFT")
-    lower:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, r + inset)
-    parts.upper, parts.lower = upper, lower
-
-    -- The edge: four lines and a ring piece at each corner.
-    if opts.edge ~= false then
-        local edgeTex = r <= S(8) and "corner_edge7" or "corner_edge10"
-        for i, corner in ipairs(CORNERS) do
-            local point, sx, sy = corner[1], corner[2], corner[3]
-            local isTop = point:find("^TOP") ~= nil
-            if not (isTop and opts.squareTop) then
-                local ring = Tex("BORDER", 0)
-                ring:SetSize(r, r)
-                ring:SetPoint(point, frame, point, sx * inset, sy * inset)
-                ring:SetTexture(MEDIA .. edgeTex)
-                ring:SetTexCoord(corner[4], corner[5], corner[6], corner[7])
-                parts.edges[#parts.edges + 1] = ring
-                ring._ring = true
-            end
-        end
-        local top = Tex("BORDER", 0)
-        local topInset = opts.squareTop and 0 or r
-        top:SetPoint("TOPLEFT", frame, "TOPLEFT", inset + topInset, -inset)
-        top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(inset + topInset), -inset)
-        top:SetHeight(px)
-        local bottom = Tex("BORDER", 0)
-        bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", inset + r, inset)
-        bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -(inset + r), inset)
-        bottom:SetHeight(px)
-        local left = Tex("BORDER", 0)
-        left:SetPoint("TOPLEFT", frame, "TOPLEFT", inset, -(inset + topInset))
-        left:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", inset, inset + r)
-        left:SetWidth(px)
-        local right = Tex("BORDER", 0)
-        right:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -inset, -(inset + topInset))
-        right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, inset + r)
-        right:SetWidth(px)
-        for _, line in ipairs({ top, bottom, left, right }) do
-            parts.edges[#parts.edges + 1] = line
-        end
-        parts.edgeTop = top
-    end
-
-    parts:SetBody(opts.top or "bodyTop", opts.bottom or opts.top or "bodyBottom",
-        opts.topAlpha, opts.bottomAlpha, opts.mid, opts.midAlpha, opts.midAt)
-    if opts.edge ~= false then parts:SetEdge(opts.edge or "edge") end
-    -- With no middle color the upper piece stays a pixel tall, whatever the
-    -- frame's height.
-    frame:HookScript("OnSizeChanged", function() if parts.mid then FitBody(parts) end end)
-    return parts
+    pieces:SetColor(key)
+    return pieces
 end
 
 --------------------------------------------------------------------------------
@@ -484,7 +374,6 @@ local function Mix(a, b, t)
     return { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t,
         a[3] + (b[3] - a[3]) * t, (a[4] or 1) + ((b[4] or 1) - (a[4] or 1)) * t }
 end
-Glass.Mix = Mix
 
 --- `top` laid over `bottom`, as see-through paint lies on paint.
 function Glass.Over(top, bottom)
@@ -501,7 +390,6 @@ local function Rgba(key, alpha)
     local r, g, b, a = Color(key)
     return { r, g, b, alpha or a }
 end
-Glass.Rgba = Rgba
 
 -- The color at `y` down a list of stops ({ y, color }, sorted).
 local function At(stops, y)
@@ -516,38 +404,24 @@ local function At(stops, y)
     end
     return stops[#stops][2]
 end
-Glass.At = At
 
 -- Shades `tex` (plain or our art) from `top` to `bottom`.
 local function Shade(tex, top, bottom)
-    local ok = pcall(tex.SetGradient, tex, "VERTICAL", MakeColor(bottom), MakeColor(top))
-    if not ok then
-        local mid = Mix(top, bottom, 0.5)
-        tex:SetVertexColor(mid[1], mid[2], mid[3], mid[4])
-    end
+    tex:SetGradient("VERTICAL", MakeColor(bottom), MakeColor(top))
 end
-
--- A shape's corners: point, x and y signs, the art's texcoords, and
--- whether it is at the top.
-local SHAPE_CORNERS = {
-    { "TOPLEFT", 1, -1, 0, 1, 0, 1, true },
-    { "TOPRIGHT", -1, -1, 1, 0, 0, 1, true },
-    { "BOTTOMLEFT", 1, 1, 0, 1, 1, 0, false },
-    { "BOTTOMRIGHT", -1, 1, 1, 0, 1, 0, false },
-}
 
 --- A shape with its corners cut on the slant, drawn on `frame` and shaded
 --- down its height. opts: cut (the corner, in units; 0 for square),
 --- inset (from the frame's edges), layer, sublevel, squareTop (square top
 --- corners: a drop-down hanging from the bar), stops(height): the colors
 --- down it, a list of { y, color } with y from 0 at its top to height.
---- Returns the shape, with :Fit(), :SetStops(fn) and :SetShown(shown).
+--- Returns the shape, with :Fit() and :SetSquareTop(square).
 function Glass.Shape(frame, opts)
     opts = opts or {}
     local inset = opts.inset or 0
     local layer, sub = opts.layer or "BACKGROUND", opts.sublevel or 0
     local cut = math.max(0, opts.cut or 0)
-    local shape = { frame = frame, corners = {}, segments = {}, cut = cut, stops = opts.stops, shown = true }
+    local shape = { frame = frame, corners = {}, segments = {}, cut = cut, stops = opts.stops }
 
     local function Tex()
         return frame:CreateTexture(nil, layer, nil, sub)
@@ -591,12 +465,12 @@ function Glass.Shape(frame, opts)
         local over, bottom = At(stops, height - c), At(stops, height)
         for _, tex in ipairs(self.corners) do
             if tex._top then Shade(tex, top, under) else Shade(tex, over, bottom) end
-            tex:SetShown(self.shown and c > 0)
+            tex:SetShown(c > 0)
         end
         Shade(topStrip, top, under)
         Shade(bottomStrip, over, bottom)
-        topStrip:SetShown(self.shown and c > 0)
-        bottomStrip:SetShown(self.shown and c > 0)
+        topStrip:SetShown(c > 0)
+        bottomStrip:SetShown(c > 0)
 
         -- The body between, cut where the stops are.
         local ys = { c }
@@ -616,14 +490,9 @@ function Glass.Shape(frame, opts)
             tex:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -inset, -(inset + ys[i]))
             tex:SetHeight(math.max(0.01, ys[i + 1] - ys[i]))
             Shade(tex, At(stops, ys[i]), At(stops, ys[i + 1]))
-            tex:SetShown(self.shown and ys[i + 1] > ys[i])
+            tex:SetShown(ys[i + 1] > ys[i])
         end
         for i = #ys, #self.segments do self.segments[i]:Hide() end
-    end
-
-    function shape:SetStops(fn)
-        self.stops = fn
-        self:Fit()
     end
 
     --- Square top corners (a pop-up level with the bar) or cut ones.
@@ -632,18 +501,6 @@ function Glass.Shape(frame, opts)
             if corner[8] then Corner(self.corners[i], corner, square) end
         end
         self:Fit()
-    end
-
-    function shape:SetShown(shown)
-        self.shown = shown and true or false
-        if not self.shown then
-            for _, tex in ipairs(self.corners) do tex:Hide() end
-            for _, tex in ipairs(self.segments) do tex:Hide() end
-            topStrip:Hide()
-            bottomStrip:Hide()
-        else
-            self:Fit()
-        end
     end
 
     frame:HookScript("OnSizeChanged", function() shape:Fit() end)
@@ -759,50 +616,6 @@ function Glass.Halo(frame, key, sigma, drop, layer, sublevel, art)
         end
     end
 
-    function pieces:SetShown(shown)
-        for _, tex in ipairs(self) do tex:SetShown(shown) end
-    end
-    function pieces:SetColor(colorKey, alpha)
-        local cr, cg, cb, ca = Color(colorKey)
-        for _, tex in ipairs(self) do tex:SetVertexColor(cr, cg, cb, alpha or ca) end
-    end
-    return pieces
-end
-
---- A soft glow round a thin line (`line`, a texture or frame), `sigma`
---- units wide, drawn on `frame` behind its other pieces in `layer`.
---- `thick` is the line's height: a thin line blurred gives a faint glow,
---- about thick / (sigma * 2.5) at its middle, as the mockups' shadows do.
-function Glass.LineGlow(frame, line, key, sigma, layer, sublevel, thick)
-    local reach = 2 * sigma
-    local r, g, b, a = Color(key)
-    a = a * math.min(1, (thick or sigma) / (sigma * math.sqrt(2 * math.pi)))
-    local pieces = {}
-    local function Tex()
-        local tex = frame:CreateTexture(nil, layer or "ARTWORK", nil, sublevel or -2)
-        tex:SetVertexColor(r, g, b, a)
-        pieces[#pieces + 1] = tex
-        return tex
-    end
-    local middle = Tex()
-    middle:SetTexture(MEDIA .. "bump_v")
-    middle:SetPoint("TOPLEFT", line, "LEFT", 0, reach)
-    middle:SetPoint("BOTTOMRIGHT", line, "RIGHT", 0, -reach)
-    local leftEnd = Tex()
-    leftEnd:SetTexture(MEDIA .. "bump")
-    leftEnd:SetTexCoord(0, 0.5, 0, 1)
-    leftEnd:SetPoint("TOPRIGHT", middle, "TOPLEFT")
-    leftEnd:SetPoint("BOTTOMRIGHT", middle, "BOTTOMLEFT")
-    leftEnd:SetWidth(reach)
-    local rightEnd = Tex()
-    rightEnd:SetTexture(MEDIA .. "bump")
-    rightEnd:SetTexCoord(0.5, 1, 0, 1)
-    rightEnd:SetPoint("TOPLEFT", middle, "TOPRIGHT")
-    rightEnd:SetPoint("BOTTOMLEFT", middle, "BOTTOMRIGHT")
-    rightEnd:SetWidth(reach)
-    function pieces:SetShown(shown)
-        for _, tex in ipairs(self) do tex:SetShown(shown) end
-    end
     return pieces
 end
 
@@ -837,8 +650,8 @@ end
 --- A glass panel (the new look, 2026-12-15): smoked glass, lighter at the
 --- top with a faint grain, in a thin gold rim with its corners cut on the
 --- slant, a dark line inside the rim, and a soft shadow that follows the
---- cut. opts: big (the auction house: less see-through), cut, squareTop (a
---- drop-down hanging from the bar, with a gold line on top), noShadow,
+--- cut. opts: big (the auction house: less see-through), squareTop (a
+--- drop-down hanging from the bar, with a gold line on top),
 --- name, strata.
 --- The frame has .rim, .dark and .glass (its shapes), .backing (the shade
 --- under the rim), .grains (the grain, in three strips that keep off the
@@ -848,23 +661,21 @@ function Glass.Panel(parent, opts)
     opts = opts or {}
     local frame = CreateFrame("Frame", opts.name, parent or rawget(_G, "UIParent"))
     if opts.strata then frame:SetFrameStrata(opts.strata) end
-    local cut = opts.cut or (opts.big and Z.cut or Z.cutSmall)
+    local cut = opts.big and Z.cut or Z.cutSmall
     local rim = Glass.Px(frame, 2)
     local glassCut = cut - rim
     frame.squareTop = opts.squareTop and true or false
 
     -- Under the rim, the shade the shadow would lay there: the rim is
     -- partly see-through, and over a bright world it would take the
-    -- world's color. A frame with no shadow has none.
-    if not opts.noShadow then
-        local backing = { Rgba("rimBackingTop"), Rgba("rimBackingMid"), Rgba("rimBackingBottom") }
-        frame.backing = Glass.Shape(frame, {
-            cut = cut, squareTop = opts.squareTop, sublevel = -8,
-            stops = function(height)
-                return { { 0, backing[1] }, { 0.45 * height, backing[2] }, { height, backing[3] } }
-            end,
-        })
-    end
+    -- world's color.
+    local backing = { Rgba("rimBackingTop"), Rgba("rimBackingMid"), Rgba("rimBackingBottom") }
+    frame.backing = Glass.Shape(frame, {
+        cut = cut, squareTop = opts.squareTop, sublevel = -8,
+        stops = function(height)
+            return { { 0, backing[1] }, { 0.45 * height, backing[2] }, { height, backing[3] } }
+        end,
+    })
     local rimStops = { Rgba("rimTop"), Rgba("rimUpper"), Rgba("rimMid"), Rgba("rimBottom") }
     frame.rim = Glass.Shape(frame, {
         cut = cut, squareTop = opts.squareTop, sublevel = -7,
@@ -884,16 +695,14 @@ function Glass.Panel(parent, opts)
 
     -- The corners cut off the foot hold a little shade, as the shadow
     -- round them does: bare, they showed as light notches.
-    if not opts.noShadow then
-        frame.cutShades = {}
-        for i, spot in ipairs({ { "BOTTOMLEFT", 1, 0, 0, 1 }, { "BOTTOMRIGHT", 0, 1, 0, 1 } }) do
-            local tex = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
-            tex:SetPoint(spot[1], frame, spot[1], 0, 0)
-            tex:SetSize(cut, cut)
-            Glass.Art(tex, "cut_fill", "cutShade")
-            tex:SetTexCoord(spot[2], spot[3], spot[4], spot[5])
-            frame.cutShades[i] = tex
-        end
+    frame.cutShades = {}
+    for i, spot in ipairs({ { "BOTTOMLEFT", 1, 0, 0, 1 }, { "BOTTOMRIGHT", 0, 1, 0, 1 } }) do
+        local tex = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+        tex:SetPoint(spot[1], frame, spot[1], 0, 0)
+        tex:SetSize(cut, cut)
+        Glass.Art(tex, "cut_fill", "cutShade")
+        tex:SetTexCoord(spot[2], spot[3], spot[4], spot[5])
+        frame.cutShades[i] = tex
     end
 
     -- The grain, tiled one texel to a screen pixel, runs to the dark line
@@ -951,7 +760,7 @@ function Glass.Panel(parent, opts)
         if self.squareTop == square then return end
         self.squareTop = square
         for _, shape in ipairs({ self.backing, self.rim, self.dark, self.glass }) do
-            if shape then shape:SetSquareTop(square) end
+            shape:SetSquareTop(square)
         end
         Layout(self)
     end
@@ -966,9 +775,7 @@ function Glass.Panel(parent, opts)
         frame.goldTop = gold
     end
 
-    if not opts.noShadow then
-        frame.shadow = Glass.Halo(frame, "shadow", S(26), S(27), nil, nil, "shadow_cut")
-    end
+    frame.shadow = Glass.Halo(frame, "shadow", S(26), S(27), nil, nil, "shadow_cut")
     return frame
 end
 
@@ -1298,7 +1105,6 @@ function Glass.Row(parent, index, opts)
     opts = opts or {}
     local row = CreateFrame("Button", nil, parent)
     row:SetHeight(opts.height or Z.row)
-    local px = Glass.Pixel(row)
 
     local band = row:CreateTexture(nil, "BACKGROUND", nil, 0)
     band:SetAllPoints(row)
@@ -1314,8 +1120,6 @@ function Glass.Row(parent, index, opts)
         row.line = line
     end
 
-    row._px = px
-
     row.noBand = opts.noBand
     row.SetIndex, row.SetPicked, row.SetHover = RowIndex, RowPicked, RowHover
     row:SetScript("OnEnter", RowEnter)
@@ -1326,10 +1130,9 @@ function Glass.Row(parent, index, opts)
 end
 
 --- A column heading row, with a line cut into the glass under it.
-function Glass.Heading(parent, opts)
-    opts = opts or {}
+function Glass.Heading(parent)
     local heading = CreateFrame("Frame", nil, parent)
-    heading:SetHeight(opts.height or Z.heading)
+    heading:SetHeight(Z.heading)
     local etch = Glass.Etch(heading)
     etch:SetPoint("BOTTOMLEFT", heading, "BOTTOMLEFT")
     etch:SetPoint("BOTTOMRIGHT", heading, "BOTTOMRIGHT")
@@ -1531,8 +1334,8 @@ function Glass.Gem(parent, kind, onClick)
 end
 
 --- The Blackthornes emblem: a gold diamond with a B.
-function Glass.Emblem(parent, size)
-    size = size or Z.emblemCell
+function Glass.Emblem(parent)
+    local size = Z.emblemCell
     local emblem = CreateFrame("Button", nil, parent)
     emblem:SetSize(size, size)
     -- A soft gold light round it, only under the mouse or while its menu

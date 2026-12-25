@@ -14,12 +14,6 @@ local Menu = ns.NewModule("Menu")
 local Theme, Glass, Read = ns.Theme, ns.Glass, ns.Read
 local Z = Theme.sizes
 
--- The read file for each addon's key in the shared list.
-local READ_FOR = {
-    farmer = "Farmer", tradeskills = "Tradeskills", equipment = "Equipment",
-    pets = "Pets", butler = "Butler",
-}
-
 Menu.rows = {}
 Menu.flyoutRows = {}
 
@@ -48,7 +42,7 @@ local function ShortName(entry)
 end
 
 local function Windows(key)
-    local reader = Read[READ_FOR[key] or ""]
+    local reader = Read[Read.FILES[key] or ""]
     if not reader then return {} end
     local ok, list = pcall(reader.Windows, reader)
     return ok and type(list) == "table" and list or {}
@@ -110,7 +104,6 @@ function Menu:Build()
     -- The separator before Settings: a line cut into the glass.
     self.sep = Glass.Etch(frame)
 
-    self:Place()
     return frame
 end
 

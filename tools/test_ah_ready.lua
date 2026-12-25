@@ -16,9 +16,7 @@ local ns = env.Load(nil, { before = function()
 end })
 local Sell, Selling, Window, Ready = ns.AuctionSell, ns.AuctionSelling, ns.AuctionWindow, ns.AuctionReady
 
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
-local function Wait() env.RunTimers(2.5) end
-local function Text(fs) return env.Plain(fs._text) end
+local Click, Text, Wait = env.Click, env.Text, env.Wait
 
 fake.Bag(0, 1, 2840, 20)
 fake.Bag(0, 2, 2840, 5)
@@ -182,7 +180,6 @@ suite.check("the hidden item leaves our list at once", not Shows(2840) and #Read
 tsfake.SetLines(lines)
 env.RunTimers(0.2)
 suite.check("and stays off it", not Shows(2840) and #Ready.list.data == 2)
-env.RunTimers(0.2)
 suite.check("Hidden (1) shows", Ready.hidden:IsShown() and Text(Ready.hidden.label) == "Hidden (1)")
 Click(Ready.hidden)
 suite.check("Hidden opens Tradeskills' list", tsfake.Called("ToggleHidden") ~= nil)
@@ -266,11 +263,7 @@ tsfake.Clear()
 first:GetScript("OnEnter")(first)
 suite.check("the hover is Tradeskills' own card", tsfake.Called("ShowRowTooltip") ~= nil
     and tsfake.Called("ShowRowTooltip")[3] == first)
-local tipText = table.concat((function()
-    local out = {}
-    for _, l in ipairs(GameTooltip._lines or {}) do out[#out + 1] = env.Plain(tostring(l)) end
-    return out
-end)(), "|")
+local tipText = env.TipText()
 suite.check("with its lines", tipText:find("In bags", 1, true) ~= nil, tipText)
 first:GetScript("OnLeave")(first)
 tsfake.ts.PostPanel._ShowRowTooltip = function() error("renamed inside") end
@@ -297,9 +290,7 @@ third.list:GetScript("OnEnter")(third.list)
 env.shift = true
 env.Fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
 suite.check("held back, Shift held: List Anyway", Text(third.list.label) == "List Anyway")
-tipText = {}
-for _, l in ipairs(GameTooltip._lines or {}) do tipText[#tipText + 1] = env.Plain(tostring(l)) end
-tipText = table.concat(tipText, "|")
+tipText = env.TipText()
 suite.check("its hover says what a click does", tipText:find("List Anyway", 1, true)
     and tipText:find("List 37 of 37 at 45c each.", 1, true)
     and tipText:find("Lists it even though Tradeskills would hold it back. Only this one.", 1, true), tipText)

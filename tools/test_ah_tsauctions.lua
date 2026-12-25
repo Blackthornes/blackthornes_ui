@@ -9,14 +9,11 @@ local suite = env.NewSuite("ah_tsauctions")
 
 local ns = env.Load(nil, { before = function()
     fake.Install(env)
-    _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
     _G.BlackthornesTS = tsfake.New()
 end })
 local OwnUI, Window = ns.AuctionOwnTabs, ns.AuctionWindow
 
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
-local function Text(fs) return env.Plain(fs._text) end
+local Key, Click, Text = env.Key, env.Click, env.Text
 
 fake.owned = {
     { auctionID = 21, itemKey = Key(2840), status = 0, quantity = 20, timeLeft = 2, buyoutAmount = 350 },
@@ -81,7 +78,6 @@ suite.check("not undercut: the price each stays before the last scan", Text(list
     == "Maximiliana Stormfallowmere   123g 99s 99c each", Text(list.rows[5].detail))
 detail.GetStringWidth = nil
 tsfake.names["Player-1-0002"], alt.unit = "Brannoc Stormfallow", 9000
-alt.state = "unknown"
 -- The last minute of an auction.
 tsfake.auctionRows[1].left = 40
 OwnUI:Draw("auctions")

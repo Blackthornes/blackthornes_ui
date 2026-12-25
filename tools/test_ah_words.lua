@@ -107,10 +107,8 @@ for _, locale in ipairs({ "deDE", "ruRU", "frFR", "esES", "zhCN" }) do
     env.Layout()
     suite.check(locale .. ": a Total a digit longer leaves the price boxes be",
         math.abs(env.Rect(Sell.price.boxes[1]) - boxAt) < 0.01, env.Rect(Sell.price.boxes[1]) .. " vs " .. boxAt)
-    Selling.Total = total0
     Selling.Deposit = deposit
     -- A big Total (a stack of costly goods) ends before Post.
-    local total = Selling.Total
     Selling.Total = function() return 123456789 end
     Sell:DrawForm()
     env.Layout()
@@ -118,7 +116,7 @@ for _, locale in ipairs({ "deDE", "ruRU", "frFR", "esES", "zhCN" }) do
     suite.check(locale .. ": a big Total ends before Post",
         env.Rect(Sell.total) + wide + ns.Theme.S(8) <= env.Rect(Sell.postButton),
         (env.Rect(Sell.total) + wide) .. " > " .. env.Rect(Sell.postButton))
-    Selling.Total = total
+    Selling.Total = total0
     Sell:DrawForm()
 
     -- Never "..." in place of words.

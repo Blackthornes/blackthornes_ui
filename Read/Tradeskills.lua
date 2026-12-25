@@ -10,57 +10,7 @@
 --   tradeskills.sold   "3 sold" since the last look (Logic/Sold.lua); a
 --                      click opens the Sales tab and clears the count
 --
--- And what our auction house reads (Plan 2):
---   TS:Gate()          Tradeskills' auction gate (AHQueue), shared with ours;
---                      while ours covers the game's window, its "player is
---                      selling" check skips the game's unseen Sell view
---   TS:Price(itemID)   Tradeskills' value for one, through its public call
---                      (BlackthornesTS_API.GetPrice), or nil
---   TS:Drawer()        its drawer at the auction house, faded while ours is
---                      open (the one sister panel we may touch)
---   TS:CanScan(), TS:Scan(), TS:IsScanning(), TS:WatchScans(fn)
---   TS:ScanStatus(), TS:WatchScanStarts(fn), TS:ScanHover()  the running
---                      scan in our window, in Tradeskills' words
---   TS:CloseItsAuctionWindow()  the window Tradeskills opened by itself for
---                      the auction house, closed by its own close for it
---   TS:KeepOffAuctionTab(on, putBack)  its Auction House tab (the drawer's
---                      home) off its auction house row while ours is open
---   TS:WheelOn(), TS:SnipeWheelOn(), TS:WheelGap(), TS:DrawerView(),
---   TS:SetDrawerView(view), TS:WatchConfig(fn), TS:WheelFirst(fn)  the
---                      mouse wheel (WheelFirst asks ours before a turn of
---                      its own wheel, around AuctionWheel:Turn)
---   TS:WatchSearches(fn), TS:Want(id, n), TS:WantMany(counts),
---   TS:BuyAmount(itemID), TS:StillNeeded(itemID),
---   TS:BuyWarning(itemID, n, copper)  Tradeskills' searches and buy box, in
---                      our Buy tab
---   TS:LineTrend(line), TS:ShowLineCard(owner, line), TS:HoldsBack(line),
---   TS:AnywayQuantity(line), TS:OpenKeepBox(line, anchor),
---   TS:OpenPriceHistory(itemID, link), TS:KeepPrice(...), TS:KeepQuantity(...)
---                      the Sell rows' tools
---   TS:UnitPrice(itemID, buyout, count)  what one costs in a listing
---                      (Util.UnitPriceFromStack)
---   TS:LoneLow(itemID, listings), TS:PostGuard(itemID, price, byHand),
---   TS:GuardWords(kind, value)  Ready to Sell's checks against a bait
---                      price, for our own Sell form
---   TS:HasPriceGraph(), TS:PriceWindow(itemID, seconds, link)  the prices
---                      the Sell tab's graph draws (PriceGraph:Window)
---   TS:SaleTotal(), TS:CanOpenFullWindow(), TS:OpenFullWindow(),
---   TS:PostCraftedOn(), TS:PostCrafted(mouse), TS:PostCraftedState()
---                      the top of the window: Potential Sale Total,
---                      Tradeskills and Post Crafted
---   TS:HasBuySets(), TS:BuySetsRun(index), TS:StartBuySets(index, copper),
---   TS:PressSet(i), TS:StopBuySets(), TS:WatchBuySets(fn)  Buy Sets on the
---                      Lists tab
---   TS:CanSuggest(), TS:BuildNames(done), TS:Suggest(text), TS:SplitCount(text),
---   TS:AddItem(index, text, itemID)  names as you type in Add Item:, as
---                      Tradeskills' own box suggests them
---   TS:PercentOn(), TS:AuctionValue(itemID, link), TS.Percent(price, value)
---                      "Show Percent of Value:" on our price levels and
---                      listings
---   TS:SuffixLink(itemID, suffix)  a link to one random suffix of an item
---                      (Prices.SuffixLink), for Buy's Upgrades Only
---
--- Every call into Tradeskills is here and goes through ns.Read.
+-- Our auction house reads Tradeskills here too.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -245,15 +195,20 @@ function TS:AuctionValue(itemID, link)
     return value
 end
 
+--- Calls a sister function that takes no self, quietly; its values or nil.
+local function Plain(path, ...)
+    local fn = Read.Field(G, path)
+    if type(fn) ~= "function" then return nil end
+    return Read.Results(pcall(fn, ...))
+end
+TS.Plain = Plain
+
 --- What one costs in a listing with this buyout and count, as Tradeskills
 --- reads it: a count beside gear is no stack, so its buyout is left whole
 --- (Util.UnitPriceFromStack, a plain function, not a method).
 function TS:UnitPrice(itemID, buyout, count)
     if not self:Present() then return nil end
-    local fn = Read.Field(G, "Util.UnitPriceFromStack")
-    if type(fn) ~= "function" then return nil end
-    local ok, unit = pcall(fn, itemID, buyout, count)
-    return ok and Read.Number(unit) or nil
+    return Read.Number((Plain("Util.UnitPriceFromStack", itemID, buyout, count)))
 end
 
 --- `price` as a whole percent of `value`, or nil.
@@ -282,10 +237,8 @@ end
 --- hasn't seen that suffix.
 function TS:SuffixLink(itemID, suffix)
     if not (self:Present() and type(itemID) == "number" and type(suffix) == "number") then return nil end
-    local fn = Read.Field(G, "Prices.SuffixLink")
-    if type(fn) ~= "function" then return nil end
-    local ok, link = pcall(fn, itemID, suffix)
-    if ok and type(link) == "string" and link ~= "" then return link end
+    local link = Plain("Prices.SuffixLink", itemID, suffix)
+    if type(link) == "string" and link ~= "" then return link end
     return nil
 end
 
@@ -308,6 +261,7 @@ function TS:Scan()
     return true
 end
 
+--- Is a scan running, or waiting to start?
 function TS:IsScanning()
     local scanner = Read.Field(G, "Scanner")
     if type(scanner) ~= "table" then return false end
@@ -327,14 +281,6 @@ end
 -- them in glass. Its drawer stays built and faded while ours is open, so its
 -- Refresh keeps `PostPanel.shownLines` (what Ready to Sell shows) current.
 -- A missing call hides that one tool.
-
---- Calls a sister function that takes no self, quietly; its values or nil.
-local function Plain(path, ...)
-    local fn = Read.Field(G, path)
-    if type(fn) ~= "function" then return nil end
-    return Read.Results(pcall(fn, ...))
-end
-TS.Plain = Plain
 
 --- Tradeskills' words for `key`, or the key itself.
 function TS:Words(key) return Words(key) end
@@ -594,16 +540,14 @@ end
 -- The mouse wheel ("Mouse Wheel" on Tradeskills' Settings)
 --------------------------------------------------------------------------------
 
-local function Setting(key) return Read.Call(G, "Config.Get", key) end
-
 --- Is "Mouse Wheel" on?
 function TS:WheelOn()
-    return self:Present() and Setting("mouseWheelListing") == true
+    return self:Present() and Config("mouseWheelListing") == true
 end
 
 --- Does wheel up buy on Snipe (Snipe's own wheel switch, with its tab on)?
 function TS:SnipeWheelOn()
-    return self:Present() and Setting("snipeWheel") == true and Setting("snipeTab") == true
+    return self:Present() and Config("snipeWheel") == true and Config("snipeTab") == true
 end
 
 --- How far apart two wheel actions are, so a flick does one.
@@ -742,7 +686,7 @@ end
 --- Most I'll Pay. nil when it fills nothing.
 function TS:BuyAmount(itemID)
     if not self:Present() or type(itemID) ~= "number" then return nil end
-    if Setting("fillBuyQuantity") == false then return nil end
+    if Config("fillBuyQuantity") == false then return nil end
     local needed = self:StillNeeded(itemID)
     if not needed or needed < 1 then return nil end
     local most = Read.Number(Read.Call(G, "ShoppingLists.MaxPayFor", itemID))
@@ -797,13 +741,12 @@ function TS:SellLines()
     local ignored = Read.Field(G, "Posting.IsIgnored")
     if type(ignored) ~= "function" then ignored = nil end
     local copy = {}
-    for i, line in ipairs(lines) do
+    for _, line in ipairs(lines) do
         if type(line) == "table" and type(line.itemID) == "number" then
             local ok, hidden = false, false
             if ignored then ok, hidden = pcall(ignored, posting, line.itemID) end
             if not (ok and hidden) then copy[#copy + 1] = line end
         end
-        if i > 2000 then break end
     end
     return copy
 end
@@ -839,12 +782,12 @@ end
 --- "Far under its usual price", or "5 of 20 @ 3s" with what it comes to.
 function TS:LineDetail(line)
     if type(line) ~= "table" then return "", "muted" end
-    if line.held then return tostring(line.held), "accent", line.heldShort and tostring(line.heldShort) or nil end
+    if line.held then return tostring(line.held), "accent" end
     local wait = line.butlerWait
     if type(wait) == "table" or wait == true then
         local tag = Words("Butler Says Wait")
         local short = type(wait) == "table" and wait.short or nil
-        return short and (tag .. "   " .. tostring(short)) or tag, "warn", tag
+        return short and (tag .. "   " .. tostring(short)) or tag, "warn"
     end
     local count = Read.Number(line.postQuantity) or 1
     local most = Read.Number(line.maxQuantity) or Read.Number(line.count) or count
@@ -852,18 +795,17 @@ function TS:LineDetail(line)
     local text = count < most and self:Format("%d of %d @ %s", count, most, each)
         or self:Format("%d @ %s", count, each)
     if line.priceBasis == "highest" then text = self:Format("%s (the most you set)", text) end
-    local short = text
     local far = Read.Call(G, "Posting.FarUnderUsual", line.itemID, line.unitPrice, line.priceBasis == "chosen")
     if far then
-        return text .. "   " .. Theme.Paint("warn", Words("Far under its usual price")), "muted", short
+        return text .. "   " .. Theme.Paint("warn", Words("Far under its usual price")), "muted"
     end
     local total = Read.Number(line.postTotal)
     if total and count > 1 then text = text .. "  =  " .. Money(total) end
     -- The price trend ends the price line, as on the drawer ("▲ 12%").
     local trend = self:LineTrend(line)
     if trend then text = text .. "   " .. trend end
-    if line.atALoss then return text, "bad", short end
-    return text, line.priceBasis == "chosen" and "accent" or "muted", short
+    if line.atALoss then return text, "bad" end
+    return text, line.priceBasis == "chosen" and "accent" or "muted"
 end
 
 -- Our own Sell form gets Ready to Sell's checks against a bait price (the
@@ -979,18 +921,6 @@ end
 function TS:OpenKeepBox(line, anchor)
     if type(line) ~= "table" or not line.itemID or not self:HasKeepBox() then return false end
     Read.Call(G, "KeepBox.Open", line, anchor)
-    return true
-end
-
---- Price History: Tradeskills' Prices tab on an item (`link` keeps a random
---- suffix as itself).
-function TS:HasPriceHistory()
-    return self:Present() and type(Read.Field(G, "PricesUI.ShowItem")) == "function"
-end
-
-function TS:OpenPriceHistory(itemID, link)
-    if type(itemID) ~= "number" or not self:HasPriceHistory() then return false end
-    Read.Call(G, "PricesUI.ShowItem", itemID, link)
     return true
 end
 
@@ -1132,7 +1062,6 @@ local SWITCHES = {
     waiting = { key = "postShowWaiting", label = "Show Waiting:", onUnlessOff = true,
         hover = "Sell Anyway lists it at your price." },
 }
-TS.SWITCHES = SWITCHES
 
 function TS:SwitchOn(which)
     local switch = SWITCHES[which]
@@ -1510,11 +1439,6 @@ end
 function TS:SearchableIDs(lines)
     local ids = Plain("ShoppingLists.Searchable", lines or {})
     return type(ids) == "table" and ids or {}
-end
-
---- A version that moves whenever a list changes.
-function TS:ListsVersion()
-    return Read.Number(Read.Field(G, "ShoppingLists.version")) or 0
 end
 
 --- Makes a list: its index, or nil and why.

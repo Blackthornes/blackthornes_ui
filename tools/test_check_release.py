@@ -66,14 +66,11 @@ with open(os.path.join(root, "Blackthornes_UI.toc"), encoding="utf-8") as f:
 # the changelog's newest: the release PR changes both together.
 with open(os.path.join(root, "Core", "Init.lua"), encoding="utf-8") as f:
     shown = released_version(f.read())
-if os.path.exists(os.path.join(root, "CHANGELOG.md")):
-    with open(os.path.join(root, "CHANGELOG.md"), encoding="utf-8") as f:
-        newest = next((HEADING.match(line).group(1) for line in f
-                       if HEADING.match(line)), None)
-    expect("Core/Init.lua's RELEASED_VERSION (%s) is CHANGELOG.md's newest (%s)"
-           % (shown, newest), shown == newest)
-else:
-    expect("Core/Init.lua has a RELEASED_VERSION", shown is not None)
+with open(os.path.join(root, "CHANGELOG.md"), encoding="utf-8") as f:
+    newest = next((HEADING.match(line).group(1) for line in f
+                   if HEADING.match(line)), None)
+expect("Core/Init.lua's RELEASED_VERSION (%s) is CHANGELOG.md's newest (%s)"
+       % (shown, newest), shown == newest)
 
 print("  check_release: %d checks, %d failure(s)" % (checks, failures))
 sys.exit(1 if failures else 0)

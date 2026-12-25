@@ -19,24 +19,18 @@ local ns = env.Load(nil, { before = function()
         end,
     }
     _G.BlackthornesTS = ts
-    _G.BlackthornesTS_API = { version = 1, GetPrice = function() return nil end }
-    _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
 end })
 local Buy, Pane, Buying = ns.AuctionBuy, ns.AuctionBuyPane, ns.AuctionBuying
 local ts = _G.BlackthornesTS
 
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
-local function Wait() env.RunTimers(2.5) end
-local function Text(fs) return env.Plain(fs._text) end
+local Key, Click, Text, Wait = env.Key, env.Click, env.Text, env.Wait
 local function Shown(list)
     for _, col in ipairs(list.columns) do
         if col.key == "pct" then return not col.hidden end
     end
 end
-local function Color(fs) return fs._textColor end
 local function Is(fs, key)
-    local c, want = Color(fs), { ns.Theme.Unpack(key) }
+    local c, want = fs._textColor, { ns.Theme.Unpack(key) }
     return c and math.abs(c[1] - want[1]) < 0.01 and math.abs(c[2] - want[2]) < 0.01
 end
 

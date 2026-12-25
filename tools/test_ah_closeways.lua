@@ -1,19 +1,15 @@
 -- The auction house closes with only PLAYER_INTERACTION_MANAGER_FRAME_HIDE
--- (Auctioneer), no AUCTION_HOUSE_CLOSED. Logic/AuctionHouse.lua handles that
--- event as a close (the window hides), and Tradeskills' findings note the
--- retail client can close the auctioneer that way. But AuctionSearch,
--- AuctionBuying, AuctionBuy and the gate reset only on AUCTION_HOUSE_CLOSED,
--- so the next visit opens with the last visit's item in the pane (the
--- 12-12 "kept the old item and a dead Buy Now after close and reopen" bug,
--- by this way of closing).
+-- (Auctioneer), no AUCTION_HOUSE_CLOSED. Logic/AuctionHouse.lua handles
+-- that event as a close (the window hides), and Tradeskills' findings note
+-- the retail client can close the auctioneer that way. The next visit
+-- starts fresh, with no item left in the pane.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")
 local suite = env.NewSuite("close_by_interaction_hide")
 local ns = env.Load(nil, { before = function() fake.Install(env) end })
 local Buy, Pane, Buying, Window = ns.AuctionBuy, ns.AuctionBuyPane, ns.AuctionBuying, ns.AuctionWindow
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
-local function Click(button) button:GetScript("OnClick")(button, "LeftButton") end
+local Key, Click = env.Key, env.Click
 
 fake.Open()
 Buy:Search()

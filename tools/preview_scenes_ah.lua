@@ -23,6 +23,13 @@ local CATEGORIES = { "Weapons", "Armor", "Containers", "Consumables",
     { "Trade Goods", { "Metal & Stone", "Parts", "Cloth", "Leather", "Herbs" } },
     "Ammo", "Recipes", "Quest Items", "Miscellaneous" }
 
+-- Picks the row on screen whose name or itemID is this one.
+local function PickRow(list, picker, field, value)
+    for _, row in ipairs(list.rows) do
+        if row.data and row.data[field] == value then picker:Pick(row.data) end
+    end
+end
+
 -- Loads the addon over the fake auction house with mockup 11's items.
 local function Load(env, withTS, locale)
     local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")
@@ -82,9 +89,7 @@ scenes["ah-buy"] = {
     build = function(env)
         local ns, fake = ShowBuy(env)
         local Buy = ns.AuctionBuy
-        for _, row in ipairs(Buy.results.rows) do
-            if row.data and row.data.name == "Copper Bar" then Buy:Pick(row.data) end
-        end
+        PickRow(Buy.results, Buy, "name", "Copper Bar")
         env.RunTimers(2)
         fake.commodities[9015] = {
             { unitPrice = 349, quantity = 20, auctionID = 1 }, { unitPrice = 350, quantity = 200, auctionID = 2 },
@@ -122,7 +127,6 @@ scenes["ah-buy-warn"] = {
                 end,
             }
         end)
-        local Buy, Search = ns.AuctionBuy, ns.AuctionSearch
         ns.Read.Tradeskills.onSearch({ itemID = 9015, name = "Copper Bar" })
         C_AuctionHouse.SendBrowseQuery({ searchString = "Copper Bar" })
         fake.browse = { { itemKey = C_AuctionHouse.MakeItemKey(9015), totalQuantity = 3425, minPrice = 349 } }
@@ -155,9 +159,7 @@ scenes["ah-buy-percent"] = {
         fake.browse = { { itemKey = C_AuctionHouse.MakeItemKey(9015), totalQuantity = 3425, minPrice = 349 } }
         env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
         env.RunTimers(0.1)
-        for _, row in ipairs(Buy.results.rows) do
-            if row.data and row.data.itemID == 9015 then Buy:Pick(row.data) end
-        end
+        PickRow(Buy.results, Buy, "itemID", 9015)
         env.RunTimers(2)
         fake.commodities[9015] = {
             { unitPrice = 349, quantity = 20, auctionID = 1 }, { unitPrice = 380, quantity = 200, auctionID = 2 },
@@ -187,9 +189,7 @@ scenes["ah-buy-item-percent"] = {
         fake.browse = { { itemKey = C_AuctionHouse.MakeItemKey(9007), totalQuantity = 4, minPrice = 18500 } }
         env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
         env.RunTimers(0.1)
-        for _, row in ipairs(Buy.results.rows) do
-            if row.data and row.data.itemID == 9007 then Buy:Pick(row.data) end
-        end
+        PickRow(Buy.results, Buy, "itemID", 9007)
         env.RunTimers(2)
         local key = C_AuctionHouse.MakeItemKey(9007)
         fake.items[9007] = {
@@ -224,10 +224,7 @@ scenes["ah-sell"] = {
         _G.BlackthornesTS_API.GetPrice = function(id) return values[id] end
         local Window, Sell = ns.AuctionWindow, ns.AuctionSell
         Window:SelectTab("sell")
-        Sell.bagSort = nil
-        for _, row in ipairs(Sell.bags.rows) do
-            if row.data and row.data.name == "Copper Bar" then Sell:Pick(row.data) end
-        end
+        PickRow(Sell.bags, ns.AuctionSelling, "name", "Copper Bar")
         env.RunTimers(2)
         fake.commodities[9015] = {
             { unitPrice = 349, quantity = 20 }, { unitPrice = 350, quantity = 200 }, { unitPrice = 355, quantity = 1205 },
@@ -275,18 +272,11 @@ scenes["ah-ready"] = {
         tsfake.trends = { [9004] = "|cff4fd18b|TInterface\\Buttons\\Arrow-Up-Up:12:12|t12%|r" }
         tsfake.ignored = { 1, 2 }
         tsfake.labels[9016] = "Sell Anyway"
-        _G.BlackthornesTS.Posting.GetIgnored = function() return tsfake.ignored end
         -- The Tradeskills button and the Potential Sale Total, as Tradeskills has them.
         _G.BlackthornesTS.UI.OpenFullHere = function() end
         _G.BlackthornesTS.SaleTotal = {
             listed = 6960, listings = 1,
-            Left = function(rows)
-                local total, count = 0, 0
-                for _, row in ipairs(rows) do
-                    if not row.held and not row.noted then count = count + 1 total = total + (row.postTotal or 0) end
-                end
-                return total, count
-            end,
+            Left = tsfake.SaleLeft,
         }
         tsfake.SetLines(lines, { wait })
         local Window = ns.AuctionWindow
@@ -719,11 +709,6 @@ end
 local TS_DE = { ["7 Day"] = "7 Tage", ["14 Day"] = "14 Tage", Mon = "Mo", Tue = "Di", Wed = "Mi",
     Thu = "Do", Fri = "Fr", Sat = "Sa", Sun = "So" }
 
--- Where a time sits across the plot, for the hover scene.
-local function GraphX(graph, t)
-    return graph.X(graph.geo, t)
-end
-
 local function GraphScene(opts)
     return {
         mockup = "12-glass-gold-ah-sell.png",
@@ -759,7 +744,7 @@ local function GraphScene(opts)
                 local graph = ns.SellGraph
                 local plot = graph.plot
                 local scale = plot:GetEffectiveScale() or 1
-                env.cursorX = ((plot:GetLeft() or 0) + GraphX(graph, opts.hover)) * scale
+                env.cursorX = ((plot:GetLeft() or 0) + graph.X(graph.geo, opts.hover)) * scale
                 plot:GetScript("OnEnter")(plot)
             end
         end,
@@ -866,7 +851,6 @@ local function LookScene(state, german, locale, guard, words)
             if german then tsfake.labels = setmetatable({}, { __index = function() return "Einstellen" end }) end
             tsfake.ignored = {}
             for i = 1, 118 do tsfake.ignored[i] = 20000 + i end
-            _G.BlackthornesTS.Posting.GetIgnored = function() return tsfake.ignored end
             _G.BlackthornesTS.PostPanel.listAllLabel = german and "Nächste einstellen" or "List Next"
             tsfake.config.overcutting = true
             tsfake.config.postShowWaiting = true
@@ -878,7 +862,6 @@ local function LookScene(state, german, locale, guard, words)
                 if state == "nobody" and itemID == 9105 then return nil end
                 return LookWeek()
             end
-            if state == "empty" then fake.emptyText = nil end
             tsfake.SetLines(lines, state == "empty" and {} or waiting)
             local Window = ns.AuctionWindow
             Window:UpdateScan()
@@ -893,7 +876,6 @@ local function LookScene(state, german, locale, guard, words)
                 local id = 9100 + pick
                 if state == "nobody" then
                     ns.AuctionSelling:SetPrice(12500, true)
-                    fake.items = fake.items or {}
                 else
                     local rows = {}
                     for _, l in ipairs(LOOK_LISTED) do
@@ -1067,9 +1049,7 @@ local function BuyLookScene(state, german, locale, opts)
                 Buy.box:GetScript("OnEditFocusGained")(Buy.box)
             end
             if state == "gear" then
-                for _, row in ipairs(Buy.results.rows) do
-                    if row.data and row.data.itemID == 9209 then Buy:Pick(row.data) end
-                end
+                PickRow(Buy.results, Buy, "itemID", 9209)
                 env.RunTimers(2)
                 fake.items[9209] = GEAR_AUCTIONS
                 env.Fire("ITEM_SEARCH_RESULTS_UPDATED", C_AuctionHouse.MakeItemKey(9209))
@@ -1079,9 +1059,7 @@ local function BuyLookScene(state, german, locale, opts)
             end
             if state == "list" or state == "ruby" then
                 local want = state == "ruby" and "Star Ruby" or "Red Wolf Meat"
-                for _, row in ipairs(Buy.results.rows) do
-                    if row.data and row.data.name == want then Buy:Pick(row.data) end
-                end
+                PickRow(Buy.results, Buy, "name", want)
                 env.RunTimers(2)
                 local id = state == "ruby" and 9208 or 9204
                 local rows = {}
@@ -1106,7 +1084,7 @@ local function BuyLookScene(state, german, locale, opts)
             if opts.hover then
                 local graph = ns.AuctionBuyPane.graph
                 local plot = graph.plot
-                env.cursorX = ((plot:GetLeft() or 0) + GraphX(graph, opts.hover)) * (plot:GetEffectiveScale() or 1)
+                env.cursorX = ((plot:GetLeft() or 0) + graph.X(graph.geo, opts.hover)) * (plot:GetEffectiveScale() or 1)
                 plot:GetScript("OnEnter")(plot)
             end
             return ns, fake, tsfake

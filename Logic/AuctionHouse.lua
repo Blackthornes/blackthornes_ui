@@ -37,6 +37,25 @@ function AH:IsOurs()
     return db.useGameAH ~= true and not self.failedThisVisit
 end
 
+--- Calls one of the game's auction house functions by name, quietly: its
+--- first two values, or nil. Also used by the files that search, buy, sell
+--- and list the player's own auctions.
+function ns.AHCall(name, ...)
+    local api = rawget(_G, "C_AuctionHouse")
+    local fn = type(api) == "table" and api[name]
+    if type(fn) ~= "function" then return nil end
+    local ok, a, b = pcall(fn, ...)
+    if ok then return a, b end
+    return nil
+end
+
+--- What "urgent" or "normal" is on the gate in use.
+function ns.AHPriority(kind)
+    local gate = ns.Gate()
+    local p = type(gate.PRIORITY) == "table" and gate.PRIORITY[kind]
+    return p or ({ urgent = 10, normal = 50 })[kind]
+end
+
 function AH:GameFrame()
     local frame = rawget(_G, "AuctionHouseFrame")
     if type(frame) == "table" and type(frame.SetAlpha) == "function" then return frame end
@@ -78,12 +97,6 @@ end
 local function KeepOffTab(on, putBack)
     local ts = TS()
     if ts and ts.KeepOffAuctionTab then ns.Try(ts.KeepOffAuctionTab, ts, on, putBack) end
-end
-
--- Tradeskills' window opened for the auction house, closed by its own close.
-local function CloseTradeskillsWindow()
-    local ts = TS()
-    if ts and ts.CloseItsAuctionWindow then ns.Try(ts.CloseItsAuctionWindow, ts) end
 end
 
 -- The drawer rests drawn in full. We may first have faded it while its
@@ -177,7 +190,7 @@ function AH:Apply()
             AH:Cover()
             Window():Open()
         end)
-        CloseTradeskillsWindow()
+        TS():CloseItsAuctionWindow()
     else
         if Window() then Window():HideQuietly() end
         self:Uncover()
@@ -198,7 +211,6 @@ end
 --- window is in use by choice, never after an error in ours this visit.
 function AH:UpdateGameButton()
     local window = Window()
-    if not (window and window.ShowGameButton) then return end
     local wanted = self.open and ns.DB().useGameAH == true and not self.failedThisVisit
     ns.Try(window.ShowGameButton, window, wanted and self:GameFrame() or nil)
 end
@@ -243,7 +255,7 @@ function AH:OnOpened()
         if not AH.open then return end
         if AH:IsOurs() then
             AH:Guard(AH.Cover, AH)
-            CloseTradeskillsWindow()
+            TS():CloseItsAuctionWindow()
         end
         AH:UpdateGameButton()
     end)

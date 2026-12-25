@@ -100,7 +100,6 @@ local function Check(scene, tab)
         InOrder(scene, "the foot", { gold, Favors.note, Favors.buy })
         OnTheFoot(scene, { gold, Favors.note, Favors.buy })
     end
-    return ns
 end
 
 for _, scene in ipairs({ "ah-lists", "ah-lists-suggest", "ah-lists-sets", "ah-lists-de", "ah-lists-ru", "ah-lists-copy-ru",

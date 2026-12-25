@@ -7,9 +7,7 @@ local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")
 local tsfake = dofile(lfs_cwd .. "/tools/fake_ts_ah.lua")
 local suite = env.NewSuite("ah_auctions_look")
 
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
-local function Click(button) button:GetScript("OnClick")(button, "LeftButton") end
-local function Text(fs) return env.Plain(fs._text or "") end
+local Key, Click, Text = env.Key, env.Click, env.Text
 local function Steps(n) for _ = 1, n do env.RunTimers(0.5) end end
 
 local OWNED = {
@@ -21,7 +19,6 @@ local OWNED = {
 local function Start(withTS, locale)
     local ns = env.Load(locale, { before = function()
         fake.Install(env)
-        _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
         _G.BlackthornesTS = withTS and tsfake.New() or nil
     end })
     fake.owned = {}

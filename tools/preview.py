@@ -23,6 +23,7 @@ import math
 import os
 import re
 import sys
+from functools import lru_cache
 
 import numpy as np
 from lupa import lua51 as luamod
@@ -46,34 +47,17 @@ STRATA = ["BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN",
           "FULLSCREEN_DIALOG", "TOOLTIP"]
 LAYERS = ["BACKGROUND", "BORDER", "ARTWORK", "OVERLAY", "HIGHLIGHT"]
 
-COIN_COLORS = {
-    "Gold": ((255, 244, 184), (224, 173, 34), (138, 101, 8)),
-    "Silver": ((255, 255, 255), (195, 199, 204), (109, 114, 119)),
-    "Copper": ((255, 214, 171), (207, 112, 52), (122, 58, 18)),
-}
 
-_fonts = {}
-
-
+@lru_cache(maxsize=None)
 def font(px):
-    px = max(6, int(round(px)))
-    if px not in _fonts:
-        for path in FONT_FILES:
-            if os.path.isfile(path):
-                _fonts[px] = ImageFont.truetype(path, px)
-                break
-    return _fonts[px]
+    path = next(p for p in FONT_FILES if os.path.isfile(p))
+    return ImageFont.truetype(path, max(6, int(round(px))))
 
 
-_cjk = {}
-
-
+@lru_cache(maxsize=None)
 def cjk_font(px):
-    px = max(6, int(round(px)))
-    if px not in _cjk:
-        path = next((p for p in CJK_FONTS if os.path.isfile(p)), None)
-        _cjk[px] = ImageFont.truetype(path, px) if path else font(px)
-    return _cjk[px]
+    path = next((p for p in CJK_FONTS if os.path.isfile(p)), None)
+    return ImageFont.truetype(path, max(6, int(round(px)))) if path else font(px)
 
 
 TOKEN = re.compile(r"\|c([0-9a-fA-F]{8})|\|r|\|T([^|]*)\|t|\|\||([^|]+|\|)")
@@ -197,9 +181,7 @@ class Preview:
         # The auction house scenes live in their own file, added to the rest.
         self.scenes = self.lua.execute(
             "local scenes = dofile(lfs_cwd .. '/tools/preview_scenes.lua') "
-            "local extra = io.open(lfs_cwd .. '/tools/preview_scenes_ah.lua') "
-            "if extra then extra:close() "
-            "for k, v in pairs(dofile(lfs_cwd .. '/tools/preview_scenes_ah.lua')) do scenes[k] = v end end "
+            "for k, v in pairs(dofile(lfs_cwd .. '/tools/preview_scenes_ah.lua')) do scenes[k] = v end "
             "return scenes")
         self.textures = {}
 
@@ -216,7 +198,6 @@ class Preview:
         """Every visible region, with what it needs to be drawn, in order."""
         items = []
         objects = self.env.objects
-        order = 0
         for i in range(1, len(objects) + 1):
             o = objects[i]
             if o is None or o._kind not in ("Texture", "FontString", "EditBox", "Line"):
@@ -230,7 +211,6 @@ class Preview:
                 alpha = o.GetEffectiveAlpha(o)
                 parent = o._parent
                 strata = parent.GetFrameStrata(parent)
-                order += 1
                 items.append({
                     "o": o, "ends": ends, "alpha": alpha, "clip": None,
                     "key": (STRATA.index(strata) if strata in STRATA else 2, parent._level or 0,
@@ -261,7 +241,6 @@ class Preview:
                     if r:
                         clip = r if clip is None else intersect(clip, r)
                 p = p._parent
-            order += 1
             items.append({
                 "o": o, "rect": (left, bottom, width or 0, height or 0), "alpha": alpha,
                 "key": (STRATA.index(strata) if strata in STRATA else 2, parent._level or 0,
@@ -295,8 +274,7 @@ class Preview:
 
     def draw_line(self, canvas, item):
         """A line as the client draws one: a rectangle along it, its
-        thickness across, in its color (added to what is under it when its
-        blend mode is ADD)."""
+        thickness across, in its color."""
         o = item["o"]
         (ax, ay), (bx, by) = item["ends"]
         half = (o._thickness or 1) * self.k / 2
@@ -320,10 +298,7 @@ class Preview:
         a = cover * c[4] * item["alpha"]
         dst = canvas[y0:y1, x0:x1]
         color = np.array([c[1], c[2], c[3]], dtype=np.float32)
-        if o._blend == "ADD":
-            dst[..., :3] = np.clip(dst[..., :3] + color * a[..., None], 0, 1)
-        else:
-            dst[..., :3] = color * a[..., None] + dst[..., :3] * (1 - a[..., None])
+        dst[..., :3] = color * a[..., None] + dst[..., :3] * (1 - a[..., None])
 
     def px_rect(self, rect):
         k, H = self.k, self.env.SCREEN_H
@@ -341,21 +316,14 @@ class Preview:
             box = self.px_rect(item["rect"])
             if o._kind == "Texture":
                 self.draw_texture(canvas, o, box, item["alpha"], item["clip"])
-            elif o._kind == "EditBox":
+                continue
+            if o._kind == "EditBox":
                 ins = o._insets
                 k = self.k
                 if ins:
                     box = (box[0] + ins[1] * k, box[1], box[2] - ins[2] * k, box[3])
                 o._justifyH = o._justifyH or "LEFT"
-                self.draw_text(canvas, o, box, item["alpha"], item["clip"])
-            else:
-                self.draw_text(canvas, o, box, item["alpha"], item["clip"])
-
-    def clip_box(self, box, clip):
-        if not clip:
-            return box
-        c = self.px_rect(clip)
-        return (max(box[0], c[0]), max(box[1], c[1]), min(box[2], c[2]), min(box[3], c[3]))
+            self.draw_text(canvas, o, box, item["alpha"], item["clip"])
 
     def draw_texture(self, canvas, o, box, alpha, clip):
         x0, y0 = int(round(box[0])), int(round(box[1]))
@@ -424,28 +392,10 @@ class Preview:
             if orientation == "VERTICAL":
                 t = np.linspace(1, 0, h, dtype=np.float32)[:, None, None]
                 grad = low + (high - low) * t
-                grad = np.broadcast_to(grad, (h, w, 4))
             else:
                 t = np.linspace(0, 1, w, dtype=np.float32)[None, :, None]
                 grad = low + (high - low) * t
-                grad = np.broadcast_to(grad, (h, w, 4))
             arr = arr * grad
-        offsets = o._vertexOffsets
-        if offsets:
-            # Corners moved (1 top left, 2 bottom left, 3 top right, 4 bottom
-            # right): only the inside of the bent shape is drawn.
-            arr = np.array(arr)
-            k, ss = self.k, 4
-            def corner(index, cx, cy):
-                off = offsets[index]
-                if off is None:
-                    return (cx * ss, cy * ss)
-                return ((cx + off[1] * k) * ss, (cy - off[2] * k) * ss)
-            mask = Image.new("L", (w * ss, h * ss), 0)
-            ImageDraw.Draw(mask).polygon(
-                [corner(1, 0, 0), corner(3, w, 0), corner(4, w, h), corner(2, 0, h)], fill=255)
-            mask = mask.resize((w, h), Image.BOX)
-            arr[..., 3] *= np.asarray(mask).astype(np.float32) / 255.0
         arr[..., 3] *= alpha
         self.paste(canvas, arr, x0, y0, clip)
 
@@ -518,15 +468,9 @@ class Preview:
                 continue
             if kind == "icon":
                 d = size * 0.72
-                coin = next((c for c in COIN_COLORS if c + "Icon" in value), None)
                 left = cx + size * 0.08
                 top = cy + ascent - d * 0.95
-                if coin:
-                    hi, mid, lo = COIN_COLORS[coin]
-                    draw.ellipse((left, top, left + d, top + d), fill=mid + (255,))
-                    draw.ellipse((left + d * 0.18, top + d * 0.15, left + d * 0.55, top + d * 0.5), fill=hi + (200,))
-                else:
-                    draw.rectangle((left, top, left + d, top + d), fill=(90, 90, 90, 255))
+                draw.rectangle((left, top, left + d, top + d), fill=(90, 90, 90, 255))
                 cx += piece_width(kind, value, size)
                 continue
             for ch in value:
@@ -564,7 +508,6 @@ class Preview:
         items = self.collect()
         base = Image.open(background).convert("RGB") if background else Image.new("RGB", (3840, 2160), (70, 80, 90))
         canvas = np.asarray(base).astype(np.float32) / 255.0
-        canvas = canvas.copy()
         self.draw(canvas, items)
         out = Image.fromarray((np.clip(canvas, 0, 1) * 255).astype(np.uint8))
         crop = scene["crop"]
@@ -584,7 +527,6 @@ def clean_background(path, boxes):
     """The mockup with its own panels taken out: each box filled from its
     surroundings and blurred, so ours can be drawn where they were."""
     img = Image.open(path).convert("RGB")
-    blurred = img.filter(ImageFilter.GaussianBlur(60))
     for box in boxes:
         x0, y0, x1, y1 = box
         margin = 120
@@ -621,18 +563,14 @@ def main(argv):
         args = [a for a in args if a != night]
     os.makedirs(OUT, exist_ok=True)
     preview = Preview()
-    names = []
     scenes = preview.scenes
-    for key in scenes.keys():
-        names.append(key)
-    names.sort()
+    names = sorted(scenes.keys())
     if args:
         names = [n for n in names if n in args]
     for name in names:
         scene = scenes[name]
         background = None
         mock = scene["mockup"]
-        clean = None
         if scene["night"]:
             if not night:
                 print("skipped %s: it needs --night" % name)

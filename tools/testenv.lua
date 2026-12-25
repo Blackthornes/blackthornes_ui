@@ -17,9 +17,7 @@ local env = {}
 local ROOT = lfs_cwd or "."
 local ADDON = "Blackthornes_UI"
 
--- The fake screen, in game units: UIParent is 768 tall at a UI scale of 1;
--- this is the owner's 4K screen at the scale his screenshots show.
--- The owner's game: a 4K screen at the smallest UI scale, 1.8 pixels a unit.
+-- The fake screen, in game units: a 4K screen at the smallest UI scale, 1.8 pixels a unit.
 env.SCREEN_W, env.SCREEN_H = 3840 / 1.8, 1200
 env.PHYSICAL_W, env.PHYSICAL_H = 3840, 2160
 
@@ -78,10 +76,7 @@ local function Record(self, method, ...)
     list[#list + 1] = { ... }
 end
 
-function Object:GetObjectType() return self._kind end
-function Object:IsObjectType(kind) return self._kind == kind end
 function Object:GetName() return self._name end
-function Object:GetDebugName() return self._name or self._kind end
 
 function Object:SetParent(parent)
     local before = self._parent
@@ -103,10 +98,8 @@ function Object:SetParent(parent)
 end
 function Object:GetParent() return self._parent end
 function Object:GetChildren() return unpack(self._children) end
-function Object:GetNumChildren() return #self._children end
 function Object:GetRegions() return unpack(self._regions) end
 
--- OnShow and OnHide run when the shown state changes, as in the game.
 -- As in the game, OnShow and OnHide run when a frame comes into view or
 -- goes out of it, its children's with it: a frame shown or hidden inside a
 -- hidden one runs neither until its parent shows.
@@ -149,10 +142,7 @@ local function OwnAlpha(object)
     return object._alpha or 1
 end
 function Object:SetAlpha(value) self._alpha = value end
-function Object:GetAlpha()
-    if self._kind == "Texture" and self._gradient then return 1 end
-    return self._alpha
-end
+Object.GetAlpha = OwnAlpha
 function Object:GetEffectiveAlpha()
     local alpha, current = OwnAlpha(self), self._parent
     while current do
@@ -202,7 +192,6 @@ function Object:GetHeight()
     if t and b then return t - b end
     return self._height or 0
 end
-function Object:GetSize() return self:GetWidth(), self:GetHeight() end
 
 function Object:SetPoint(point, relative, relPoint, x, y)
     Record(self, "SetPoint", point, relative, relPoint, x, y)
@@ -224,11 +213,6 @@ function Object:SetAllPoints(relative)
     relative = relative or self._parent
     self:SetPoint("TOPLEFT", relative, "TOPLEFT", 0, 0)
     self:SetPoint("BOTTOMRIGHT", relative, "BOTTOMRIGHT", 0, 0)
-end
-function Object:GetNumPoints()
-    local n = 0
-    for _ in pairs(self._anchors) do n = n + 1 end
-    return n
 end
 function Object:GetPoint(index)
     local list = {}
@@ -328,7 +312,6 @@ function Object:GetCenter()
     if not l then return nil end
     return l + w / 2, b + h / 2
 end
-function Object:GetBoundsRect() return env.Rect(self) end
 
 --------------------------------------------------------------------------------
 -- Frame behaviour
@@ -343,7 +326,6 @@ function Object:HookScript(name, fn)
         return fn(...)
     end
 end
-function Object:HasScript() return true end
 
 function Object:RegisterEvent(event)
     if env.unknownEvents and env.unknownEvents[event] then
@@ -362,8 +344,6 @@ function Object:RegisterUnitEvent(event, unit)
     eventFrames[self] = true
 end
 function Object:UnregisterEvent(event) self._events[event] = nil end
-function Object:UnregisterAllEvents() self._events = {} end
-function Object:IsEventRegistered(event) return self._events[event] == true end
 
 function Object:SetFrameStrata(value) self._strata = value end
 function Object:GetFrameStrata()
@@ -376,8 +356,6 @@ function Object:GetFrameStrata()
 end
 function Object:SetFrameLevel(value) self._level = value end
 function Object:GetFrameLevel() return self._level end
-function Object:SetToplevel(value) self._toplevel = value end
-function Object:Raise() self._level = (self._level or 0) + 1 end
 
 -- As the client: EnableMouse turns clicks and mouse-over both on or off,
 -- and each can be set alone after.
@@ -401,19 +379,10 @@ function Object:IsMovable() return self._movable end
 function Object:SetClampedToScreen(value) self._clamped = value end
 function Object:StartMoving() self._moving = true end
 function Object:StopMovingOrSizing() self._moving = false end
-function Object:SetUserPlaced() end
 function Object:IsProtected() return self._protected == true end
-function Object:SetID(id) self._id = id end
-function Object:GetID() return self._id or 0 end
-function Object:SetAttribute(key, value)
-    self._attributes = self._attributes or {}
-    self._attributes[key] = value
-end
-function Object:GetAttribute(key) return self._attributes and self._attributes[key] end
 function Object:SetClipsChildren(value) self._clips = value end
 
 -- Buttons
-function Object:RegisterForClicks(...) self._clicks = { ... } end
 function Object:Click(button)
     local fn = self._scripts.OnClick
     if fn then fn(self, button or "LeftButton", false) end
@@ -431,9 +400,6 @@ end
 function Object:SetEnabled(value) if value then self:Enable() else self:Disable() end end
 function Object:IsEnabled() return not self._disabled end
 function Object:SetText(value)
-    if self._kind == "Button" or self._kind == "CheckButton" then
-        if self._fontString then self._fontString:SetText(value) end
-    end
     self._text = value ~= nil and tostring(value) or ""
     if self._kind == "EditBox" then
         local fn = self._scripts.OnTextChanged
@@ -445,8 +411,6 @@ function Object:GetText()
     if self._kind == "EditBox" and self._text == nil then return "" end
     return self._text
 end
-function Object:SetFontString(fs) self._fontString = fs end
-function Object:GetFontString() return self._fontString end
 function Object:SetChecked(value) self._checked = value and true or false end
 function Object:GetChecked() return self._checked end
 
@@ -454,15 +418,8 @@ function Object:GetChecked() return self._checked end
 function Object:SetFocus() self._focus = true end
 function Object:ClearFocus() self._focus = false end
 function Object:HasFocus() return self._focus == true end
-function Object:SetNumber(n) self:SetText(tostring(n)) end
-function Object:GetNumber() return tonumber(self._text) or 0 end
-function Object:SetNumeric(value) self._numeric = value end
-function Object:SetMaxLetters(value) self._maxLetters = value end
-function Object:SetAutoFocus(value) self._autoFocus = value end
-function Object:SetCursorPosition() end
 function Object:SetTextInsets(l, r, t, b) self._insets = { l or 0, r or 0, t or 0, b or 0 } end
 function Object:GetTextInsets() return unpack(self._insets or { 0, 0, 0, 0 }) end
-function Object:HighlightText() end
 function Object:EnableMouseWheel(value) self._wheel = value and true or false end
 function Object:IsMouseWheelEnabled() return self._wheel == true end
 
@@ -475,17 +432,6 @@ function env.Type(box, text)
     local fn = box._scripts.OnTextChanged
     if fn then fn(box, true) end
 end
-
--- Scrolling
-function Object:SetScrollChild(child) self._scrollChild = child end
-function Object:GetScrollChild() return self._scrollChild end
-function Object:SetVerticalScroll(value) self._vscroll = value end
-function Object:GetVerticalScroll() return self._vscroll or 0 end
-function Object:SetMinMaxValues(lo, hi) self._min, self._max = lo, hi end
-function Object:GetMinMaxValues() return self._min or 0, self._max or 0 end
-function Object:SetValue(value) self._value = value end
-function Object:GetValue() return self._value or 0 end
-function Object:SetValueStep(value) self._step = value end
 
 -- Making regions
 local function NewRegion(kind, parent, name, layer, inherits, sublevel)
@@ -500,9 +446,6 @@ end
 function Object:CreateTexture(name, layer, inherits, sublevel)
     return NewRegion("Texture", self, name, layer, inherits, sublevel)
 end
-function Object:CreateMaskTexture(name, layer)
-    return NewRegion("MaskTexture", self, name, layer)
-end
 function Object:CreateFontString(name, layer, inherits)
     local fs = NewRegion("FontString", self, name, layer, inherits)
     fs._fontSize = 12
@@ -515,15 +458,6 @@ function Object:CreateFontString(name, layer, inherits)
 end
 function Object:CreateLine(name, layer, inherits, sublevel)
     return NewRegion("Line", self, name, layer, inherits, sublevel)
-end
-function Object:CreateAnimationGroup()
-    local group = New("AnimationGroup")
-    function group:CreateAnimation(kind)
-        local animation = New("Animation")
-        animation._animKind = kind
-        return animation
-    end
-    return group
 end
 
 -- Textures
@@ -551,32 +485,18 @@ function Object:GetTextureFileID()
     handle:close()
     return 1
 end
-function Object:SetAtlas(atlas) self._atlas = atlas end
 function Object:SetTexCoord(...) self._texCoord = { ... } end
 function Object:GetTexCoord() return unpack(self._texCoord or { 0, 1, 0, 1 }) end
 function Object:SetVertexColor(r, g, b, a) self._vertex = { r, g, b, a == nil and 1 or a } end
-function Object:GetVertexColor() return unpack(self._vertex or { 1, 1, 1, 1 }) end
 function Object:SetGradient(orientation, from, to)
     self._gradient = { orientation,
         { from.r, from.g, from.b, from.a == nil and 1 or from.a },
         { to.r, to.g, to.b, to.a == nil and 1 or to.a } }
 end
-function Object:SetDrawLayer(layer, sublevel)
-    self._layer = layer
-    self._sublevel = sublevel or 0
-end
 function Object:GetDrawLayer() return self._layer, self._sublevel end
-function Object:SetBlendMode(mode) self._blend = mode end
-function Object:SetRotation(angle) self._rotation = angle end
 function Object:SetStartPoint(...) self._lineStart = { ... } end
 function Object:SetEndPoint(...) self._lineEnd = { ... } end
 function Object:SetThickness(value) self._thickness = value end
---- A texture corner moved (1 top left, 2 bottom left, 3 top right, 4
---- bottom right), as the client's SetVertexOffset does. The preview draws it.
-function Object:SetVertexOffset(index, x, y)
-    self._vertexOffsets = self._vertexOffsets or {}
-    self._vertexOffsets[index] = { x or 0, y or 0 }
-end
 
 -- Font strings
 function Object:SetFont(path, size, flags)
@@ -596,15 +516,9 @@ end
 function Object:SetTextColor(r, g, b, a) self._textColor = { r, g, b, a == nil and 1 or a } end
 function Object:GetTextColor() return unpack(self._textColor or { 1, 1, 1, 1 }) end
 function Object:SetJustifyH(value) self._justifyH = value end
-function Object:SetJustifyV(value) self._justifyV = value end
 function Object:SetWordWrap(value) self._wordWrap = value end
-function Object:SetNonSpaceWrap(value) self._nonSpaceWrap = value end
-function Object:SetMaxLines(value) self._maxLines = value end
 function Object:SetShadowOffset(x, y) self._shadow = { x, y } end
-function Object:GetShadowOffset() return unpack(self._shadow or { 0, 0 }) end
 function Object:SetShadowColor(...) self._shadowColor = { ... } end
-function Object:GetShadowColor() return unpack(self._shadowColor or { 0, 0, 0, 0 }) end
-function Object:SetSpacing(value) self._spacing = value end
 
 --- How wide the text draws: half the font size a letter, the whole size for
 --- a Chinese character, coin icons as one size, colour codes as nothing.
@@ -647,8 +561,6 @@ function Object:GetNumLines()
     end
     return lines
 end
-function Object:GetLineHeight() return (self._fontSize or 12) * 1.2 end
-function Object:IsTruncated() return false end
 
 --------------------------------------------------------------------------------
 -- Client
@@ -669,8 +581,6 @@ function env.InstallClient()
     root._root = true
     root._width, root._height = env.SCREEN_W, env.SCREEN_H
     _G.UIParent = root
-    _G.WorldFrame = New("Frame", nil, "WorldFrame")
-    _G.WorldFrame._root = true
 
     _G.CreateFrame = function(kind, name, parent, template)
         local frame = New(kind or "Frame", parent, name)
@@ -679,15 +589,6 @@ function env.InstallClient()
         return frame
     end
     _G.CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
-    _G.CreateFont = function(name)
-        local font = New("Font", nil, name)
-        font._fontSize = 12
-        function font:SetFont(path, size) self._font, self._fontSize = path, size end
-        function font:GetFont() return self._font, self._fontSize end
-        function font:CopyFontObject(other) self._font, self._fontSize = other._font, other._fontSize end
-        _G[name] = font
-        return font
-    end
 
     local function Font(name, size)
         local font = New("Font", nil, name)
@@ -711,17 +612,12 @@ function env.InstallClient()
     _G.date = function(fmt, t) return os.date(fmt, t or (1700000000 + math.floor(env.time))) end
     _G.GetLocale = function() return env.locale or "enUS" end
     _G.GetPhysicalScreenSize = function() return env.PHYSICAL_W, env.PHYSICAL_H end
-    _G.GetScreenWidth = function() return env.SCREEN_W end
-    _G.GetScreenHeight = function() return env.SCREEN_H end
     _G.InCombatLockdown = function() return env.inCombat == true end
     _G.IsShiftKeyDown = function() return env.shift == true end
-    _G.IsControlKeyDown = function() return false end
-    _G.IsAltKeyDown = function() return false end
     _G.GetCursorPosition = function() return env.cursorX or 0, env.cursorY or 0 end
     _G.PlaySound = function() env.sounds = (env.sounds or 0) + 1 end
     _G.UnitGUID = function(unit) if unit == "player" then return env.guid or "Player-1-0000ABCD" end end
     _G.UnitName = function() return "Tester" end
-    _G.UnitClass = function() return "Hunter", env.class or "HUNTER" end
     _G.UnitLevel = function() return env.level or 24 end
     _G.UnitXP = function() return env.xp or 500 end
     _G.UnitXPMax = function() return env.xpMax or 1000 end
@@ -729,9 +625,6 @@ function env.InstallClient()
     _G.GetMaxPlayerLevel = function() return 60 end
     _G.IsXPUserDisabled = function() return env.xpOff == true end
     _G.GetMoney = function() return env.money or 1246018 end
-    _G.GOLD_AMOUNT_TEXTURE = "%d|TInterface\\MoneyFrame\\UI-GoldIcon:%d:%d:2:0|t"
-    _G.SILVER_AMOUNT_TEXTURE = "%d|TInterface\\MoneyFrame\\UI-SilverIcon:%d:%d:2:0|t"
-    _G.COPPER_AMOUNT_TEXTURE = "%d|TInterface\\MoneyFrame\\UI-CopperIcon:%d:%d:2:0|t"
     _G.BreakUpLargeNumbers = function(n)
         local s = tostring(math.floor(n))
         local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
@@ -806,20 +699,6 @@ function env.InstallClient()
         _G[name] = nil
     end
     _G.Enum = { AuctionHouseNotification = { AuctionSold = 3 } }
-end
-
---- How strongly a texture draws, 0 to 1, as the game draws it: the alpha
---- of its color or the strongest end of its shading, times its tint's, its
---- own alpha (none while it is shaded) and its parents'.
-function env.Shows(texture)
-    local paint = 1
-    if texture._gradient then
-        paint = math.max(texture._gradient[2][4], texture._gradient[3][4])
-    elseif texture._color then
-        paint = texture._color[4]
-    end
-    local tint = texture._vertex and texture._vertex[4] or 1
-    return paint * tint * texture:GetEffectiveAlpha()
 end
 
 --- Runs every timer that is due, and any they start that are due too.
@@ -939,6 +818,33 @@ function env.CoinsText(row)
         if plain ~= "" and text:IsShown() then out[#out + 1] = plain end
     end
     return table.concat(out, " ")
+end
+
+-- What nearly every auction house test asks for.
+function env.Key(id) return C_AuctionHouse.MakeItemKey(id) end
+function env.Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
+function env.Text(fs) return env.Plain(fs._text or "") end
+function env.Label(button) return env.Text(button.label) end
+function env.Wait() env.RunTimers(2.5) end
+
+--- The first column of a list's rows on screen: "Copper Bar,Copper Ore".
+function env.Names(list)
+    local out = {}
+    for _, row in ipairs(list.rows) do
+        if row:IsShown() then out[#out + 1] = env.Text(row.cells[list.columns[1].key]) end
+    end
+    return table.concat(out, ",")
+end
+
+--- A bar readout's words, nil while it is hidden.
+function env.ReadoutText(readouts, key)
+    local w = readouts.widgets[key]
+    return w and w:IsVisible() and env.Text(w.text) or nil
+end
+
+--- The hover's lines as plain words, one after another.
+function env.TipText()
+    return env.Plain(table.concat(GameTooltip._lines or {}, "|"))
 end
 
 function env.ChatText() return table.concat(env.chat, "\n") end

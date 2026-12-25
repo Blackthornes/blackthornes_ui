@@ -15,8 +15,7 @@ end })
 local Snipe, Window = ns.AuctionSnipe, ns.AuctionWindow
 local ts = _G.BlackthornesTS
 
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
-local function Text(fs) return env.Plain(fs._text) end
+local Click, Text = env.Click, env.Text
 
 ts.Snipe.finds = {
     { itemID = 2840, price = 200, worth = 500, qty = 20, kind = "priced" },
@@ -132,8 +131,7 @@ Click(Snipe.buyTop)
 suite.check("Buy It goes to Snipe", tsfake.Called("BuyNext") ~= nil)
 
 -- Settings write Tradeskills' keys.
-Snipe.cap.gold:SetText("12")
-Snipe.cap.gold:GetScript("OnTextChanged")(Snipe.cap.gold, true)
+env.Type(Snipe.cap.gold, "12")
 suite.check("Spending Cap: saves to Tradeskills", tsfake.config.snipeCap == 120000)
 Snipe.pct:SetText("99")
 Snipe.pct:GetScript("OnEditFocusLost")(Snipe.pct)

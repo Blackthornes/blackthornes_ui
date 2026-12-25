@@ -154,10 +154,8 @@ function Window:Build()
 
     -- Closing ours (the gem, Escape) closes the auction house.
     frame:SetScript("OnHide", function()
-        if Window.current and Window.defs[Window.current] then
-            local def = Window.defs[Window.current]
-            if def.hide then pcall(def.hide, Window.pages[Window.current]) end
-        end
+        local def = Window.defs[Window.current]
+        if def and def.hide then pcall(def.hide, Window.pages[Window.current]) end
         if Window.quiet then return end
         AH():Close()
     end)
@@ -165,7 +163,6 @@ function Window:Build()
     local title = Glass.Text(frame, Z.fontTitle, "accent")
     title:SetPoint("TOPLEFT", frame, "TOPLEFT", S(28), -S(20))
     title:SetText(L["Auction House"])
-    frame.title = title
 
     local close = Glass.Gem(frame, "close", function() frame:Hide() end)
     close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -S(18), -S(16))
@@ -194,27 +191,17 @@ function Window:Build()
         tip:SetText(words, 1, 1, 1, 1, true)
         tip:Show()
     end)
-    scan:HookScript("OnLeave", function()
-        local tip = rawget(_G, "GameTooltip")
-        if tip then tip:Hide() end
-    end)
+    scan:HookScript("OnLeave", Glass.TipLeave)
     scan:Hide()
     frame.scan = scan
     self:BuildHeaderButtons(frame)
     frame.scanLine = self:BuildScanLine(frame)
     local ts = ns.Read.Tradeskills
-    if ts and ts.WatchScans then
-        ns.Try(ts.WatchScans, ts, function(info)
-            Window:ScanFinished(info)
-            ns.Coalesce("auctionWindow.scan", 0.1, function()
-                Window:UpdateScan()
-                if Window.OnPrices then Window:OnPrices() end
-            end)
-        end)
-    end
-    if ts and ts.WatchScanStarts then
-        ns.Try(ts.WatchScanStarts, ts, function() Window:UpdateScan() end)
-    end
+    ts:WatchScans(function(info)
+        Window:ScanFinished(info)
+        ns.Coalesce("auctionWindow.scan", 0.1, function() Window:UpdateScan() end)
+    end)
+    ts:WatchScanStarts(function() Window:UpdateScan() end)
 
     local gold = Glass.Text(frame, S(27), "text")
     -- On the middle of the foot, in line with every tab's own bottom row.
@@ -234,10 +221,7 @@ function Window:Build()
     worth.label, worth.coins = worthLabel, worthCoins
     worth:EnableMouse(true)
     worth:SetScript("OnEnter", function(self) Window:ShowWorthCard(self) end)
-    worth:SetScript("OnLeave", function()
-        local tip = rawget(_G, "GameTooltip")
-        if tip then tip:Hide() end
-    end)
+    worth:SetScript("OnLeave", Glass.TipLeave)
     worth:Hide()
     frame.worth = worth
 
@@ -263,31 +247,22 @@ end
 
 --------------------------------------------------------------------------------
 -- Tradeskills' buttons beside Scan, in its words: Tradeskills (its window,
--- here; the drawer's Full Window, named for the addon by the owner,
--- 2026-12-10) and Post Crafted (only while Tradeskills has it on). Then ours,
--- Blizzard AH, always there while the window is open out (the owner,
--- 2026-12-14). From the right: Scan, Tradeskills, Post Crafted, Blizzard AH;
+-- here; the drawer's Full Window) and Post Crafted (only while Tradeskills
+-- has it on). Then ours, Blizzard AH, always there while the window is open
+-- out. From the right: Scan, Tradeskills, Post Crafted, Blizzard AH;
 -- the scan line and the worth sit left of the last one shown.
 --------------------------------------------------------------------------------
 
-local function HideTip()
-    local tip = rawget(_G, "GameTooltip")
-    if tip then tip:Hide() end
-end
-
 function Window:BuildHeaderButtons(frame)
     local ts = ns.Read.Tradeskills
-    local full = Glass.Button(frame, ts and ts:Words("Tradeskills") or "Tradeskills", { onClick = function()
-        local reader = ns.Read.Tradeskills
-        if reader then reader:OpenFullWindow() end
+    local full = Glass.Button(frame, ts:Words("Tradeskills"), { onClick = function()
+        ts:OpenFullWindow()
     end })
     full:Hide()
     frame.fullWindow = full
 
-    local post = Glass.Button(frame, ts and ts:Words("Post Crafted") or "Post Crafted", { onClick = function(_, mouse)
-        local reader = ns.Read.Tradeskills
-        if not reader then return end
-        reader:PostCrafted(mouse)
+    local post = Glass.Button(frame, ts:Words("Post Crafted"), { onClick = function(_, mouse)
+        ts:PostCrafted(mouse)
         Window:UpdatePostCrafted()
     end })
     post:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -299,7 +274,7 @@ function Window:BuildHeaderButtons(frame)
         tip:SetText(state.hover, 1, 1, 1, 1, true)
         tip:Show()
     end)
-    post:HookScript("OnLeave", HideTip)
+    post:HookScript("OnLeave", Glass.TipLeave)
     post:Hide()
     frame.postCrafted = post
 
@@ -345,7 +320,6 @@ function Window:LayHeader()
     Place(frame.postCrafted, open and ts ~= nil and ts:PostCraftedOn() == true)
     Place(frame.gameAH, open)
     self:UpdatePostCrafted()
-    frame.headerLeft = last
     for _, piece in ipairs({ frame.scanLine, frame.worth }) do
         piece:ClearAllPoints()
         if last then
@@ -373,7 +347,6 @@ local GLINT_SPEED = S(160)  -- how far the glint runs a second
 function Window:BuildScanLine(frame)
     local line = CreateFrame("Frame", nil, frame)
     line:SetSize(S(760), S(60))
-    line:SetPoint("TOPRIGHT", frame.scan, "TOPLEFT", -S(24), 0)   -- LayHeader moves it
     local text = Glass.Text(line, Z.fontSmall, "text")
     text:SetPoint("TOPLEFT", line, "TOPLEFT", 0, -S(2))
     text:SetPoint("TOPRIGHT", line, "TOPRIGHT", 0, -S(2))
@@ -536,11 +509,7 @@ function Window:ShowWorthCard(owner)
     tip:AddLine(" ")
     local r, g, b = Theme.Unpack("muted")
     local function Pair(left, right)
-        if tip.AddDoubleLine then
-            tip:AddDoubleLine(left, right, r, g, b, 1, 1, 1)
-        else
-            tip:AddLine(left .. " " .. right, 1, 1, 1)
-        end
+        tip:AddDoubleLine(left, right, r, g, b, 1, 1, 1)
     end
     Pair(ts:Words("Listed:"), ts:Format("%d of %d", sale.listings, sale.listings + sale.count))
     Pair(ts:Words("Still to List:"), Glass.Coins(sale.left) or "")
@@ -657,7 +626,6 @@ function Window:FirstTab()
     return self.order[1] and self.order[1].key
 end
 
---- Opens ours.
 function Window:Open()
     local frame = self:Build()
     self.folded = false
@@ -773,5 +741,3 @@ function Window:OnLoad()
         self:On(event, function() Window:FitScreen() end)
     end
 end
-
--- The tab files register after this one; Buy goes first.

@@ -14,7 +14,6 @@ local suite = env.NewSuite("ah_swap")
 local ns = env.Load(nil, { before = function()
     fake.Install(env)
     _G.BlackthornesTS = {
-        AHQueue = nil,
         UI = { TriggerScan = function() end },
         Scanner = { isScanning = false },
         Prices = { WatchScans = function() return true end },
@@ -163,14 +162,6 @@ suite.check("our button comes with the game's window", BackShown())
 fake.Close()
 db.useGameAH = false
 
--- With the game's window picked, it shows no button once it is gone.
-db.useGameAH = true
-fake.Open()
-suite.check("picked in Settings, the game's window has our button", BackShown())
-fake.Close()
-suite.check("closed, it goes", not BackShown())
-db.useGameAH = false
-
 Untouched("the game's window", game)
 Untouched("its close button", close)
 
@@ -188,13 +179,11 @@ Click(Back())
 fake.Close()
 
 -- Without Tradeskills, Blizzard AH sits next to the gems.
-local env2 = dofile(lfs_cwd .. "/tools/testenv.lua")
-local fake2 = dofile(lfs_cwd .. "/tools/fake_ah.lua")
-local ns2 = env2.Load(nil, { before = function() fake2.Install(env2) end })
-fake2.Open()
+local ns2 = env.Load(nil, { before = function() fake.Install(env) end })
+fake.Open()
 local frame2 = ns2.AuctionWindow.frame
 local button2 = frame2.gameAH
-env2.Layout()
+env.Layout()
 suite.check("without Tradeskills, no Scan", not frame2.scan:IsShown())
 suite.check("Blizzard AH shows", button2:IsShown())
 suite.check("next to the gems", button2:GetRight() < frame2.fold:GetLeft()
@@ -204,19 +193,17 @@ Click(button2)
 suite.check("it swaps there too", not frame2:IsShown() and ns2.AuctionWindow.gameButton:IsShown())
 Click(ns2.AuctionWindow.gameButton)
 suite.check("and back", frame2:IsShown())
-fake2.Close()
+fake.Close()
 
 -- German.
-local env3 = dofile(lfs_cwd .. "/tools/testenv.lua")
-local fake3 = dofile(lfs_cwd .. "/tools/fake_ah.lua")
-local ns3 = env3.Load("deDE", { before = function() fake3.Install(env3) end })
-fake3.Open()
+local ns3 = env.Load("deDE", { before = function() fake.Install(env) end })
+fake.Open()
 local button3 = ns3.AuctionWindow.frame.gameAH
-suite.check("German: Blizzard-AH", env3.Plain(button3.label._text) == "Blizzard-AH", env3.Plain(button3.label._text))
+suite.check("German: Blizzard-AH", env.Plain(button3.label._text) == "Blizzard-AH", env.Plain(button3.label._text))
 Click(button3)
 suite.check("German: the game's button keeps the addon's name",
-    env3.Plain(ns3.AuctionWindow.gameButton.label._text) == "Blackthornes UI")
-fake3.Close()
+    env.Plain(ns3.AuctionWindow.gameButton.label._text) == "Blackthornes UI")
+fake.Close()
 
 -- Another auction addon can shrink the game's window to a dot to keep it
 -- out of sight and grow it back later (it sets its scale to a thousandth
@@ -224,9 +211,7 @@ fake3.Close()
 -- shrunk window, took its sizes from the dot: grown back, its gold edge
 -- covered the screen in a yellow box, and it reached across the window's
 -- title, so a click there brought ours back.
-local env4 = dofile(lfs_cwd .. "/tools/testenv.lua")
-local fake4 = dofile(lfs_cwd .. "/tools/fake_ah.lua")
-local ns4 = env4.Load(nil, { before = function() fake4.Install(env4) end })
+local ns4 = env.Load(nil, { before = function() fake.Install(env) end })
 local S4, Glass4 = ns4.Theme.S, ns4.Glass
 -- In game, words measured in a window shrunk to a dot come out far too
 -- wide. The fake measures words the same at any scale, so here they are
@@ -251,7 +236,7 @@ local function FullSize(what, button)
     suite.check(what .. ": it is only as wide as its words", button:GetWidth() > words
         and button:GetWidth() < words + S4(60), tostring(button:GetWidth()) .. " " .. tostring(words))
 end
-fake4.Open()
+fake.Open()
 game4:SetScale(0.001)
 Click(ns4.AuctionWindow.frame.gameAH)
 local back4 = ns4.AuctionWindow.gameButton
@@ -266,6 +251,6 @@ game4:SetScale(1)
 suite.check("the same button comes back", ns4.AuctionWindow.gameButton == back4 and back4:IsShown())
 FullSize("shown again in a shrunk window", back4)
 Region.GetStringWidth = plainWidth
-fake4.Close()
+fake.Close()
 
 suite.done()

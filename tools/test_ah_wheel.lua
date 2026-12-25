@@ -152,7 +152,6 @@ suite.check("Mouse Wheel off: the Auctions list scrolls", Keeps(ownList))
 -- Mouse Wheel on
 --------------------------------------------------------------------------------
 
-config.mouseWheelListing = true
 ts.Config:Set("mouseWheelListing", true)
 env.RunTimers(0.2)
 suite.check("on Auctions both turns are ours", Ours("MOUSEWHEELUP") and Ours("MOUSEWHEELDOWN"))
@@ -268,7 +267,6 @@ config.snipeWheel = false
 Window:SelectTab("snipe")
 env.RunTimers(0.2)
 suite.check("Snipe's wheel switch off: nothing holds the wheel", next(bindings) == nil)
-config.snipeWheel = true
 ts.Config:Set("snipeWheel", true)
 env.RunTimers(0.2)
 suite.check("on Snipe the wheel is ours", Ours("MOUSEWHEELUP"))
@@ -289,6 +287,19 @@ suite.check("folded: nothing holds the wheel", next(bindings) == nil)
 Window:SetFolded(false)
 env.RunTimers(0.2)
 suite.check("open again: Auctions holds it again", Ours("MOUSEWHEELUP"))
+-- Folded from Sell too, where Tradeskills' own wheel had it.
+Window:SelectTab("sell")
+env.RunTimers(0.2)
+Window:SetFolded(true)
+env.RunTimers(0.2)
+tsfake.Clear()
+env.time = env.time + 1
+Turn("MOUSEWHEELUP")
+suite.check("folded from Sell: a turn (zooming the camera) lists nothing",
+    tsfake.Count("ListNext") == 0 and next(bindings) == nil, tsfake.Count("ListNext"))
+Window:SetFolded(false)
+Window:SelectTab("auctions")
+env.RunTimers(0.2)
 
 -- Bindings can't change in a fight: it waits for the end.
 env.inCombat = true
@@ -314,5 +325,4 @@ env.RunTimers(0.2)
 suite.check("closed: nothing of ours holds the wheel", not Ours("MOUSEWHEELUP") and not Ours("MOUSEWHEELDOWN"))
 suite.check("the drawer goes back to the view it had", ts.PostPanel.view == "sell", ts.PostPanel.view)
 
--- Without Tradeskills there is no wheel job at all.
 suite.done()

@@ -12,13 +12,7 @@ local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")
 local suite = env.NewSuite("ah_upgrades_waiting")
 
 local function Click(button) button:GetScript("OnClick")(button, "LeftButton") end
-local function Names(list)
-    local out = {}
-    for _, row in ipairs(list.rows) do
-        if row:IsShown() then out[#out + 1] = env.Plain(row.cells[list.columns[1].key]._text) end
-    end
-    return table.concat(out, ",")
-end
+local Names = env.Names
 
 local UPGRADES = { [6001] = true }
 local ns = env.Load(nil, { before = function()
@@ -41,7 +35,6 @@ local function SearchFor(rows, full)
     env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 end
 
-fake.favorites = {}
 fake.Open()
 Click(Buy.filterButton)
 Click(Buy.upgradesSwitch)

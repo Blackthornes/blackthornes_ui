@@ -1,8 +1,6 @@
 -- Tradeskills' Alt-click search (UI:SearchAuctionHouse) taken as ours
--- (AuctionSearch:Adopt). Nothing answers it. A search we send ourselves is
--- asked once more after ANSWER_WAIT (12-13); an adopted one sets no timer,
--- and Tradeskills' one-item name search has no retry of its own, so Buy
--- shows "Searching" for good.
+-- (AuctionSearch:Adopt). Nothing answers it. It is asked once more, as a
+-- search of our own is.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")

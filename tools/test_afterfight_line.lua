@@ -8,7 +8,6 @@ local suite = env.NewSuite("afterfight_line")
 
 local page, ready
 local ns = env.Load(nil, { before = function()
-    _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
     page = CreateFrame("Frame", nil, UIParent)
     page:Show()
     _G.BlackthornesEquipment = {

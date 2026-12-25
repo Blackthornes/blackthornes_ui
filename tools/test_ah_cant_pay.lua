@@ -14,8 +14,7 @@ end })
 local Buy, Pane, Buying, Window = ns.AuctionBuy, ns.AuctionBuyPane, ns.AuctionBuying, ns.AuctionWindow
 local OwnUI, Theme, Glass = ns.AuctionOwnTabs, ns.Theme, ns.Glass
 
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
+local Key, Click = env.Key, env.Click
 local function Money(copper)
     env.money = copper
     env.Fire("PLAYER_MONEY")

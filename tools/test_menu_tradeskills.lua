@@ -40,13 +40,11 @@ for _, fr in ipairs(Menu.flyoutRows) do
 end
 -- A click closes the menu, so the rows were gathered first.
 for _, fr in ipairs(rows) do
-    do
-        asked = {}
-        fr:GetScript("OnClick")(fr, "LeftButton")
-        for _, what in ipairs(asked) do
-            local key = what:match("^tab (.+)$")
-            if key and _G.BlackthornesTS.TSTabs.DockTab(key) then dockOnly = key end
-        end
+    asked = {}
+    fr:GetScript("OnClick")(fr, "LeftButton")
+    for _, what in ipairs(asked) do
+        local key = what:match("^tab (.+)$")
+        if key and _G.BlackthornesTS.TSTabs.DockTab(key) then dockOnly = key end
     end
 end
 suite.check("the flyout has Tradeskills' windows", #shown >= 4, table.concat(shown, ", "))

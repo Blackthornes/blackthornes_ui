@@ -17,14 +17,12 @@ local suite = env.NewSuite("ah_confirm_twice")
 
 local ns = env.Load(nil, { before = function()
     fake.Install(env)
-    _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
     _G.BlackthornesTS = tsfake.New()
 end })
 local Own, OwnUI, Window = ns.AuctionOwn, ns.AuctionOwnTabs, ns.AuctionWindow
 local Buying, Pane, Lists = ns.AuctionBuying, ns.AuctionBuyPane, ns.AuctionLists
 
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
-local function Label(button) return env.Plain(button.label._text) end
+local Key, Label = env.Key, env.Label
 -- The game sends no click to a button that is off.
 local function Click(button)
     if button:IsEnabled() == false then return end
@@ -67,12 +65,10 @@ tsfake.lists = {
     { name = "Raid Night", id = 2, items = { { id = 2592, want = 5 } } },
 }
 fake.Open()
-local listings = { { auctionID = 77, itemKey = Key(2852), quantity = 1, minBid = 10000, buyoutAmount = 250000, timeLeft = 2 } }
+fake.items[2852] = { { auctionID = 77, itemKey = Key(2852), quantity = 1, minBid = 10000, buyoutAmount = 250000, timeLeft = 2 } }
 local function ShowGear()
     Buying:Load({ itemKey = Key(2852), itemID = 2852, commodity = false, name = "Copper Chain Pants" })
     env.RunTimers(2.5)
-    C_AuctionHouse.GetNumItemSearchResults = function() return #listings end
-    C_AuctionHouse.GetItemSearchResultInfo = function(_, i) return listings[i] end
     env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
     env.RunTimers(0.2)
     Buying:Pick(77)
@@ -116,7 +112,6 @@ Over("Buy", Pane.bidButton, Pane.buyoutButton, Pane.bidMoney, function() Pane:Dr
 --------------------------------------------------------------------------------
 
 local function Bought() return fake.Count("ConfirmCommoditiesPurchase") end
-fake.commodities = fake.commodities or {}
 fake.commodities[2840] = { { quantity = 40, unitPrice = 349 } }
 Buying:Load({ itemKey = Key(2840), itemID = 2840, commodity = true, name = "Copper Bar" })
 env.RunTimers(2.5)
@@ -136,22 +131,6 @@ env.RunTimers(0.6)
 suite.check("then Confirm lights up", Label(Pane.buyButton) == "Confirm" and not Grey(Pane.buyButton))
 Click(Pane.buyButton)
 suite.check("and a click buys it", Bought() == buys + 1)
--- The game's price took its time: Confirm is ready at once.
-Buying:OnBought()
-env.RunTimers(2.5)
-env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2840)
-env.RunTimers(0.2)
-Buying:SetQuantity(20)
-Pane:DrawCommodity()
-Click(Pane.buyButton)
-env.RunTimers(1)
-env.Fire("COMMODITY_PRICE_UPDATED", 349, 6980)
-suite.check("a price that took a second: ready at once", Label(Pane.buyButton) == "Confirm" and not Grey(Pane.buyButton))
-Click(Pane.buyButton)
-suite.check("one click buys it", Bought() == buys + 2)
-
--- Clicks while the price is on its way count too: the button is grey, and
--- still hears them.
 local function Ask()
     Buying:OnBought()
     env.RunTimers(2.5)
@@ -161,6 +140,16 @@ local function Ask()
     Pane:DrawCommodity()
     Click(Pane.buyButton)
 end
+-- The game's price took its time: Confirm is ready at once.
+Ask()
+env.RunTimers(1)
+env.Fire("COMMODITY_PRICE_UPDATED", 349, 6980)
+suite.check("a price that took a second: ready at once", Label(Pane.buyButton) == "Confirm" and not Grey(Pane.buyButton))
+Click(Pane.buyButton)
+suite.check("one click buys it", Bought() == buys + 2)
+
+-- Clicks while the price is on its way count too: the button is grey, and
+-- still hears them.
 Ask()
 for _ = 1, 3 do
     env.RunTimers(0.2)

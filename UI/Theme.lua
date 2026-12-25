@@ -11,8 +11,7 @@
 -- Theme.S, so the whole look is tuned in game with one number,
 -- PIXELS_PER_UNIT. At the owner's UI scale on his 4K screen one game unit is
 -- 1.8 screen pixels: the game's smallest UI scale, where the screen is 1200
--- units tall. It was measured from the bar itself in his game (22.8 units
--- drew 41 pixels when this number was a guessed 2.456). The mockups' text,
+-- units tall, measured from the bar itself in the game. The mockups' text,
 -- 22 pixels, is then 12 units, the game's own text size, so a player with
 -- another UI scale gets the bar bigger or smaller with the rest of the game.
 
@@ -43,10 +42,8 @@ local function RGB(r, g, b, alpha)
     return { r / 255, g / 255, b / 255, alpha or 1 }
 end
 
-local WHITE, BLACK = 1, 0
-
-local function White(alpha) return { WHITE, WHITE, WHITE, alpha } end
-local function Black(alpha) return { BLACK, BLACK, BLACK, alpha } end
+local function White(alpha) return { 1, 1, 1, alpha } end
+local function Black(alpha) return { 0, 0, 0, alpha } end
 
 Theme.colors = {
     -- The glass body (the new look, 2026-12-15): a neutral smoke, so the
@@ -90,10 +87,6 @@ Theme.colors = {
     etchDark = Black(0.62),
     etchLight = RGB(255, 245, 225, 0.07),
 
-    edge = White(0.13),         -- the thin bright edge
-    edgeInner = White(0.12),    -- a line just inside the top edge
-    edgeDark = Black(0.35),     -- a dark line just inside the edge
-    sheen = White(0.055),       -- the light at the top, fading to nothing
     shadow = Black(0.55),       -- the soft shadow under a panel
 
     accent = Hex("#E6BC5C"),    -- gold
@@ -104,7 +97,6 @@ Theme.colors = {
     text = Hex("#F4F0E8"),      -- values
     muted = Hex("#BEB7AA"),     -- second words
     label = Hex("#CDC6BA"),     -- form labels and the category list
-    subLabel = Hex("#B3AC9F"),  -- subcategories
     tab = Hex("#BEB7AA"),       -- a tab not picked
     good = Hex("#5FD68A"),
     bad = Hex("#FF7C6E"),
@@ -157,7 +149,6 @@ Theme.colors = {
     rowAlt = RGB(255, 245, 225, 0.06),
     rowLine = Black(0.32),
     rowHover = RGB(43, 44, 46, 0.95),
-    rowHoverEdge = { 230 / 255, 188 / 255, 92 / 255, 0.35 },
     rowPickedFrom = RGB(122, 90, 46, 0.31),
     rowPickedMid = RGB(122, 90, 46, 0.15),
     rowPickedTo = RGB(122, 90, 46, 0.08),
@@ -165,9 +156,6 @@ Theme.colors = {
     rowPickedShade = Black(0.35),
     pickedEdgeTop = Hex("#F2D48C"),
     pickedEdgeBottom = Hex("#B8913F"),
-    headingLine = { 230 / 255, 188 / 255, 92 / 255, 0.30 },
-    pane = White(0.03),
-    paneEdge = White(0.07),
     scrollThumb = RGB(255, 245, 225, 0.20),
     scrollThumbHover = RGB(255, 245, 225, 0.36),
     scrollTrack = Black(0.45),
@@ -221,8 +209,6 @@ Theme.colors = {
     inputLight = RGB(255, 245, 225, 0.07),
     inputFocusEnd = { 230 / 255, 188 / 255, 92 / 255, 0.2 },
     inputFocus = RGB(242, 212, 140, 0.95),
-    inputEdge = White(0.13),
-    inputRing = { 230 / 255, 188 / 255, 92 / 255, 0.12 },
 
     -- Switches: a groove, gold filled up to the knob when on.
     groove = White(0.13),
@@ -255,7 +241,6 @@ Theme.colors = {
     -- bright world (the five addons' glass look has the same, 2026-12-21).
     foldBacking = RGB(8, 7, 6, 0.45),
 
-    disabled = { 0.55, 0.58, 0.62, 1 },
 }
 
 -- Item names in poor grey, rare blue and epic purple take a lighter shade
@@ -280,6 +265,13 @@ function Theme.QualityColor(quality)
     return nil
 end
 
+--- That color, or the plain text color when there is none.
+function Theme.NameColor(quality)
+    local r, g, b = Theme.QualityColor(quality)
+    if r then return r, g, b end
+    return Theme.Unpack("text")
+end
+
 Theme.sizes = {
     -- Words, in game font sizes.
     font = S(22),           -- the bar and small words
@@ -295,11 +287,9 @@ Theme.sizes = {
     -- The bar.
     bar = S(56),
     barBody = S(48),        -- the glass, over the dark line and the XP line
-    barBase = S(2),         -- the dark line under the glass
     barSheen = S(26),
     barFade = S(220),       -- the right end fades out over this width
     emblemCell = S(56),
-    emblem = S(30),
     readoutPad = S(22),
     stripLead = S(6),       -- from the emblem's cell to the first readout
     readoutGap = S(8),      -- between gold today's number and the rest
@@ -307,12 +297,7 @@ Theme.sizes = {
     dividerLead = S(10),    -- from the last readout's end to that line
     dividerTop = S(15),
     divider = S(24),        -- the line's height
-    openLine = S(2),        -- the gold line under an open window's readout
     openLineTop = S(42),    -- from the bar's top
-    xpLine = S(6),
-    xpTick = S(2),
-    xpTipWidth = S(4),
-    xpTipHeight = S(8),
     -- The bar, unlocked (Unlock Bar:).
     barOutline = S(2),      -- the gold line round it
     barSnap = S(12),        -- let go this close to the top, it lines up with it
@@ -336,8 +321,6 @@ Theme.sizes = {
 
     -- Settings.
     settingsWidth = S(820),
-    pickHeight = S(40),     -- a choice of short words on a Settings row
-    pickGap = S(8),
     switchRow = S(54),
     switchWidth = S(62),    -- the groove's length
     switchHeight = S(30),
@@ -349,26 +332,14 @@ Theme.sizes = {
     windowPad = S(28),
     titleTop = S(20),
     pickedLine = S(2),
-    pickedInset = S(10),
 
     -- Panels: cut corners in a thin gold rim, then a dark line, then the
     -- glass (the new look, 2026-12-15).
     cut = S(16),            -- a big window's corner, cut on the slant
     cutSmall = S(12),       -- a drop-down's or pop-up's
-    rim = S(2),             -- the gold rim, and the dark line inside it
     rimFade = S(60),        -- the rim dims from bright gold over this
     bandTall = S(40),       -- the light band at the glass's top
     bandFade = S(160),      -- and where it is gone
-    topLight = S(2),        -- the bright line along the glass's top
-    etch = S(4),            -- a line cut into the glass, dark over light
-    buttonEdge = S(2),
-    bevel = S(2),
-    inputLine = S(3),       -- the gold line under a box in use
-    radius = S(10),
-    radiusSmall = S(7),
-    sheen = S(120),
-    shadowReach = S(60),    -- how far the shadow spreads past the edge
-    shadowDrop = S(22),     -- how far it sits below the panel
 
     -- Lists and controls.
     row = S(46),            -- a list row with one line of words
@@ -389,7 +360,6 @@ Theme.sizes = {
     foldDash = S(16),       -- the dash on the fold gem (3 pixels tall)
     scrollWidth = S(14),    -- the thumb you see
     scrollLane = S(36),     -- the lane it runs in, all of it a grab
-    pickedEdge = S(4),
     tabLine = S(4),
     tabLinePad = S(8),      -- the picked tab's bar reaches this past its word
     tabLineGap = S(16),     -- from the word's foot down to the bar
@@ -397,7 +367,7 @@ Theme.sizes = {
 
 --- r, g, b, a of a color key. An unknown key is white, so a typo shows.
 function Theme.Unpack(key)
-    local color = Theme.colors[key]
+    local color = type(key) == "table" and key or Theme.colors[key]
     if type(color) ~= "table" then return 1, 1, 1, 1 end
     return color[1], color[2], color[3], color[4] or 1
 end
@@ -424,7 +394,6 @@ end
 
 --- Sets a font string to the game's font at `size` (game units) and a color.
 function Theme.Font(fs, size, colorKey, flags)
-    if type(fs) ~= "table" then return fs end
     local ok = pcall(fs.SetFont, fs, Theme.FontPath(), size or Theme.sizes.font, flags or "")
     if not ok then pcall(fs.SetFontObject, fs, "GameFontHighlight") end
     if colorKey then fs:SetTextColor(Theme.Unpack(colorKey)) end
@@ -434,6 +403,3 @@ end
 --- Where the addon's own art lives.
 Theme.MEDIA = "Interface\\AddOns\\Blackthornes_UI\\Media\\"
 
-function Theme.Media(name)
-    return Theme.MEDIA .. name
-end

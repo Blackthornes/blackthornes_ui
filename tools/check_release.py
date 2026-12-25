@@ -37,6 +37,10 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from announce_discord import section  # noqa: E402
+from post_general import names_a_player  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TAG = re.compile(r"^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)$")
 HEADING = re.compile(r"^##\s+v?(\S+)")
@@ -104,9 +108,6 @@ def named_players(tag, changelog):
     this version's CHANGELOG.md section, which goes to CurseForge and
     #announcements, for a credited player. NEWS.md, the #general post, is the
     one place players are thanked by name, so it is not checked."""
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from announce_discord import section
-    from post_general import names_a_player
     match = TAG.match(tag)
     if not match:
         return []
@@ -119,8 +120,6 @@ def language_warnings(tag, changelog, news):
     "Deutsch (German)" where English readers need the hint. A warning, not a
     refusal: this version's CHANGELOG.md (#announcements) or NEWS.md
     (#general) section saying German without Deutsch."""
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from announce_discord import section
     match = TAG.match(tag)
     if not match:
         return []
@@ -141,10 +140,8 @@ def main(argv):
         changelog = f.read()
     with open(os.path.join(ROOT, "Blackthornes_UI.toc"), encoding="utf-8") as f:
         toc = f.read()
-    news = ""
-    if os.path.exists(os.path.join(ROOT, "NEWS.md")):
-        with open(os.path.join(ROOT, "NEWS.md"), encoding="utf-8") as f:
-            news = f.read()
+    with open(os.path.join(ROOT, "NEWS.md"), encoding="utf-8") as f:
+        news = f.read()
     for warning in language_warnings(argv[1], changelog, news):
         print("Warning: " + warning)
     with open(os.path.join(ROOT, "Core", "Init.lua"), encoding="utf-8") as f:

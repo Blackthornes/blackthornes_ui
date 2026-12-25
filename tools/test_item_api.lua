@@ -10,30 +10,23 @@ local suite = env.NewSuite("item_api")
 
 -- No file the game loads asks the old item globals, which Forever lacks.
 local OLD = { "GetItemInfo", "GetItemInfoInstant", "GetItemIcon", "GetItemCount", "GetItemQualityColor" }
-local toc = assert(io.open(lfs_cwd .. "/Blackthornes_UI.toc"))
-local files, slips = 0, {}
-for line in toc:lines() do
-    local path = line:gsub("%s+$", "")
-    if not path:match("^#") and path:match("%.lua$") then
-        path = path:gsub("\\", "/")
-        local file = assert(io.open(lfs_cwd .. "/" .. path))
-        local text = file:read("*a")
-        file:close()
-        files = files + 1
-        for _, name in ipairs(OLD) do
-            local asks = text:find('Global("' .. name .. '"', 1, true)
-                or text:find('rawget(_G, "' .. name .. '")', 1, true)
-                or text:find('_G["' .. name .. '"]', 1, true)
-                or text:find("_G%." .. name .. "[^%w_]")
-                or text:find("[^%w_%.:\"]" .. name .. "%s*%(")
-            if asks then
-                slips[#slips + 1] = path .. " asks " .. name
-            end
+local files, slips = env.TocFiles(), {}
+for _, path in ipairs(files) do
+    local file = assert(io.open(lfs_cwd .. "/" .. path))
+    local text = file:read("*a")
+    file:close()
+    for _, name in ipairs(OLD) do
+        local asks = text:find('Global("' .. name .. '"', 1, true)
+            or text:find('rawget(_G, "' .. name .. '")', 1, true)
+            or text:find('_G["' .. name .. '"]', 1, true)
+            or text:find("_G%." .. name .. "[^%w_]")
+            or text:find("[^%w_%.:\"]" .. name .. "%s*%(")
+        if asks then
+            slips[#slips + 1] = path .. " asks " .. name
         end
     end
 end
-toc:close()
-suite.check("every file the game loads was read", files > 30, files)
+suite.check("every file the game loads was read", #files > 30, #files)
 suite.check("no file asks the old item globals", #slips == 0, table.concat(slips, "; "))
 
 local ns = env.Load(nil, { before = function() fake.Install(env) end })

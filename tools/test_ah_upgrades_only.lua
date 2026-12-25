@@ -13,13 +13,7 @@ local suite = env.NewSuite("ah_upgrades_only")
 local function Click(button, mouse)
     button:GetScript("OnClick")(button, mouse or "LeftButton")
 end
-local function Names(list)
-    local out = {}
-    for _, row in ipairs(list.rows) do
-        if row:IsShown() then out[#out + 1] = env.Plain(row.cells[list.columns[1].key]._text) end
-    end
-    return table.concat(out, ",")
-end
+local Names = env.Names
 -- Runs only the timers due now, not the ones they start: one frame.
 local function OneFrame()
     local due = {}
@@ -40,7 +34,6 @@ do
         fake.Install(env)
         _G.BlackthornesTS = { Prices = { WatchScans = function() return true end } }
     end })
-    fake.favorites = {}
     fake.Open()
     local Buy = ns.AuctionBuy
     Click(Buy.filterButton)
@@ -97,7 +90,6 @@ local function Answer(rows)
     env.RunTimers(0.1)
 end
 
-fake.favorites = {}
 fake.Open()
 suite.check("Equipment can judge", Upgrades:Shown())
 
@@ -132,6 +124,11 @@ Answer({ Row(6001), Row(6002), Row(6003), Row(6004), Row(2840) })
 suite.check("everything shows with it off", #Buy.results.data == 5, #Buy.results.data)
 suite.check("nothing asked of Equipment with it off", #asked == 0, #asked)
 
+local function Asked(id)
+    for _, item in ipairs(asked) do if item == id then return true end end
+    return false
+end
+
 -- On: the list changes at once, with no new search.
 local sent = fake.Count("SendBrowseQuery")
 Click(Buy.filterButton)
@@ -141,10 +138,7 @@ suite.check("the Filter button shows a filter is on", Buy.filterButton.style == 
 env.RunTimers(0.1)
 suite.check("only the upgrades", Names(Buy.results) == "Moccasins of the White Hare,Thunderbrow Ring", Names(Buy.results))
 suite.check("no new search", fake.Count("SendBrowseQuery") == sent)
-suite.check("a commodity is never asked about", (function()
-    for _, item in ipairs(asked) do if item == 2840 then return false end end
-    return true
-end)())
+suite.check("a commodity is never asked about", not Asked(2840))
 suite.check("each gear row asked once", #asked == 4, #asked)
 
 -- Drawn again (a sort, a name coming in): the kept answers, nothing asked.
@@ -211,10 +205,7 @@ Buy:Search()
 env.RunTimers(2.5)
 Answer({ Row(6010, 14327), Row(6001) })
 suite.check("an unseen suffix stays out", Names(Buy.results) == "Moccasins of the White Hare", Names(Buy.results))
-suite.check("and is never asked by its bare ID", (function()
-    for _, item in ipairs(asked) do if item == 6010 then return false end end
-    return true
-end)())
+suite.check("and is never asked by its bare ID", not Asked(6010))
 -- A search shows Tradeskills the suffix: asked by its link.
 suffixLinks["6010:14327"] = "item:6010::::::::::::1:12731"
 env.Fire("ITEM_SEARCH_RESULTS_UPDATED", C_AuctionHouse.MakeItemKey(6010))

@@ -30,26 +30,6 @@ local HEAD_MIDDLE = S(148)      -- the middle of their row
 local FOOT_GAP = S(4)           -- between the rows and the foot's line
 local NOTE_WIDTH, NOTE_GAP = S(1200), S(40)
 
-local function ItemInfo(itemID)
-    local name, _, quality = ns.ItemInfo(itemID)
-    if not name then ns.WaitForItem("favors", itemID) end
-    local icon = ns.ItemIcon(itemID)
-    return name, quality, icon
-end
-
--- The game's quality color, poor, rare and epic a lighter shade on the
--- glass (Theme.QualityColor).
-local function QualityColor(quality)
-    local r, g, b = Theme.QualityColor(quality)
-    if r then return r, g, b end
-    return Theme.Unpack("text")
-end
-
-local function TipLeave()
-    local tip = rawget(_G, "GameTooltip")
-    if type(tip) == "table" then tip:Hide() end
-end
-
 local function MakeRow(row)
     row.priceCoins = ns.AuctionSell.NewCoins(row)
 end
@@ -60,13 +40,13 @@ end
 
 local function FillRow(row, step)
     local ts = TS()
-    local name, quality, icon = ItemInfo(step.itemID)
+    local name, quality, icon = ns.ItemLook("favors", step.itemID)
     name = name or ts:Words("that item")
     if (step.count or 1) > 1 then name = ts:Format("%d %s", step.count, name) end
     row.icon:SetTexture(icon)
     row.icon:SetAlpha(step.done and 0.45 or 1)
     row.cells.name:SetText(name)
-    row.cells.name:SetTextColor(QualityColor(quality))
+    row.cells.name:SetTextColor(Theme.NameColor(quality))
     local price = PriceOf(step)
     ns.AuctionSell.CoinsIn(row.priceCoins, row.cells.price, price, Favors.priceTrim)
     row.cells.price:SetText(price and "" or ts:Words("No price yet"))
@@ -78,14 +58,6 @@ local function FillRow(row, step)
         row.cells.state:SetText(step.isNext and ts:Words("Next") or "")
         row.cells.state:SetTextColor(Theme.Unpack("accentHi"))
     end
-end
-
-local function RowEnter(row, step)
-    local tip = rawget(_G, "GameTooltip")
-    if type(tip) ~= "table" then return end
-    tip:SetOwner(row, "ANCHOR_RIGHT")
-    if type(tip.SetItemByID) == "function" then pcall(tip.SetItemByID, tip, step.itemID) end
-    tip:Show()
 end
 
 function Favors:Build(page)
@@ -125,8 +97,8 @@ function Favors:Build(page)
                 if link then ns.CallGlobal("HandleModifiedItemClick", link) end
             end
         end,
-        onEnter = RowEnter,
-        onLeave = TipLeave,
+        onEnter = Glass.ItemEnter,
+        onLeave = Glass.TipLeave,
     })
     list:SetPoint("TOPLEFT", page, "TOPLEFT", LEFT, -TOP)
     list:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", RIGHT, Sell.FOOT_LINE + FOOT_GAP)
@@ -189,9 +161,7 @@ function Favors:OnLoad()
     ns.OnItemLoaded("favors", function()
         if Favors.list and Window():Showing("favors") then Favors.list:Refresh() end
     end)
-    ns.RegisterEvent("BAG_UPDATE_DELAYED", function()
-        if Window():Showing("favors") then Favors:DrawSoon() end
-    end)
+    ns.RegisterEvent("BAG_UPDATE_DELAYED", Favors.Moved)
 end
 
 Window():RegisterTab("favors", {
@@ -204,7 +174,5 @@ Window():RegisterTab("favors", {
         TS():WatchSell(Favors.Moved)
         Favors:Draw()
     end,
-    hide = function()
-        TipLeave()
-    end,
+    hide = Glass.TipLeave,
 })

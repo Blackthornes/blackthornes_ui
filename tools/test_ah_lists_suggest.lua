@@ -15,8 +15,7 @@ local ns = env.Load(nil, { before = function()
 end })
 local Lists, Window = ns.AuctionLists, ns.AuctionWindow
 
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
-local function Text(fs) return env.Plain(fs._text) end
+local Click, Text = env.Click, env.Text
 
 tsfake.queueLines = {}
 tsfake.lists = { { name = "Mining", id = 1, items = {} } }
@@ -49,11 +48,6 @@ local function Suggested()
     end
     return names
 end
-local function Asked(name)
-    local n = 0
-    for _, call in ipairs(tsfake.calls) do if call[1] == name then n = n + 1 end end
-    return n
-end
 local function Arrow(key) box:GetScript("OnArrowPressed")(box, key) end
 local function Picked()
     for i, row in ipairs(Lists.suggest.list.rows) do if row:IsShown() and row.isPicked then return i end end
@@ -61,14 +55,14 @@ end
 
 tsfake.Clear()
 box:GetScript("OnEditFocusGained")(box)
-suite.check("the box getting the keyboard starts the name index", Asked("BuildNames") == 1)
+suite.check("the box getting the keyboard starts the name index", tsfake.Count("BuildNames") == 1)
 Type("c") Type("co") Type("cop") Type("copper")
 suite.check("nothing shows mid-word", #Suggested() == 0)
 env.RunTimers(0.2)
 local names = Suggested()
 suite.check("a moment after the last key, the names show", #names == 2 and names[1] == "Copper Ore"
     and names[2] == "Copper Bar", table.concat(names, ", "))
-suite.check("looked up once for the burst of keys", Asked("Suggest") == 1, Asked("Suggest"))
+suite.check("looked up once for the burst of keys", tsfake.Count("Suggest") == 1, tsfake.Count("Suggest"))
 local row = Lists.suggest.list.rows[1]
 suite.check("each with its icon", row.icon:GetTexture() == 134566, tostring(row.icon:GetTexture()))
 suite.check("its name in its quality's color", select(1, row.cells.name:GetTextColor()) == 1)
@@ -174,7 +168,7 @@ for _, typed in ipairs({ "|cffffffff|Hitem:2770|h[Copper Ore]|h|r", "2770", "", 
     Type(typed)
     env.RunTimers(0.2)
     suite.check("no look-up for " .. (typed:find("|H", 1, true) and "a link" or ("'" .. typed .. "'")),
-        not pop:IsShown() and Asked("Suggest") == 0)
+        not pop:IsShown() and tsfake.Count("Suggest") == 0)
 end
 
 -- Nothing found: nothing shows.

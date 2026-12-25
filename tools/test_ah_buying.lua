@@ -15,15 +15,12 @@ local ns = env.Load(nil, { before = function()
 end })
 local Buy, Pane, Buying, Window = ns.AuctionBuy, ns.AuctionBuyPane, ns.AuctionBuying, ns.AuctionWindow
 
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
+local Key, Click, Wait, Label = env.Key, env.Click, env.Wait, env.Label
 -- A click on Confirm, once its half second is over.
 local function Confirm(button)
     env.RunTimers(0.6)
     Click(button)
 end
-local function Wait() env.RunTimers(2.5) end
-local function Label(button) return env.Plain(button.label._text) end
 
 fake.Open()
 Buy:Search()

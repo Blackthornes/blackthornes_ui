@@ -10,7 +10,6 @@ local scans = 0
 local ns = env.Load(nil, { before = function()
     fake.Install(env)
     _G.BlackthornesTS = {
-        AHQueue = nil,
         UI = { TriggerScan = function() scans = scans + 1 end },
         Scanner = { isScanning = false },
         Prices = { WatchScans = function() return true end },
@@ -59,8 +58,6 @@ suite.check("Scan starts Tradeskills' scan", scans == 1)
 drawer:SetAlpha(1)
 drawer:Hide()
 drawer:Show()
-local onShow = drawer:GetScript("OnShow")
-if onShow then onShow(drawer) end
 suite.check("the drawer shown again is faded again", drawer:GetAlpha() == 0)
 
 -- Tradeskills fades its drawer in after it shows it: its Motion:Open steps
@@ -119,7 +116,6 @@ suite.check("the game's window is back", game:GetAlpha() == 1)
 ns.DB().useGameAH = false
 AH:Apply()
 suite.check("the switch back opens ours again", frame:IsShown() and game:GetAlpha() == 0)
-fake.Close()
 
 -- Tradeskills starts its drawer's fade-in before ours opens (its alpha at 0
 -- when we first fade it). Once ours steps aside, the drawer shows in full.
@@ -168,7 +164,6 @@ fake.Close()
 
 -- The game's SetPostItem comes to our Sell tab when there is one.
 local picked
-ns.AuctionSell = ns.AuctionSell or {}
 local oldPick = ns.AuctionSell.PickFromGame
 ns.AuctionSell.PickFromGame = function(_, location) picked = location end
 fake.Open()
