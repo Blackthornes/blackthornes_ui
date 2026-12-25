@@ -42,46 +42,6 @@ local BUTTON_GAP = S(14)
 local GAP = S(26)
 local WATCH_WASH = 0.16         -- the gold over the picked Watch: choice
 
-local function ItemInfo(itemID)
-    local name, link, quality = ns.ItemInfo(itemID)
-    if not name then ns.WaitForItem("snipe", itemID) end
-    return name, quality, ns.ItemIcon(itemID), link
-end
-
--- The game's quality color, poor, rare and epic a lighter shade on the
--- glass (Theme.QualityColor).
-local function QualityColor(quality)
-    local r, g, b = Theme.QualityColor(quality)
-    if r then return r, g, b end
-    return Theme.Unpack("text")
-end
-
-local function Tip(owner, words)
-    local tip = rawget(_G, "GameTooltip")
-    if type(tip) ~= "table" or not words then return end
-    tip:SetOwner(owner, "ANCHOR_TOP")
-    tip:SetText(words, 1, 1, 1, 1, true)
-    tip:Show()
-end
-
-local function TipLeave()
-    local tip = rawget(_G, "GameTooltip")
-    if type(tip) == "table" then tip:Hide() end
-end
-
-local function Hover(control, words)
-    if not words then return end
-    control:HookScript("OnEnter", function(self) Tip(self, words) end)
-    control:HookScript("OnLeave", TipLeave)
-end
-
-local function Typing(boxes)
-    for _, box in ipairs(boxes) do
-        if box.HasFocus and box:HasFocus() then return true end
-    end
-    return false
-end
-
 --- Greys out a box (or a MoneyInput's three) and stops typing in it.
 local function Lock(boxes, locked)
     for _, box in ipairs(boxes) do
@@ -105,7 +65,7 @@ local function MakeRow(row)
     ignore:SetScript("OnClick", function()
         if row.data then TS():SnipeIgnore(row.data) end
     end)
-    Hover(ignore, ts:Words("Hides this from Snipe. Restore it in Settings."))
+    Glass.Hover(ignore, ts:Words("Hides this from Snipe. Restore it in Settings."))
     row.ignore = ignore
 
     local buy = Glass.Button(row, ts:Words("Buy"), { height = S(44), size = Z.fontSmall })
@@ -134,11 +94,11 @@ end
 
 local function FillRow(row, find)
     local ts = TS()
-    local name, quality, icon = ItemInfo(find.itemID)
+    local name, quality, icon = ns.ItemLook("snipe", find.itemID)
     row.icon:SetTexture(icon)
     row.iconEdge:SetQuality(quality)
     row.cells.name:SetText(name or ts:Words("that item"))
-    row.cells.name:SetTextColor(QualityColor(quality))
+    row.cells.name:SetTextColor(Theme.NameColor(quality))
 
     local CoinsIn, trim = ns.AuctionSell.CoinsIn, Snipe.trim
     CoinsIn(row.worthCoins, row.cells.average, find.worth, trim.worth)
@@ -181,7 +141,7 @@ local function RowEnter(row, find)
 end
 
 local function RowLeave()
-    TipLeave()
+    Glass.TipLeave()
     -- Let the list go once the mouse has left it (not when it moved onto a
     -- row's own button).
     ns.Coalesce("auctionSnipe.leave", 0.1, function()
@@ -288,7 +248,6 @@ function Snipe:BuildPane(page)
         button.value = option.value
         self.watchButtons[i] = button
     end
-    local lastWatch = self.watchButtons[#self.watchButtons]
 
     -- Snipe Sound: under Watch:.
     local sound = Glass.Switch(pane, ts:Words("Snipe Sound:"))
@@ -319,7 +278,6 @@ function Snipe:BuildPane(page)
     picker:SetPoint("BOTTOMRIGHT", pane, "BOTTOMRIGHT", -PAD + S(10), 0)
     picker:SetPicked(function(option) return option.value == Snipe.listPick end)
     self.picker = picker
-    self.lastWatch = lastWatch
 end
 
 function Snipe:Build(page)
@@ -346,7 +304,7 @@ function Snipe:Build(page)
         fill = FillRow,
         onClick = function(row, find, mouse)
             if ns.CallGlobal("IsModifiedClick") then
-                local _, _, _, link = ItemInfo(find.itemID)
+                local _, _, _, link = ns.ItemLook("snipe", find.itemID)
                 if link then ns.CallGlobal("HandleModifiedItemClick", link) end
                 return
             end
@@ -454,9 +412,9 @@ function Snipe:DrawPane()
     local ts = TS()
     local running = ts:SnipeRunning()
     local watch = ts:SnipeWatch()
-    if not Typing(self.cap.boxes) then self.cap:SetCopper(ts:SnipeCap()) end
-    if not Typing(self.confirm.boxes) then self.confirm:SetCopper(ts:SnipeConfirmOver()) end
-    if not Typing({ self.pct }) then self.pct:SetText(tostring(ts:SnipePercent())) end
+    if not self.cap:HasFocus() then self.cap:SetCopper(ts:SnipeCap()) end
+    if not self.confirm:HasFocus() then self.confirm:SetCopper(ts:SnipeConfirmOver()) end
+    if not self.pct:HasFocus() then self.pct:SetText(tostring(ts:SnipePercent())) end
     -- The cap holds while Snipe runs; Snipe Below has no say on Below Vendor.
     Lock(self.cap.boxes, running)
     Lock({ self.pct }, running or watch == "vendor")
@@ -556,15 +514,10 @@ local function Passed()
     end
 end
 
-local function Hook()
+function Snipe:Show()
     local ts = TS()
     ts:WatchSnipe(Moved)
     ts:WatchSnipePass(Passed)
-end
-
-function Snipe:Show()
-    local ts = TS()
-    Hook()
     -- The drawer's own Snipe list stands down while ours shows: the drawer
     -- stands on a view with no wheel job (Logic/AuctionWheel.lua).
     ts:SnipeSeen(true)
@@ -572,7 +525,7 @@ function Snipe:Show()
 end
 
 function Snipe:Hide()
-    TipLeave()
+    Glass.TipLeave()
     local ts = TS()
     if ts then ts:SnipeSeen(false) end
     if self.timer then self.timer:Hide() end

@@ -24,13 +24,11 @@ local ns = env.Load(nil, { before = function()
     }
     function scanner:GetScanStatus() return status end
     function scanner:StartFullScan() self.isScanning = true end
-    function scanner:StartBrowseScan() self.isScanning = true end
     function scanner:CancelScan() self.isScanning = false end
     function scanner:CanFullScan() if canScan then return true end return false, "Open the auction house first" end
     function scanner:GetSnapshotCooldown() return cooldown end
     ts.Scanner = scanner
     ts.UI = {
-        openedFor = nil,
         TriggerScan = function()
             if scanner.isScanning then scanner:CancelScan() else scanner:StartFullScan() end
         end,

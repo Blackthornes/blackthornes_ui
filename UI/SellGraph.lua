@@ -76,15 +76,6 @@ local DAY_KEYS = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }
 -- Words and numbers
 --------------------------------------------------------------------------------
 
-local function Big(n)
-    local fn = rawget(_G, "BreakUpLargeNumbers")
-    if type(fn) == "function" then
-        local ok, text = pcall(fn, n)
-        if ok and type(text) == "string" then return text end
-    end
-    return tostring(n)
-end
-
 --- A view's name: 7 Day and 14 Day in Tradeskills' words, 30 Day in ours.
 function Graph.ViewWords(days)
     if days == 30 then return L["30 Day"] end
@@ -237,7 +228,7 @@ end
 
 local function Disc(parent, layer, sublevel, size, key)
     local tex = parent:CreateTexture(nil, layer, nil, sublevel)
-    tex:SetTexture(Theme.Media("disc"))
+    tex:SetTexture(Theme.MEDIA .. "disc")
     tex:SetSize(size, size)
     tex:SetVertexColor(Theme.Unpack(key))
     tex:Hide()
@@ -295,14 +286,11 @@ function Graph:Build(parent, onDrop)
     self.hoverDot = Disc(plot, "OVERLAY", 3, HOVER_DOT, "accentHi")
 
     self.now = Glass.Text(frame, WORDS, "text")
-    self.now:SetJustifyH("LEFT")
     self.yours = Glass.Text(frame, WORDS, "accentHi")
-    self.yours:SetJustifyH("LEFT")
 
     -- Tradeskills' own words when there is nothing to draw yet.
     local empty = Glass.Text(frame, WORDS, "muted")
     empty:SetPoint("LEFT", plot, "LEFT", 0, 0)
-    empty:SetJustifyH("LEFT")
     empty:SetWordWrap(true)
     empty:Hide()
     self.empty = empty
@@ -665,7 +653,7 @@ function Graph:HoverWords(point)
         .. (point.market and tostring(DayNumber(point.t)) or Graph.HourWords(point.t))
     local up = not point.market and self:ListedAt(point.t) or nil
     return when, Glass.Coins(point.p) or "",
-        up and (L["Available:"] .. " " .. Big(math.floor(up + 0.5))) or nil
+        up and (L["Available:"] .. " " .. Glass.Big(math.floor(up + 0.5))) or nil
 end
 
 function Graph:DrawHover(index)

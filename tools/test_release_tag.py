@@ -4,7 +4,9 @@
 """
 
 import os
+import subprocess
 import sys
+import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import release_tag  # noqa: E402
@@ -107,30 +109,33 @@ def step_script(text, step="Announce on Discord"):
     return "\n".join(body) + "\n"
 
 
+QUIET = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+
+
+def scratch_env(folder, **more):
+    return dict(os.environ, GIT_CEILING_DIRECTORIES=folder, GIT_AUTHOR_NAME="t",
+                GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t", **more)
+
+
+def scratch_repo(folder, message, env):
+    subprocess.run(["git", "init", "-q", folder], check=True, env=env, **QUIET)
+    subprocess.run(["git", "-C", folder, "commit", "-q", "--allow-empty", "-m", message],
+                   check=True, env=env, **QUIET)
+
+
 def run_announce(message):
     """Runs the step's script in a scratch repo whose last commit has this
     message (None: not a repo at all). True when it would have posted."""
-    import shutil
-    import subprocess
-    import tempfile
-    folder = tempfile.mkdtemp()
-    try:
+    with tempfile.TemporaryDirectory() as folder:
         os.makedirs(os.path.join(folder, "tools"))
         with open(os.path.join(folder, "tools", "announce_discord.py"), "w") as handle:
             handle.write("open('posted', 'w').write('yes')\n")
-        quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
-        env = dict(os.environ, TAG="v1.0.0", GIT_CEILING_DIRECTORIES=folder,
-                   GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
-                   GIT_COMMITTER_EMAIL="t@t")
+        env = scratch_env(folder, TAG="v1.0.0")
         if message is not None:
-            subprocess.run(["git", "init", "-q", folder], check=True, env=env, **quiet)
-            subprocess.run(["git", "-C", folder, "commit", "-q", "--allow-empty",
-                            "-m", message], check=True, env=env, **quiet)
+            scratch_repo(folder, message, env)
         script = step_script(release).replace("python ", sys.executable + " ")
-        code = subprocess.run(["bash", "-c", script], cwd=folder, env=env, **quiet).returncode
+        code = subprocess.run(["bash", "-c", script], cwd=folder, env=env, **QUIET).returncode
         return os.path.exists(os.path.join(folder, "posted")), code
-    finally:
-        shutil.rmtree(folder, ignore_errors=True)
 
 
 if os.name != "nt":
@@ -168,30 +173,19 @@ check("the notes come from the tagged version",
 def name_version(title, tags=("v1.0.0",)):
     """Runs the Name the version step in a scratch repo with these tags.
     Returns the tag it named, or None when it refused."""
-    import shutil
-    import subprocess
-    import tempfile
-    folder = tempfile.mkdtemp()
-    try:
-        quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+    with tempfile.TemporaryDirectory() as folder:
         out = os.path.join(folder, "output")
-        env = dict(os.environ, PR_TITLE=title, GITHUB_OUTPUT=out,
-                   GIT_CEILING_DIRECTORIES=folder, GIT_AUTHOR_NAME="t",
-                   GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+        env = scratch_env(folder, PR_TITLE=title, GITHUB_OUTPUT=out)
         repo = os.path.join(folder, "repo")
-        subprocess.run(["git", "init", "-q", repo], check=True, env=env, **quiet)
-        subprocess.run(["git", "-C", repo, "commit", "-q", "--allow-empty", "-m", "x"],
-                       check=True, env=env, **quiet)
+        scratch_repo(repo, "x", env)
         for tag in tags:
-            subprocess.run(["git", "-C", repo, "tag", tag], check=True, env=env, **quiet)
+            subprocess.run(["git", "-C", repo, "tag", tag], check=True, env=env, **QUIET)
         code = subprocess.run(["bash", "-c", step_script(announcing, "Name the version")],
-                              cwd=repo, env=env, **quiet).returncode
+                              cwd=repo, env=env, **QUIET).returncode
         named = open(out).read().strip() if os.path.exists(out) else ""
         if code != 0:
             return None
         return named.replace("tag=", "") or None
-    finally:
-        shutil.rmtree(folder, ignore_errors=True)
 
 
 if os.name != "nt":

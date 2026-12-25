@@ -1,8 +1,6 @@
 -- A broad search: the game says there are more rows (HasFullBrowseResults
 -- false). Reaching the end of the list asks for more once
--- (AuctionSearch:More). If that request is lost (the game drops it), the
--- flag askingMore stays set and the rest of the rows are never asked for
--- again for this search: the list stops at the first page.
+-- (AuctionSearch:More). If that request is lost, it is asked again.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")

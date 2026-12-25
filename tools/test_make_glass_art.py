@@ -6,7 +6,6 @@
 import os
 import re
 import struct
-import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -55,8 +54,6 @@ check("the close X stays inside its art", all(x[0][c][3] == 0 and x[63][c][3] ==
 names = set()
 for folder in ("UI", "Logic", "Read", "Core"):
     path = os.path.join(ROOT, folder)
-    if not os.path.isdir(path):
-        continue
     for file in os.listdir(path):
         if file.endswith(".lua"):
             text = open(os.path.join(path, file), encoding="utf-8").read()

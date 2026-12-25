@@ -44,20 +44,12 @@ Settings.KEY, Settings.ORDER, Settings.PAGE = "ui", 6, "settings"
 
 local function DB() return ns.DB() end
 
--- The read file for each readout group (Read/<Name>.lua).
-local READ_FOR = {
-    farmer = "Farmer", tradeskills = "Tradeskills", equipment = "Equipment",
-    pets = "Pets", butler = "Butler",
-}
-
 -- Is the addon a readout reads loaded? Its switch shows only then: with
 -- the addon away the readout never shows, so the switch would do nothing.
 -- What the player picked stays in the save either way.
 local function Loaded(def)
-    local reader = ns.Read and ns.Read[READ_FOR[def.group] or ""]
-    if type(reader) ~= "table" or type(reader.Present) ~= "function" then return true end
-    local ok, present = pcall(reader.Present, reader)
-    return not ok or present == true
+    local reader = ns.Read[ns.Read.FILES[def.group] or ""]
+    return reader == nil or reader:Present() == true
 end
 
 -- Each row: a switch; its label, how it reads the save and what a change
@@ -76,13 +68,7 @@ local function Rows()
         {
             label = L["Unlock Bar:"],
             get = function() return DB().bar.unlocked == true end,
-            set = function(on)
-                if ns.Bar and ns.Bar.SetUnlocked then
-                    ns.Bar:SetUnlocked(on, true)
-                else
-                    DB().bar.unlocked = on
-                end
-            end,
+            set = function(on) ns.Bar:SetUnlocked(on, true) end,
         },
         {
             kind = "button",
@@ -120,11 +106,7 @@ local function Rows()
         get = function() return DB().useGameAH == true end,
         set = function(on)
             local AH = ns.AuctionHouse
-            if AH and AH.UseGame then
-                pcall(AH.UseGame, AH, on, true)
-            else
-                DB().useGameAH = on
-            end
+            pcall(AH.UseGame, AH, on, true)
         end,
     }
     rows[#rows + 1] = {
@@ -222,17 +204,8 @@ function Settings.ButtonRow(parent, row)
     text:SetWordWrap(true)
     text:SetText(row.label)
     if row.hover then
-        button:HookScript("OnEnter", function(self)
-            local tip = rawget(_G, "GameTooltip")
-            if not tip then return end
-            tip:SetOwner(self, "ANCHOR_RIGHT")
-            tip:SetText(row.hover)
-            tip:Show()
-        end)
-        button:HookScript("OnLeave", function(self)
-            local tip = rawget(_G, "GameTooltip")
-            if tip and tip:IsOwned(self) then tip:Hide() end
-        end)
+        button:HookScript("OnEnter", function(self) ns.Bar.ShowTip(self, row.hover, "ANCHOR_RIGHT") end)
+        button:HookScript("OnLeave", ns.Bar.HideTip)
     end
     control.label, control.button = text, button
     return control
@@ -250,11 +223,9 @@ function Settings:Build()
     if type(special) == "table" then table.insert(special, NAME) end
     self.frame = frame
 
-    -- The window names itself in its top left corner.
     local title = Glass.Text(frame, Z.fontTitle, "accent")
     title:SetPoint("TOPLEFT", frame, "TOPLEFT", Z.windowPad, -Z.titleTop)
     title:SetText("Blackthornes UI")
-    frame.title = title
 
     local close = Glass.Gem(frame, "close", function() frame:Hide() end)
     close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -Theme.S(18), -Theme.S(16))
@@ -277,7 +248,6 @@ function Settings:Build()
             heading:SetPoint("TOPLEFT", frame, "TOPLEFT", Z.windowPad, -y)
             heading:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -Z.windowPad, -y)
             heading:SetHeight(Z.switchRow)
-            heading:SetJustifyH("LEFT")
             heading:SetText(row.section)
             self.headings[#self.headings + 1] = heading
             y = y + Z.switchRow

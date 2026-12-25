@@ -15,8 +15,7 @@ end })
 local Favors, Window, Buy = ns.AuctionFavors, ns.AuctionWindow, ns.AuctionBuy
 local ts = _G.BlackthornesTS
 
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
-local function Text(fs) return env.Plain(fs._text) end
+local Click, Text = env.Click, env.Text
 
 fake.Open()
 suite.check("no Favors tab without a goal", not Window.tabButtons.favors:IsShown())

@@ -47,47 +47,9 @@ local BUTTON_GAP = S(12)
 local ADD_BOX = S(470)
 local SPEND_LEFT = S(1200)      -- Spend Up To:, or further right after longer words
 
-local function Big(n)
-    local fn = rawget(_G, "BreakUpLargeNumbers")
-    if type(fn) == "function" then
-        local ok, text = pcall(fn, n)
-        if ok then return text end
-    end
-    return tostring(n)
-end
+local Big = Glass.Big
 
-local function ItemInfo(itemID)
-    local name, _, quality = ns.ItemInfo(itemID)
-    if not name then ns.WaitForItem("lists", itemID) end
-    return name, quality, ns.ItemIcon(itemID)
-end
-
--- The game's quality color, poor, rare and epic a lighter shade on the
--- glass (Theme.QualityColor).
-local function QualityColor(quality)
-    local r, g, b = Theme.QualityColor(quality)
-    if r then return r, g, b end
-    return Theme.Unpack("text")
-end
-
-local function Tip(owner, words)
-    local tip = rawget(_G, "GameTooltip")
-    if type(tip) ~= "table" or not words then return end
-    tip:SetOwner(owner, "ANCHOR_TOP")
-    tip:SetText(words, 1, 1, 1, 1, true)
-    tip:Show()
-end
-
-local function TipLeave()
-    local tip = rawget(_G, "GameTooltip")
-    if type(tip) == "table" then tip:Hide() end
-end
-
-local function Hover(control, words)
-    if not words then return end
-    control:HookScript("OnEnter", function(self) Tip(self, words) end)
-    control:HookScript("OnLeave", TipLeave)
-end
+local function ItemInfo(itemID) return ns.ItemLook("lists", itemID) end
 
 local function Say(text)
     if type(text) == "string" and text ~= "" then ns.Print(text) end
@@ -126,7 +88,7 @@ local function MakeItemRow(row)
             Lists:Draw()
         end
     end)
-    Hover(remove, ts:Words("Take this off the list."))
+    Glass.Hover(remove, ts:Words("Take this off the list."))
     row.remove = remove
 
     local search = Glass.Button(row, ts:Words("Search"), { height = Z.rowButton, size = Z.fontSmall })
@@ -164,7 +126,7 @@ local function FillItemRow(row, line)
     local name, quality, icon = ItemInfo(line.itemID)
     row.icon:SetTexture(icon)
     row.cells.name:SetText(name or ("#" .. tostring(line.itemID)))
-    row.cells.name:SetTextColor(QualityColor(quality))
+    row.cells.name:SetTextColor(Theme.NameColor(quality))
     row.cells.have:SetText(Big(line.have or 0))
     row.want:SetShown(own)
     row.want:ClearAllPoints()
@@ -253,7 +215,7 @@ local function FillSetRow(row, data)
     if got then
         row.cells.name:SetTextColor(Theme.Unpack("muted"))
     else
-        row.cells.name:SetTextColor(QualityColor(quality))
+        row.cells.name:SetTextColor(Theme.NameColor(quality))
     end
     row.cells.buy:SetText(Big(data.buy or 0))
     row.cells.buy:SetTextColor(Theme.Unpack(got and "muted" or "text"))
@@ -350,14 +312,6 @@ function Lists:SortBy(key)
     self:Draw()
 end
 
-local function ItemEnter(row, line)
-    local tip = rawget(_G, "GameTooltip")
-    if type(tip) ~= "table" then return end
-    tip:SetOwner(row, "ANCHOR_RIGHT")
-    if type(tip.SetItemByID) == "function" then pcall(tip.SetItemByID, tip, line.itemID) end
-    tip:Show()
-end
-
 --------------------------------------------------------------------------------
 -- Building
 --------------------------------------------------------------------------------
@@ -372,12 +326,12 @@ function Lists:Build(page)
     local newList = Glass.Button(page, ts:Words("New List"), { height = BUTTON })
     newList:SetPoint("LEFT", page, "TOPLEFT", PICKER_LEFT, -HEAD_MIDDLE)
     newList:SetScript("OnClick", function() Lists:StartNaming("new") end)
-    Hover(newList, ts:Words("Make a list, then add items to it."))
+    Glass.Hover(newList, ts:Words("Make a list, then add items to it."))
     self.newList = newList
     local paste = Glass.Button(page, ts:Words("Paste a List"), { height = BUTTON })
     paste:SetPoint("LEFT", newList, "RIGHT", BUTTON_GAP, 0)
     paste:SetScript("OnClick", function() Lists:StartNaming("paste") end)
-    Hover(paste, ts:Words("Makes a new list from a line someone copied with Copy."))
+    Glass.Hover(paste, ts:Words("Makes a new list from a line someone copied with Copy."))
     self.paste = paste
 
     local picker = Glass.List(page, {
@@ -432,7 +386,7 @@ function Lists:Build(page)
     local function Tool(words, hover, onClick)
         local button = Glass.Button(page, ts:Words(words), { height = BUTTON })
         button:SetScript("OnClick", onClick)
-        Hover(button, hover and ts:Words(hover) or nil)
+        Glass.Hover(button, hover and ts:Words(hover) or nil)
         return button
     end
     self.tools = {
@@ -469,8 +423,8 @@ function Lists:Build(page)
                 Lists.ownClick = nil
             end
         end,
-        onEnter = ItemEnter,
-        onLeave = TipLeave,
+        onEnter = Glass.ItemEnter,
+        onLeave = Glass.TipLeave,
     })
     items.OnSort = function(key) Lists:SortBy(key) end
     items:SetPoint("TOPLEFT", page, "TOPLEFT", LEFT, -TOP)
@@ -490,8 +444,8 @@ function Lists:Build(page)
         },
         make = MakeSetRow,
         fill = FillSetRow,
-        onEnter = ItemEnter,
-        onLeave = TipLeave,
+        onEnter = Glass.ItemEnter,
+        onLeave = Glass.TipLeave,
     })
     sets:SetPoint("TOPLEFT", page, "TOPLEFT", LEFT, -TOP)
     sets:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", RIGHT, Sell.FOOT_LINE + FOOT_GAP)
@@ -505,7 +459,7 @@ function Lists:Build(page)
     local addBox = Glass.Input(addRow, { width = ADD_BOX, height = k.BOX_HEIGHT, size = Z.fontRow })
     addBox:SetPoint("LEFT", addRow, "LEFT", 0, 0)
     addBox:SetScript("OnEnterPressed", function() Lists:AddTyped() end)
-    Hover(addBox, ts:Words("Type a name, or Shift-click an item"))
+    Glass.Hover(addBox, ts:Words("Type a name, or Shift-click an item"))
     self.addBox = addBox
     local add = Glass.Button(addRow, ts:Words("Add"), { height = k.MAX_HEIGHT })
     add:SetWidth(math.max(k.MAX_WIDTH, add:GetWidth()))
@@ -758,11 +712,11 @@ function Lists:BuildSuggest(page)
             local _, quality, icon = ItemInfo(entry.id)
             row.icon:SetTexture(icon)
             row.cells.name:SetText(entry.name)
-            row.cells.name:SetTextColor(QualityColor(quality))
+            row.cells.name:SetTextColor(Theme.NameColor(quality))
         end,
         onClick = function(_, entry) Lists:AddTyped(entry) end,
-        onEnter = function(row, entry) ItemEnter(row, { itemID = entry.id }) end,
-        onLeave = TipLeave,
+        onEnter = function(row, entry) Glass.ItemEnter(row, { itemID = entry.id }) end,
+        onLeave = Glass.TipLeave,
     })
     list:SetPoint("TOPLEFT", pop, "TOPLEFT", SUGGEST_PAD, -SUGGEST_PAD)
     list:SetPoint("TOPRIGHT", pop, "TOPRIGHT", -SUGGEST_PAD, -SUGGEST_PAD)
@@ -783,12 +737,9 @@ function Lists:BuildSuggest(page)
     end)
     box:HookScript("OnEditFocusLost", function(edit)
         -- A click on a name lands after the box lets go of the keyboard.
-        local timer = rawget(_G, "C_Timer")
-        if type(timer) == "table" and type(timer.After) == "function" then
-            timer.After(0.2, function()
-                if not edit:HasFocus() then Lists:ClearSuggestions() end
-            end)
-        end
+        ns.After(0.2, function()
+            if not edit:HasFocus() then Lists:ClearSuggestions() end
+        end)
     end)
     box:SetScript("OnArrowPressed", function(_, key)
         if key == "UP" then Lists:MovePick(-1) elseif key == "DOWN" then Lists:MovePick(1) end
@@ -812,11 +763,9 @@ end
 function Lists:SuggestSoon()
     self.suggestToken = (self.suggestToken or 0) + 1
     local token = self.suggestToken
-    local function Run()
+    ns.After(SUGGEST_DELAY, function()
         if token == Lists.suggestToken then Lists:UpdateSuggestions() end
-    end
-    local timer = rawget(_G, "C_Timer")
-    if type(timer) == "table" and type(timer.After) == "function" then timer.After(SUGGEST_DELAY, Run) else Run() end
+    end)
 end
 
 function Lists:ClearSuggestions()
@@ -841,8 +790,7 @@ end
 
 function Lists:DrawSuggestions()
     local pop = self.suggest
-    if not pop then return end
-    local found = self.suggestions or {}
+    local found = self.suggestions
     pop.list:SetHeight(#found * Z.row)
     pop:SetHeight(#found * Z.row + 2 * SUGGEST_PAD)
     pop.list:SetData(found)
@@ -1003,9 +951,7 @@ function Lists:OnLoad()
         if Lists.sets and Lists.sets:IsShown() then Lists.sets:Refresh() end
         if Lists.suggest and Lists.suggest:IsShown() then Lists.suggest.list:Refresh() end
     end)
-    ns.RegisterEvent("BAG_UPDATE_DELAYED", function()
-        if Window():Showing("lists") then Lists:DrawSoon() end
-    end)
+    ns.RegisterEvent("BAG_UPDATE_DELAYED", Lists.SetsMoved)
     ns.OnAuctionHouseClosed(function() Lists:LetGo(true) end)
     -- Buy Sets moves on its own (the game's price, a buy going through).
     ns.RegisterEvent("AUCTION_HOUSE_SHOW", function()
@@ -1027,7 +973,7 @@ Window():RegisterTab("lists", {
         Lists:Draw()
     end,
     hide = function()
-        TipLeave()
+        Glass.TipLeave()
         Lists:ClearSuggestions()
         Lists:LetGo()
     end,

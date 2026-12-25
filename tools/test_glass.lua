@@ -50,7 +50,7 @@ do
     local places = { { "the glass", body }, { "the stripe", stripe }, { "the row under the mouse", hover },
         { "the picked row", picked }, { "the picked row on a stripe", pickedStripe } }
     local words = { { "text", C.text }, { "muted", C.muted }, { "tab", C.tab }, { "label", C.label },
-        { "subLabel", C.subLabel }, { "good", C.good }, { "bad", C.bad } }
+        { "good", C.good }, { "bad", C.bad } }
     for _, q in ipairs({ 0, 3, 4 }) do
         words[#words + 1] = { "item quality " .. q, { Theme.QualityColor(q) } }
     end
@@ -465,32 +465,29 @@ suite.check("a gold edge under the mouse", gem.ring._vertex[4] == 1 and Near(gem
 gem:GetScript("OnLeave")(gem)
 suite.check("and none after", gem.ring._vertex[4] == 0)
 
--- A glow round a thin line is as faint as the mockups' blurred shadow: a
--- 3 pixel line blurred by 5 pixels peaks near a quarter of the color.
-local holder = CreateFrame("Frame", nil, UIParent)
-local thin = holder:CreateTexture()
-local glow = Glass.LineGlow(holder, thin, "accent", 5, "ARTWORK", 0, 3)
-suite.near("a thin line's glow is faint", glow[1]._vertex[4], 3 / (5 * math.sqrt(2 * math.pi)), 0.001)
-local thick = Glass.LineGlow(holder, thin, "accent", 5, "ARTWORK", 0, 40)
-suite.near("a wide line's glow tops out at the color", thick[1]._vertex[4], 1, 0.001)
+-- A scroll bar's middle is drawn in its color, as its round ends are.
+do
+    local bar = Glass.RoundRect(CreateFrame("Frame", nil, UIParent), 4, "scrollTrack")
+    bar:SetColor("scrollThumbHover")
+    local want, wrong = C.scrollThumbHover, 0
+    for i, tex in ipairs(bar) do
+        local got = i <= 4 and tex._vertex or tex._color
+        for n = 1, 4 do if not Near(got[n], want[n] or 1) then wrong = wrong + 1 end end
+    end
+    suite.check("a scroll bar is one color from end to end", #bar == 7 and wrong == 0, wrong)
+end
 
 -- Every word on the glass has the five addons' word shadow: 0.6, a little
 -- firmer (0.7) under gold words, one pixel down and right.
 do
     local parent = CreateFrame("Frame", nil, UIParent)
-    parent.CreateFontString = function()
-        local fs = env.Stub and env.Stub() or CreateFrame("Frame")
-        fs.SetShadowColor = function(self, r, g, b, a) self._shadow = { r, g, b, a } end
-        fs.SetShadowOffset = function(self, x, y) self._offset = { x, y } end
-        return fs
-    end
     local words = Glass.Text(parent, nil, "muted")
-    suite.check("a word has a soft shadow down and right", words._shadow and words._shadow[4] == 0.6
-        and words._offset[1] == 1 and words._offset[2] == -1)
+    suite.check("a word has a soft shadow down and right", words._shadowColor and words._shadowColor[4] == 0.6
+        and words._shadow[1] == 1 and words._shadow[2] == -1)
     local plain = Glass.Text(parent)
-    suite.check("words with no color named have it too", plain._shadow and plain._shadow[4] == 0.6)
+    suite.check("words with no color named have it too", plain._shadowColor and plain._shadowColor[4] == 0.6)
     local gold = Glass.Text(parent, nil, "accent")
-    suite.check("gold words have a firmer one", gold._shadow and gold._shadow[4] == 0.7)
+    suite.check("gold words have a firmer one", gold._shadowColor and gold._shadowColor[4] == 0.7)
     suite.check("the five addons' strengths", C.wordShadow[4] == 0.6 and C.wordShadowGold[4] == 0.7)
 end
 

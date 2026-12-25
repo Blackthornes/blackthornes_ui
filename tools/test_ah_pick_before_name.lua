@@ -1,10 +1,6 @@
 -- A list's Search for a material whose item key info the game has not
--- loaded yet: the row comes with no name, so FillName leaves
--- row.commodity nil. autoPick opens it at once, AuctionBuying:Load takes
--- it as a non-commodity, and the game's answer
--- (COMMODITY_SEARCH_RESULTS_UPDATED) is ignored by OnCommodities. When the
--- name arrives the row turns commodity, but the prices were thrown away:
--- the pane stays empty and Buy Now stays dead.
+-- loaded yet: the row comes with no name, so FillName leaves row.commodity
+-- nil. When the name arrives its prices are asked for, and Buy Now works.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")

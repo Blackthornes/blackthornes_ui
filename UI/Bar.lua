@@ -85,10 +85,7 @@ local function Grain(frame)
         tex:SetTexture(MEDIA .. "grain", "REPEAT", "REPEAT")
         tex:SetVertexColor(r, g, b, a)
     end
-    local maker = rawget(_G, "CreateColor")
-    if type(maker) == "function" then
-        pcall(fade.SetGradient, fade, "HORIZONTAL", maker(r, g, b, a), maker(r, g, b, 0))
-    end
+    fade:SetGradient("HORIZONTAL", CreateColor(r, g, b, a), CreateColor(r, g, b, 0))
     local function Layout()
         local px = Glass.Pixel(frame)
         local unit = px * 128
@@ -153,7 +150,7 @@ function Bar:Build()
     self.base = { base, fadeBase }
 
     -- The emblem at the left end, the readouts' strip right of it.
-    local emblem = Glass.Emblem(frame, Z.emblemCell)
+    local emblem = Glass.Emblem(frame)
     emblem:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
     self.emblem = emblem
     local strip = CreateFrame("Frame", nil, frame)
@@ -178,19 +175,17 @@ function Bar.Unlocked()
     return (db and db.bar and db.bar.unlocked == true) and true or false
 end
 
-local function ScreenSize()
+local function ScreenWidth()
     local parent = Parent()
     if not parent then return nil end
-    local okW, width = pcall(parent.GetWidth, parent)
-    local okH, height = pcall(parent.GetHeight, parent)
-    if okW and okH and type(width) == "number" and type(height) == "number" then return width, height end
-    return nil
+    local ok, width = pcall(parent.GetWidth, parent)
+    return ok and type(width) == "number" and width or nil
 end
 
 -- A length the screen holds: no shorter than MIN_WIDTH, no longer than the
 -- screen from `left`.
 local function Length(width, left)
-    local screenW = ScreenSize()
+    local screenW = ScreenWidth()
     width = tonumber(width) or Bar.MIN_WIDTH
     if screenW then width = math.min(width, screenW - math.max(0, tonumber(left) or 0)) end
     return math.max(Bar.MIN_WIDTH, width)
@@ -225,8 +220,8 @@ function Bar:Fit()
         return
     end
     self.atSpot = false
-    local ok, width = pcall(parent.GetWidth, parent)
-    if not ok or type(width) ~= "number" then return end
+    local width = ScreenWidth()
+    if not width then return end
     local left, right = TopEdge.FreeStretch(width, TopEdge.Blockers(Z.bar + 4), TopEdge.GAP, TopEdge.MIN_WIDTH)
     self.room = left ~= nil
     if left and (left ~= self.left or right ~= self.right) then
@@ -270,15 +265,17 @@ end
 -- Unlock Bar
 --------------------------------------------------------------------------------
 
-local function ShowTip(owner, text)
+--- Shows `text` in the game's tooltip under the bar, or over it when the
+--- player left it low on the screen; or at `anchor`.
+function Bar.ShowTip(owner, text, anchor)
     local tip = rawget(_G, "GameTooltip")
     if not tip then return end
-    tip:SetOwner(owner, Bar.TipAnchor())
+    tip:SetOwner(owner, anchor or Bar.TipAnchor())
     tip:SetText(text)
     tip:Show()
 end
 
-local function HideTip(owner)
+function Bar.HideTip(owner)
     local tip = rawget(_G, "GameTooltip")
     if tip and tip:IsOwned(owner) then tip:Hide() end
 end
@@ -348,8 +345,8 @@ function Bar:BuildMover()
 
     local lock = Glass.Gem(mover, "lock", function() Bar:SetUnlocked(false) end)
     lock:SetPoint("RIGHT", mover, "RIGHT", -Z.lockGemRight, 0)
-    lock:HookScript("OnEnter", function(gem) ShowTip(gem, L["Click to lock it in place."]) end)
-    lock:HookScript("OnLeave", function(gem) HideTip(gem) end)
+    lock:HookScript("OnEnter", function(gem) Bar.ShowTip(gem, L["Click to lock it in place."]) end)
+    lock:HookScript("OnLeave", function(gem) Bar.HideTip(gem) end)
     self.lock = lock
 
     local grip = CreateFrame("Button", nil, mover)
@@ -369,11 +366,11 @@ function Bar:BuildMover()
     end
     grip:SetScript("OnEnter", function(button)
         Ribs("accentHi")
-        ShowTip(button, L["Drag to make it longer or shorter."])
+        Bar.ShowTip(button, L["Drag to make it longer or shorter."])
     end)
     grip:SetScript("OnLeave", function(button)
         if not Bar.sizing then Ribs("accent") end
-        HideTip(button)
+        Bar.HideTip(button)
     end)
     grip:SetScript("OnMouseDown", function(_, button)
         if button == nil or button == "LeftButton" then Bar:StartSizing() end
@@ -383,7 +380,6 @@ function Bar:BuildMover()
         if not button:IsMouseOver() then Ribs("accent") end
     end)
     grip:SetScript("OnHide", function() Bar:StopSizing() end)
-    grip.Ribs = Ribs
     self.grip = grip
     return mover
 end
@@ -444,8 +440,6 @@ end
 function Bar:StartDrag()
     local frame = self.frame
     if not (frame and Bar.Unlocked()) or self.sizing then return end
-    pcall(frame.SetMovable, frame, true)
-    pcall(frame.SetClampedToScreen, frame, true)
     self.dragging = pcall(frame.StartMoving, frame)
 end
 

@@ -38,7 +38,6 @@ local DROPPED_BACKOFF = 10
 -- A request nobody could send by now is stale.
 local DEFAULT_EXPIRY = 20
 
-AHQueue.MIN_SPACING = MIN_SPACING
 AHQueue.PRIORITY = { urgent = 10, normal = 50, scan = 90 }
 local URGENT_LIMIT = AHQueue.PRIORITY.urgent
 
@@ -48,10 +47,8 @@ AHQueue.lastSend = -math.huge
 AHQueue.lastListing = -math.huge
 AHQueue.standDownUntil = 0
 AHQueue.backoffUntil = 0
-AHQueue.sent = 0
-AHQueue.dropped = 0
 
-local function Now() return ns.Now() end
+local Now = ns.Now
 
 --- Does the game say it is ready for another throttled message?
 function AHQueue:ClientReady()
@@ -167,18 +164,12 @@ function AHQueue:Flush()
     end
 end
 
-function AHQueue:GetPendingCount()
-    return #self.queue
-end
-
 --- Looks at the queue now, and again shortly while anything waits.
 function AHQueue:StartDraining()
     self:Drain()
     if #self.queue == 0 or self.waiting then return end
-    local timer = rawget(_G, "C_Timer")
-    if type(timer) ~= "table" or type(timer.After) ~= "function" then return end
     self.waiting = true
-    timer.After(DRAIN_INTERVAL, function()
+    C_Timer.After(DRAIN_INTERVAL, function()
         AHQueue.waiting = false
         AHQueue:StartDraining()
     end)
@@ -208,7 +199,6 @@ function AHQueue:Dispatch(request)
     local now = Now()
     self.lastSend = now
     self.sendTimes[#self.sendTimes + 1] = now
-    self.sent = self.sent + 1
     local ok, result = pcall(request.send)
     if not ok then
         ns.Debug("auction request failed:", request.name, tostring(result))
@@ -222,7 +212,6 @@ function AHQueue:OnLoad()
     ns.RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED", function() AHQueue:Yield(PLAYER_QUIET) end)
     ns.RegisterEvent("AUCTION_CANCELED", function() AHQueue:Yield(PLAYER_QUIET) end)
     ns.RegisterEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function()
-        AHQueue.dropped = AHQueue.dropped + 1
         AHQueue:BackOff(DROPPED_BACKOFF)
     end)
     ns.RegisterEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function()

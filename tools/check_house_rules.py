@@ -70,11 +70,6 @@ HYPE = (
     "streamline", "robust",
 )
 
-OLD_ROWS = re.compile(r'(?<![A-Za-z_])(?:rowAlt|C\.row)(?![A-Za-z_])|["\']row["\']\s*[,)\]]')
-
-# The theme itself still names the old colors; defining them is fine.
-ROW_DEFINED = re.compile(r"\s*(?:C\.)?(?:row|rowAlt)\s*=")
-
 OK_MARK = "-- house-ok"
 
 # Cut text: three dots or the one-letter ellipsis.

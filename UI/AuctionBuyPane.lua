@@ -1,6 +1,5 @@
 --------------------------------------------------------------------------------
--- UI/AuctionBuyPane.lua: the Buy tab's right side (the new look,
--- 2026-12-15: bui-look-ideas 3-ah-buy-nobars), and the Bids tab's, for the
+-- UI/AuctionBuyPane.lua: the Buy tab's right side, and the Bids tab's, for the
 -- item bid on. One pane that moves to the tab in view (Pane:ShowOn); each
 -- tab keeps its own item (AuctionBuying:Use).
 --
@@ -76,11 +75,7 @@ local function PercentEnter(row)
     if not (tip and row.valueEach) then return end
     tip:SetOwner(row, "ANCHOR_RIGHT")
     local words = TS():Words("Auction Value:")
-    if tip.AddDoubleLine then
-        tip:AddDoubleLine(words, Glass.Coins(row.valueEach) or "", 1, 0.82, 0, 1, 1, 1)
-    else
-        tip:AddLine(words .. " " .. (Glass.Coins(row.valueEach) or ""))
-    end
+    tip:AddDoubleLine(words, Glass.Coins(row.valueEach) or "", 1, 0.82, 0, 1, 1, 1)
     tip:Show()
 end
 
@@ -88,16 +83,11 @@ local function PercentLeave(row)
     local tip = rawget(_G, "GameTooltip")
     if tip and row.valueEach then tip:Hide() end
 end
-local function Big(n)
-    local fn = rawget(_G, "BreakUpLargeNumbers")
-    if type(fn) == "function" then
-        local ok, text = pcall(fn, n)
-        if ok then return text end
-    end
-    return tostring(n)
-end
 
-local function TimeLeft(band)
+local Big = Glass.Big
+
+--- The game's words for how long is left, from its band (0 to 3).
+function Pane.TimeLeft(band)
     if type(band) ~= "number" then return "" end
     local words = rawget(_G, "AUCTION_TIME_LEFT" .. (band + 1))
     return type(words) == "string" and words or ""
@@ -117,7 +107,7 @@ local function NewStrip(view)
     strip:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", INNER, -ns.AuctionBuy.SPLIT_FOOT)
     strip:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", 0, -ns.AuctionBuy.SPLIT_FOOT)
     strip:SetHeight(Sell.FOOT_LINE)
-    local line = Sell.HLine(strip)
+    local line = Glass.Etch(strip)
     line:SetPoint("TOPLEFT", strip, "TOPLEFT", 0, 0)
     line:SetPoint("TOPRIGHT", strip, "TOPRIGHT", 0, 0)
     return strip
@@ -153,14 +143,14 @@ local function PlaceList(list, view, warn)
 end
 
 -- Searching, or Nothing found., under the rows as on Sell.
-local function NewNote(list)
+function Pane.NewNote(list)
     local note = Glass.Text(list.body, Z.fontTab, "muted")
     note:SetJustifyH("CENTER")
     note:Hide()
     return note
 end
 
-local function DrawNote(note, list, text)
+function Pane.DrawNote(note, list, text)
     note:SetText(text or "")
     note:SetShown((text or "") ~= "")
     local drop = #list.data * ns.AuctionSell.LISTED_ROW + ns.AuctionSell.NOTE_DROP
@@ -173,14 +163,9 @@ end
 --- the top of `pane`.
 function Pane.NewHead(pane)
     local head = {}
-    local holder = CreateFrame("Frame", nil, pane)
-    holder:SetSize(ICON, ICON)
+    local holder, icon, edge = Glass.ItemIcon(pane, ICON)
     holder:SetPoint("TOPLEFT", pane, "TOPLEFT", ICON_LEFT, -ICON_TOP)
-    local icon = holder:CreateTexture(nil, "ARTWORK")
-    icon:SetPoint("TOPLEFT", holder, "TOPLEFT", Glass.Pixel(holder), -Glass.Pixel(holder))
-    icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -Glass.Pixel(holder), Glass.Pixel(holder))
-    icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    head.holder, head.icon, head.iconEdge = holder, icon, Glass.IconEdges(holder)
+    head.holder, head.icon, head.iconEdge = holder, icon, edge
     local name = Glass.Text(pane, Z.fontItem, "text")
     name:SetPoint("TOPLEFT", pane, "TOPLEFT", NAME_LEFT, -NAME_TOP)
     name:SetJustifyH("LEFT")
@@ -194,8 +179,7 @@ function Pane.FillHead(head, item)
     head.icon:SetTexture(item.icon)
     head.iconEdge:SetQuality(item.quality)
     head.name:SetText(item.name or "")
-    local r, g, b = Theme.QualityColor(item.quality or 1)
-    if r then head.name:SetTextColor(r, g, b) else head.name:SetTextColor(Theme.Unpack("text")) end
+    head.name:SetTextColor(Theme.NameColor(item.quality or 1))
 end
 
 --- The room a head's name has, `taken` of the pane's width used at its
@@ -367,41 +351,26 @@ function Pane:BuildCommodity(pane)
         return false
     end)
     self.prices = list
-    self.pricesNote = NewNote(list)
+    self.pricesNote = Pane.NewNote(list)
 
     local k = Strip()
     local strip = NewStrip(view)
-    self.commodityStrip = strip
 
-    -- Quantity: with Max.
-    local quantity = ns.AuctionSell.Block(strip, L["Quantity:"])
-    local box = Glass.Input(quantity, { numeric = true, width = k.QUANTITY_BOX, height = k.BOX_HEIGHT, size = Z.fontRow })
-    box:SetPoint("LEFT", quantity, "LEFT", 0, 0)
-    box:SetMaxLetters(6)
-    box:SetScript("OnTextChanged", function(self, byPlayer)
-        if byPlayer then
-            Buying:SetQuantity(tonumber(self:GetText()) or 0)
-            Pane.typedQuantity = Buying.quantity
-            Pane:DrawCommodity()
-        end
+    local Sell = ns.AuctionSell
+    self.quantityRow, self.quantityBox, self.maxButton = Sell.NewQuantity(strip, function(count)
+        Buying:SetQuantity(count)
+        Pane.typedQuantity = Buying.quantity
+        Pane:DrawCommodity()
+    end, function()
+        Pane:SetQuantity(Buying:MostFor(tonumber(ns.CallGlobal("GetMoney")) or 0))
     end)
-    box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    local max = Glass.Button(quantity, L["Max"], {
-        width = k.MAX_WIDTH, height = k.MAX_HEIGHT,
-        onClick = function()
-            Pane:SetQuantity(Buying:MostFor(tonumber(ns.CallGlobal("GetMoney")) or 0))
-        end,
-    })
-    max:SetPoint("LEFT", box, "RIGHT", k.MAX_GAP, 0)
-    quantity:SetWidth(k.QUANTITY_BOX + k.MAX_GAP + k.MAX_WIDTH)
-    Place(strip, quantity, k.STRIP_PAD)
-    self.quantityRow, self.quantityBox, self.maxButton = quantity, box, max
+    Place(strip, self.quantityRow, k.STRIP_PAD)
 
     local buy = MainButton(strip, L["Buy Now"], function() Buying:BuyNow() end)
     self.buyButton = buy
 
     -- Total: by Buy Now, large.
-    self.totalRow = ns.AuctionSell.NewTotal(strip, buy)
+    self.totalRow = Sell.NewTotal(strip, buy)
     self.total = self.totalRow.text
 
     -- Tradeskills' warning when a shopping list item costs well over what
@@ -467,7 +436,7 @@ local function FillAuction(row, data)
     FillPercent(row, each, value)
     row.cells.bid:SetText("")
     ns.AuctionSell.CoinsIn(row.bidCoins, row.cells.bid, data.bid or data.minBid, Pane.bidTrim)
-    row.cells.time:SetText(TimeLeft(data.timeLeft))
+    row.cells.time:SetText(Pane.TimeLeft(data.timeLeft))
     row.cells.time:SetTextColor(Theme.Unpack("muted"))
     local words = row.cells.words
     words:SetWordWrap(false)
@@ -503,11 +472,10 @@ function Pane:BuildItem(pane)
     })
     list:SetPicked(function(data) return data.auctionID == Buying.picked end)
     self.auctions = list
-    self.auctionsNote = NewNote(list)
+    self.auctionsNote = Pane.NewNote(list)
 
     local k = Strip()
     local strip = NewStrip(view)
-    self.itemStrip = strip
 
     -- Bid: in gold, silver and copper, then its Bid button.
     local bidRow = ns.AuctionSell.Block(strip, L["Bid:"])
@@ -622,7 +590,7 @@ function Pane:DrawCommodity()
         self.warn:SetShown(words ~= nil)
         PlaceList(self.prices, self.commodity, self.warn)
     end
-    DrawNote(self.pricesNote, self.prices, self:ListNote())
+    Pane.DrawNote(self.pricesNote, self.prices, self:ListNote())
 
     local button = self.buyButton
     local armed = Buying.armed
@@ -640,7 +608,7 @@ function Pane:DrawItem()
     local Trim = ns.AuctionSell.CoinTrim
     self.buyoutTrim, self.bidTrim = Trim(rows, "buyout"), Trim(rows, "bid", "minBid")
     self.auctions:SetData(rows)
-    DrawNote(self.auctionsNote, self.auctions, self:ListNote())
+    Pane.DrawNote(self.auctionsNote, self.auctions, self:ListNote())
     local row = Buying:PickedRow()
     local armed = Buying.armed
     self.bidButton:SetLabel(armed == "bid" and L["Confirm"] or L["Bid"])

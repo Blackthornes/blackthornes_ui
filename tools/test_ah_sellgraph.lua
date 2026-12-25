@@ -21,8 +21,7 @@ local S = ns.Theme.S
 local DAY, HOUR = 86400, 3600
 local NOW = os.time({ year = 2026, month = 12, day = 10, hour = 16, min = 0, sec = 0 })  -- a Thursday
 
-local function Click(button) button:GetScript("OnClick")(button, "LeftButton") end
-local function Text(fs) return env.Plain(fs._text) end
+local Click, Text = env.Click, env.Text
 local function Shown(pool)
     local n = 0
     for _, piece in ipairs(pool) do
@@ -41,19 +40,8 @@ local function Height(region)
     return y
 end
 
--- A falling week: one price an hour from 7 days ago, 400 down to 352, with
--- how many were up each hour.
-local function Week()
-    local points, listed = {}, {}
-    for i = 0, 167 do
-        local t = NOW - 7 * DAY + (i + 1) * HOUR
-        points[#points + 1] = { t = t, p = 400 - math.floor(i * 48 / 167) }
-        listed[#listed + 1] = { t = t, q = 100 + i }
-    end
-    return { kind = "hourly", tracked = true, seconds = 7 * DAY, now = NOW, points = points, listed = listed, prices = #points }
-end
-
 local asked = {}
+local function Week() return tsfake.Week(NOW) end
 local answer = Week
 tsfake.priceWindow = function(itemID, seconds, link)
     asked[#asked + 1] = { itemID = itemID, seconds = seconds, link = link }

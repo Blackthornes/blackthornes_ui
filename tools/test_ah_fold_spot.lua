@@ -20,15 +20,10 @@ local frame = Window.frame
 suite.check("ours is open", frame:IsShown())
 local fold = frame.fold
 local l0, b0, w0, h0 = env.Rect(frame)
-local fl, fb, fw, fh = env.Rect(fold)
-local gemTop = fb + fh
-print(string.format("  open: window top at %.0f, the fold gem's top at %.0f", b0 + h0, gemTop))
 
 fold:GetScript("OnClick")(fold, "LeftButton")
 env.RunTimers(1)
 local l1, b1, w1, h1 = env.Rect(frame)
-local fl1, fb1, fw1, fh1 = env.Rect(fold)
-print(string.format("  folded: window top at %.0f, the fold gem's top at %.0f", b1 + h1, fb1 + fh1))
 suite.check("ours is folded", Window.folded == true)
 suite.check("the folded strip stays where the window's top was", math.abs((b1 + h1) - (b0 + h0)) < 1,
     string.format("the strip and its fold gem jumped %.0f units down, out from under the mouse", (b0 + h0) - (b1 + h1)))

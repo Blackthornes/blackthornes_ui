@@ -9,8 +9,7 @@ local suite = env.NewSuite("ah_bidonly")
 local ns = env.Load(nil, { before = function() fake.Install(env) end })
 local Sell, Selling, Window = ns.AuctionSell, ns.AuctionSelling, ns.AuctionWindow
 
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
+local Key, Click = env.Key, env.Click
 
 fake.Bag(1, 1, 2852, 1)
 fake.Open()

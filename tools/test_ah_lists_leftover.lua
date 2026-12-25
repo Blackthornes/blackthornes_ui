@@ -20,9 +20,7 @@ local ns = env.Load(nil, { before = function()
 end })
 local Lists, Window = ns.AuctionLists, ns.AuctionWindow
 
-local function Text(fs) return env.Plain(fs._text) end
-local function Label(button) return Text(button.label) end
-local function Click(button) button:GetScript("OnClick")(button, "LeftButton") end
+local Click, Text, Label = env.Click, env.Text, env.Label
 
 local long, other = {}, {}
 for i = 1, 60 do long[i], other[i] = { id = 2589 + i, want = 1 }, { id = 5000 + i, want = 1 } end

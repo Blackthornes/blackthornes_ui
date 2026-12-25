@@ -177,24 +177,17 @@ Click(frame.fullWindow)
 suite.check("no tab up: its last tab", UI.activeTab == "queue", UI.activeTab)
 UI:Undock()
 TSTabs.beforeAH = nil
-ts.db.lastTab = "settings"
-UI.activeTab = nil
-TSTabs.atAuction = true
-UI:SelectTab("auctionhouse")
-suite.check("never a tab that opens a window: Profit", UI.activeTab == "profit", UI.activeTab)
-TSTabs.atAuction = false
-ts.db.lastTab = "crafting"
-UI.activeTab = nil
-TSTabs.atAuction = true
-UI:SelectTab("auctionhouse")
-suite.check("never another docked tab", UI.activeTab == "profit", UI.activeTab)
-TSTabs.atAuction = false
-ts.db.lastTab = "stats"
-UI.activeTab = nil
-TSTabs.atAuction = true
-UI:SelectTab("auctionhouse")
-suite.check("a moved tab opens where it went", UI.activeTab == "prices", UI.activeTab)
-TSTabs.atAuction = false
+local function LandsOn(last)
+    ts.db.lastTab = last
+    UI.activeTab = nil
+    TSTabs.atAuction = true
+    UI:SelectTab("auctionhouse")
+    TSTabs.atAuction = false
+    return UI.activeTab
+end
+suite.check("never a tab that opens a window: Profit", LandsOn("settings") == "profit", UI.activeTab)
+suite.check("never another docked tab", LandsOn("crafting") == "profit", UI.activeTab)
+suite.check("a moved tab opens where it went", LandsOn("stats") == "prices", UI.activeTab)
 fake.Close()
 suite.check("and the row is whole again", ahTab:IsShown() and prices.left == start.prices)
 

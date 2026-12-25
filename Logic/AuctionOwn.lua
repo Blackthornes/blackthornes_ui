@@ -28,27 +28,13 @@ Own.state = {}
 Own.stale = { auctions = true, bids = true }
 
 local function Api() return rawget(_G, "C_AuctionHouse") end
-
-local function Call(name, ...)
-    local api = Api()
-    local fn = type(api) == "table" and api[name]
-    if type(fn) ~= "function" then return nil end
-    local ok, a, b = pcall(fn, ...)
-    if ok then return a, b end
-    return nil
-end
+local Call, Priority = ns.AHCall, ns.AHPriority
 
 local function Tell(what)
     if Own.OnChange then
         local ok, err = pcall(Own.OnChange, what)
         if not ok then ns.Debug("own redraw:", tostring(err)) end
     end
-end
-
-local function Priority()
-    local gate = ns.Gate()
-    local p = type(gate.PRIORITY) == "table" and gate.PRIORITY.urgent
-    return p or 10
 end
 
 local function Sorts()
@@ -58,13 +44,6 @@ local function Sorts()
         { sortOrder = order and order.TimeRemaining or 5, reverseSort = false },
         { sortOrder = order and order.Name or 1, reverseSort = false },
     }
-end
-
-local function After(seconds, fn)
-    local timer = rawget(_G, "C_Timer")
-    if type(timer) == "table" and type(timer.After) == "function" then
-        pcall(timer.After, seconds, function() ns.Try(fn) end)
-    end
 end
 
 --- Seconds to wait for an answer before the ask goes out once more.
@@ -92,7 +71,7 @@ function Own:Query(kind, again)
     ns.Gate():Request({
         name = kind == "bids" and "our bids" or "our auctions",
         key = "bui.own." .. kind,
-        priority = Priority(),
+        priority = Priority("urgent"),
         send = function()
             if token ~= Own.token[kind] then return true end
             local api = Api()
@@ -102,7 +81,7 @@ function Own:Query(kind, again)
                 api.QueryOwnedAuctions(Sorts())
             end
             Own.sent[kind] = token
-            After(Own.ANSWER_WAIT, function()
+            ns.After(Own.ANSWER_WAIT, function()
                 if token ~= Own.token[kind] or Own.state[kind] ~= "waiting" then return end
                 if not Own:AskAgain(kind) then Own:OnRows(kind) end
             end)
@@ -300,14 +279,17 @@ function Own:Disarm()
     Tell("armed")
 end
 
+-- Both lists that have come in are read again: a name was loaded.
+local function ReadAgain()
+    for _, kind in ipairs({ "auctions", "bids" }) do
+        if Own.state[kind] == "done" then Own:OnRows(kind) end
+    end
+end
+
 function Own:OnNames(itemID)
     if not (itemID and self.waitingNames and self.waitingNames[itemID]) then return end
     self.waitingNames[itemID] = nil
-    ns.Coalesce("auctionOwn.names", 0.05, function()
-        for _, kind in ipairs({ "auctions", "bids" }) do
-            if Own.state[kind] == "done" then Own:OnRows(kind) end
-        end
-    end)
+    ns.Coalesce("auctionOwn.names", 0.05, ReadAgain)
 end
 
 function Own:Reset()
@@ -342,9 +324,5 @@ function Own:OnLoad()
     end)
     ns.RegisterEvent("ITEM_KEY_ITEM_INFO_RECEIVED", function(_, itemID) Own:OnNames(itemID) end)
     ns.OnAuctionHouseClosed(function() Own:Reset() end)
-    ns.OnItemLoaded("auctionOwn", function()
-        for _, kind in ipairs({ "auctions", "bids" }) do
-            if Own.state[kind] == "done" then Own:OnRows(kind) end
-        end
-    end)
+    ns.OnItemLoaded("auctionOwn", ReadAgain)
 end

@@ -46,18 +46,19 @@ local names = {}
 for _, b in ipairs(blockers) do names[#names + 1] = b.name end
 table.sort(names)
 suite.check("shown frames at the top block", table.concat(names, ",") == "BuffFrame,MinimapCluster", table.concat(names, ","))
-local buff
-for _, b in ipairs(blockers) do if b.name == "BuffFrame" then buff = b end end
+local function Named(name)
+    for _, b in ipairs(TopEdge.Blockers(band)) do
+        if b.name == name then return b end
+    end
+end
+local buff = Named("BuffFrame")
 suite.near("a blocker's left is its left", buff and buff.left, W - 600)
 suite.near("a blocker's right is its right", buff and buff.right, W - 220)
 
 -- A frame drawn at another scale is read in the screen's units.
 local scaled = env.GameFrame("UIWidgetTopCenterContainerFrame", 300, (H - 20) / 2, 100, 10)
 scaled._scale = 2
-local found
-for _, b in ipairs(TopEdge.Blockers(band)) do
-    if b.name == "UIWidgetTopCenterContainerFrame" then found = b end
-end
+local found = Named("UIWidgetTopCenterContainerFrame")
 suite.check("a scaled frame is read", found ~= nil)
 suite.near("a scaled frame's left in screen units", found and found.left, 600)
 suite.near("a scaled frame's right in screen units", found and found.right, 800)
@@ -66,11 +67,6 @@ suite.near("a scaled frame's right in screen units", found and found.right, 800)
 -- unit across. In game it cut the bar off at the screen's middle.
 scaled._scale = 1
 scaled._rect = { W / 2 - 0.5, H - 16, 1, 1 }
-local function Named(name)
-    for _, b in ipairs(TopEdge.Blockers(band)) do
-        if b.name == name then return b end
-    end
-end
 suite.check("an empty widget holder a unit across doesn't block", Named("UIWidgetTopCenterContainerFrame") == nil)
 local l2, r2 = Free(W, TopEdge.Blockers(band), TopEdge.GAP, TopEdge.MIN_WIDTH)
 suite.near("with only the empty holder at the middle, the bar runs to the buffs", r2, W - 600 - TopEdge.GAP)
@@ -82,7 +78,6 @@ scaled.numWidgetsShowing = 1
 suite.check("a widget holder showing a widget blocks", Named("UIWidgetTopCenterContainerFrame") ~= nil)
 scaled.numWidgetsShowing = nil
 suite.check("a widget holder that doesn't say blocks by its size", Named("UIWidgetTopCenterContainerFrame") ~= nil)
-scaled._shown = false
 
 -- The buff frame can be wider than the buffs it shows. When it lists its
 -- buttons, only the shown ones block.
@@ -103,8 +98,6 @@ buffs.auraFrames = { Button(W - 400, true) }
 buffs.auraFrames[1].GetRect = function() error("secret") end
 bb = Named("BuffFrame")
 suite.near("a buff that can't be read: the buff frame's own size", bb and bb.left, W - 1100)
-buffs.auraFrames = nil
-buffs._rect = { W - 600, H - 90, 380, 88 }
 
 -- Nothing here ever touches a game frame.
 for _, name in ipairs({ "MinimapCluster", "BuffFrame", "PlayerFrame", "TargetFrame", "DebuffFrame", "UIWidgetTopCenterContainerFrame" }) do

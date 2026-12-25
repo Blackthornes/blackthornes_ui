@@ -47,16 +47,11 @@ end
 
 local ns = env.Load(nil, { before = Fakes })
 local Readouts = ns.Readouts
-local function Text(key)
-    local w = Readouts.widgets[key]
-    if not (w and w:IsVisible()) then return nil end
-    return env.Plain(w.text._text)
-end
+local function Text(key) return env.ReadoutText(Readouts, key) end
 local function Refresh() Readouts:RefreshAll() end
 local function Click(key)
     calls = {}
-    local w = Readouts.widgets[key]
-    w:GetScript("OnClick")(w, "LeftButton")
+    env.Click(Readouts.widgets[key])
     return table.concat(calls, ", ")
 end
 

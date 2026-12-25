@@ -93,7 +93,7 @@ end
 Search.TakeClaim({ items = { 2840, 2589 } })
 env.RunTimers(25)
 ListSearch()
-suite.check("sent 25 seconds after the click, it is still ours", Search:IsOurs() and Search:State() == "waiting")
+suite.check("sent 25 seconds after the click, it is still ours", Search.ours and Search:State() == "waiting")
 fake.browse = { Row(2840), Row(2589) }
 env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
@@ -103,6 +103,6 @@ suite.check("its answer fills our list, and so does a second one", Search:State(
 Search.TakeClaim({ items = { 2840, 2589 } })
 env.RunTimers(40)
 ListSearch()
-suite.check("kept too long, the same search is not taken", not Search:IsOurs())
+suite.check("kept too long, the same search is not taken", not Search.ours)
 
 suite.done()

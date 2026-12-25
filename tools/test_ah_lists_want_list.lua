@@ -1,10 +1,6 @@
 -- The Want box on your own lists. A list's rows are a few frames handed
 -- other items as the list scrolls or another list is picked. A Want box
--- being typed in keeps its number and the keyboard, but its row now holds
--- another item, and Enter saves the number on that one. Tradeskills' own
--- list fixed this (UI/ShoppingListsView.lua, row.wantFor: "a scroll can
--- hand the row another item while the box has focus"); ours has no such
--- guard.
+-- being typed in keeps its number only for the item it was typed for.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")
@@ -52,7 +48,6 @@ Lists.items:Scroll(3)
 suite.check("the list scrolled: the row holds another item", Lists.items.rows[1].data.itemID == 5004)
 Enter(box)
 local call = tsfake.Called("SetWant")
-print("   scrolled: 40 typed for item 5001 was saved on item " .. tostring(call and call[3]))
 local scrolledWrong = call ~= nil and call[3] ~= 5001
 
 --------------------------------------------------------------------------------
@@ -69,8 +64,6 @@ Click(Lists.picker.rows[3])
 suite.check("Tailoring shows", Lists.items.rows[1].data.itemID == 2589)
 Enter(box)
 call = tsfake.Called("SetWant")
-print("   other list: 55 typed for Smithing's item 5001 was saved on list " .. tostring(call and call[2])
-    .. ", item " .. tostring(call and call[3]))
 suite.check("a number typed for one item is never saved on another list's item",
     call == nil or (call[2] == 1 and call[3] == 5001),
     "list " .. tostring(call and call[2]) .. " item " .. tostring(call and call[3]) .. " want " .. tostring(call and call[4]))

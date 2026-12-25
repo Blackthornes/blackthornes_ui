@@ -10,8 +10,7 @@
 --
 -- On Sell, with an item picked in our form and Post lit, a turn posts it as
 -- Post does, with the form's amount, price and duration (the owner picked
--- it, 2026-12-11: a turn with Red Wolf Meat picked only said nothing was
--- worth listing). With nothing picked a turn lists the next stack. A notch
+-- it, 2026-12-11). With nothing picked a turn lists the next stack. A notch
 -- right after our listing, or while it is on its way, does nothing, so a
 -- flick posts once and never lists a stack of something else. A price
 -- Post asks about is never listed by a turn.
@@ -53,11 +52,6 @@ local function Window() return ns.AuctionWindow end
 local function InFight()
     local fight = rawget(_G, "InCombatLockdown")
     return type(fight) == "function" and fight() == true
-end
-
-local function Now()
-    local clock = rawget(_G, "GetTime")
-    return type(clock) == "function" and clock() or 0
 end
 
 --- Is our window up and open (not folded)?
@@ -110,7 +104,7 @@ function Wheel:Turn(up)
     if not OURS[job] then return false end
     if job == "buy" and not up then return false end
     local ts = TS()
-    local now = Now()
+    local now = ns.Now()
     if self.lastAt and now - self.lastAt < ts:WheelGap() then return false end
     self.lastAt = now
     if job == "cancel" then
@@ -130,8 +124,7 @@ end
 function Wheel:PostTurn()
     if self:Job() ~= "list" then return false end
     local selling = ns.AuctionSelling
-    if not selling then return false end
-    local now = Now()
+    local now = ns.Now()
     if self.postedAt and now - self.postedAt < TS():WheelGap() then return true end
     if selling:Waiting() then return true end
     if not selling:CanPost() then return false end
@@ -153,12 +146,6 @@ function Wheel:Holds()
         if ok and now ~= mine then return false end
     end
     return true
-end
-
---- Our lists let every turn through while the wheel has a job.
-local function PassLists(on)
-    local Glass = ns.Glass
-    if Glass and Glass.PassWheels then Glass.PassWheels(on) end
 end
 
 --- The drawer stands on Sell under our open Sell tab, else on its Buy view,
@@ -196,7 +183,8 @@ function Wheel:Update()
     if ts and ts.WheelFirst then ns.Try(ts.WheelFirst, ts, PostTurn) end
     self:PlaceDrawer()
     local job = self:Job()
-    PassLists(job ~= nil)
+    -- Our lists let every turn through while the wheel has a job.
+    ns.Glass.PassWheels(job ~= nil)
     local want = OURS[job] == true
     if want == (self.bound == true) and (not want or self:Holds()) then return end
     if InFight() then
@@ -224,7 +212,7 @@ end
 --- Our auction house is put away: the wheel is the player's again, our lists
 --- scroll, and the drawer goes back to the view it had.
 function Wheel:Release()
-    PassLists(false)
+    ns.Glass.PassWheels(false)
     local ts = TS()
     if self.viewBefore and ts then ns.Try(ts.SetDrawerView, ts, self.viewBefore) end
     self.viewBefore = nil
@@ -245,6 +233,4 @@ function Wheel:OnLoad()
     ns.RegisterEvent("UPDATE_BINDINGS", function()
         if WindowOpen() then Wheel:Soon() end
     end)
-    local ts = TS()
-    if ts and ts.WatchConfig then ns.Try(ts.WatchConfig, ts, ConfigChanged) end
 end

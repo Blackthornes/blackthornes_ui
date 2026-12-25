@@ -12,16 +12,12 @@ end })
 local Own, OwnUI, Window = ns.AuctionOwn, ns.AuctionOwnTabs, ns.AuctionWindow
 local Buying, Pane = ns.AuctionBuying, ns.AuctionBuyPane
 
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
+local Key, Click, Text, Wait, Label = env.Key, env.Click, env.Text, env.Wait, env.Label
 -- A click on Confirm, once its half second is over.
 local function Confirm(button)
     env.RunTimers(0.6)
     Click(button)
 end
-local function Wait() env.RunTimers(2.5) end
-local function Text(fs) return env.Plain(fs._text) end
-local function Label(button) return Text(button.label) end
 
 fake.Open()
 suite.check("four tabs in order", Window.order[1].key == "buy" and Window.order[2].key == "sell"

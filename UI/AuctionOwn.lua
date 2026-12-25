@@ -32,7 +32,7 @@ local function Window() return ns.AuctionWindow end
 
 -- Where things sit, in the mockup's pixels from the window's top left (the
 -- foot from its foot), as on Buy.
-local HEADER_LINE, EDGE = S(100), S(6)
+local HEADER_LINE = S(100)
 local LEFT, RIGHT, TOP = S(20), S(1700), S(106) -- the list
 local FOOT_GAP = S(4)           -- between the rows and the foot's line
 local FOOT_BUTTON, FOOT_BUTTON_GAP = S(56), S(14)
@@ -47,28 +47,7 @@ end
 
 OwnUI.tabs = {}
 
-local function Big(n)
-    local fn = rawget(_G, "BreakUpLargeNumbers")
-    if type(fn) == "function" then
-        local ok, text = pcall(fn, n)
-        if ok then return text end
-    end
-    return tostring(n)
-end
-
-local function TimeLeft(band)
-    if type(band) ~= "number" then return "" end
-    local words = rawget(_G, "AUCTION_TIME_LEFT" .. (band + 1))
-    return type(words) == "string" and words or ""
-end
-
--- The game's quality color, poor, rare and epic a lighter shade on the
--- glass (Theme.QualityColor).
-local function QualityColor(quality)
-    local r, g, b = Theme.QualityColor(quality or 1)
-    if r then return r, g, b end
-    return Theme.Unpack("text")
-end
+local Big = Glass.Big
 
 -- Seconds left to sort by: Tradeskills' own count, or where the game's
 -- band starts.
@@ -111,11 +90,6 @@ local function Tip(row, data)
         pcall(tip.SetItemKey, tip, data.itemKey.itemID, data.itemKey.itemLevel, data.itemKey.itemSuffix)
     end
     tip:Show()
-end
-
-local function TipLeave()
-    local tip = rawget(_G, "GameTooltip")
-    if type(tip) == "table" then tip:Hide() end
 end
 
 --------------------------------------------------------------------------------
@@ -161,10 +135,10 @@ local function Fill(row, data, tab)
     row.iconEdge:SetQuality(data.quality)
     local cells = row.cells
     cells.name:SetText(data.name or "")
-    cells.name:SetTextColor(QualityColor(data.quality))
+    cells.name:SetTextColor(Theme.NameColor(data.quality or 1))
     cells.count:SetText(Big(data.count or 1))
     cells.count:SetTextColor(Theme.Unpack("muted"))
-    cells.time:SetText(data.sold and L["Sold"] or data.leftText or TimeLeft(data.timeLeft))
+    cells.time:SetText(data.sold and L["Sold"] or data.leftText or ns.AuctionBuyPane.TimeLeft(data.timeLeft))
     cells.time:SetTextColor(Theme.Unpack(data.sold and "good" or "text"))
     if data.badge then
         cells.mark:SetText(data.badge)
@@ -198,13 +172,11 @@ function OwnUI:Build(kind, page)
     tab.ts = ts ~= nil
 
     -- The lines of Buy: under the tabs, before the right side, over the foot.
-    local top = Glass.Etch(page)
-    top:SetPoint("TOPLEFT", page, "TOPLEFT", EDGE, -HEADER_LINE)
-    top:SetPoint("TOPRIGHT", page, "TOPRIGHT", -EDGE, -HEADER_LINE)
+    Buy.Across(page, HEADER_LINE)
     local split = Glass.Etch(page, true)
     split:SetPoint("TOPLEFT", page, "TOPLEFT", Buy.PANE_LEFT, -HEADER_LINE)
     split:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", Buy.PANE_LEFT, Buy.SPLIT_FOOT)
-    local foot = Sell.HLine(page)
+    local foot = Glass.Etch(page)
     foot:SetPoint("TOPLEFT", page, "BOTTOMLEFT", LEFT, Sell.FOOT_LINE)
     foot:SetPoint("TOPRIGHT", page, "BOTTOMLEFT", RIGHT, Sell.FOOT_LINE)
 
@@ -226,7 +198,7 @@ function OwnUI:Build(kind, page)
             OwnUI:Pick(kind, data)
         end,
         onEnter = Tip,
-        onLeave = TipLeave,
+        onLeave = Glass.TipLeave,
     })
     list:SetPoint("TOPLEFT", page, "TOPLEFT", LEFT, -TOP)
     list:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", RIGHT, Sell.FOOT_LINE + FOOT_GAP)
@@ -265,12 +237,9 @@ function OwnUI:BuildYours(tab, slot)
     listed:SetPoint("BOTTOMRIGHT", slot, "BOTTOMRIGHT", 0, Sell.FOOT_LINE - Buy.SPLIT_FOOT + FOOT_GAP)
     listed:SetPicked(function(data) return data.picked == true end)
     tab.listed = listed
-    local note = Glass.Text(listed.body, Z.fontTab, "muted")
-    note:SetJustifyH("CENTER")
-    note:Hide()
-    tab.note = note
+    tab.note = ns.AuctionBuyPane.NewNote(listed)
 
-    local line = Sell.HLine(slot)
+    local line = Glass.Etch(slot)
     line:SetPoint("TOPLEFT", slot, "BOTTOMLEFT", LEFT, Sell.FOOT_LINE - Buy.SPLIT_FOOT)
     line:SetPoint("TOPRIGHT", slot, "BOTTOMRIGHT", 0, Sell.FOOT_LINE - Buy.SPLIT_FOOT)
     local middle = Sell.MIDDLE - Buy.SPLIT_FOOT
@@ -363,28 +332,13 @@ function OwnUI:DrawYours()
     local note = Buying.state == "waiting" and L["Searching"] or #rows == 0 and L["Nothing found."] or nil
     if not note then rows = OwnUI.Among(picked, rows, Buying:IsCommodity(), Buying:HasMore()) end
     tab.listed:SetData(note and {} or rows)
-    tab.note:SetText(note or "")
-    tab.note:SetShown(note ~= nil)
-    tab.note:ClearAllPoints()
-    tab.note:SetPoint("TOPLEFT", tab.listed.body, "TOPLEFT", 0, -ns.AuctionSell.NOTE_DROP)
-    tab.note:SetPoint("TOPRIGHT", tab.listed.body, "TOPRIGHT", 0, -ns.AuctionSell.NOTE_DROP)
+    Pane.DrawNote(tab.note, tab.listed, note)
 
     local cost = Own:CancelCost(picked.auctionID)
     tab.cost:SetText(cost and Glass.Coins(cost) or "")
     local confirming = Own.armed ~= nil and Own.armed.auctionID == picked.auctionID
     tab.cancel:SetLabel(confirming and L["Confirm"] or L["Cancel"])
     tab.cancel:SetWaiting(confirming and Own:Held())
-end
-
-local function Hover(button, words)
-    button:HookScript("OnEnter", function(self)
-        local tip = rawget(_G, "GameTooltip")
-        if type(tip) ~= "table" then return end
-        tip:SetOwner(self, "ANCHOR_TOP")
-        tip:SetText(words, 1, 1, 1, 1, true)
-        tip:Show()
-    end)
-    button:HookScript("OnLeave", TipLeave)
 end
 
 --- Tradeskills' Check Places and Cancel Next, at the foot's right.
@@ -397,7 +351,7 @@ function OwnUI:BuildTSFoot(tab, page, ts)
         end,
     })
     cancelNext:SetPoint("RIGHT", page, "BOTTOMLEFT", RIGHT, ns.AuctionSell.MIDDLE)
-    Hover(cancelNext, ts:Words("Cancels the auction undercut the most. It comes back in the mail."))
+    Glass.Hover(cancelNext, ts:Words("Cancels the auction undercut the most. It comes back in the mail."))
     tab.cancelNext = cancelNext
     local checkPlaces = Glass.Button(page, ts:Words("Check Places"), {
         height = FOOT_BUTTON,
@@ -407,7 +361,7 @@ function OwnUI:BuildTSFoot(tab, page, ts)
         end,
     })
     checkPlaces:SetPoint("RIGHT", cancelNext, "LEFT", -FOOT_BUTTON_GAP, 0)
-    Hover(checkPlaces, ts:Words("Looks up each of your auctions to see how many sell before yours."))
+    Glass.Hover(checkPlaces, ts:Words("Looks up each of your auctions to see how many sell before yours."))
     tab.checkPlaces = checkPlaces
 end
 
@@ -612,7 +566,7 @@ function OwnUI:Show(kind)
 end
 
 function OwnUI:Hide(kind)
-    TipLeave()
+    Glass.TipLeave()
     Own:Disarm()
     if kind == "bids" then ns.AuctionBuyPane:Leave() end
 end

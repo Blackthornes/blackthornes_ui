@@ -8,8 +8,7 @@ local suite = env.NewSuite("sell_search_silent")
 
 local ns = env.Load(nil, { before = function() fake.Install(env) end })
 local Sell, Selling, Window = ns.AuctionSell, ns.AuctionSelling, ns.AuctionWindow
-local function Click(button) button:GetScript("OnClick")(button, "LeftButton") end
-local function Text(fs) return env.Plain(fs._text) end
+local Click, Text = env.Click, env.Text
 
 fake.Bag(0, 1, 2840, 20)
 fake.Open()

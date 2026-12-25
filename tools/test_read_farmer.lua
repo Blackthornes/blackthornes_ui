@@ -33,11 +33,7 @@ local ns = env.Load(nil, { before = function() _G.BlackthornesFarmer = FakeFarme
 local Readouts, Farmer = ns.Readouts, ns.Read.Farmer
 suite.check("Farmer's read file loads", type(Farmer) == "table")
 
-local function Text(key)
-    local w = Readouts.widgets[key]
-    if not (w and w:IsVisible()) then return nil end
-    return env.Plain(w.text._text)
-end
+local function Text(key) return env.ReadoutText(Readouts, key) end
 
 suite.check("Farmer is there", Farmer:Present())
 suite.check("gold an hour", Text("farmer.hour") == "19g 30s an hour", Text("farmer.hour"))
@@ -63,9 +59,6 @@ env.Fire("LOOT_CLOSED")
 env.RunTimers(1)
 suite.check("no rate yet: it says Kills & Loot, still first", Text("farmer.hour") == "Kills & Loot", Text("farmer.hour"))
 local list = Readouts.list
-local firstFarmer
-for _, def in ipairs(list) do if def.group == "farmer" then firstFarmer = def.key; break end end
-suite.check("Kills & Loot comes before the level readout", firstFarmer == "farmer.hour", firstFarmer)
 local order = {}
 for _, def in ipairs(list) do if def.group == "farmer" then order[#order + 1] = def.key end end
 suite.check("Farmer's order: Kills & Loot, Rankings, then the level", table.concat(order, ",") == "farmer.hour,farmer.ranks,farmer.level", table.concat(order, ","))
@@ -99,8 +92,7 @@ suite.check("twelve minutes to level", Text("farmer.level") == "Level 25 in 12m"
 -- Clicks open what Farmer opens today.
 local function Click(key)
     calls = {}
-    local w = Readouts.widgets[key]
-    w:GetScript("OnClick")(w, "LeftButton")
+    env.Click(Readouts.widgets[key])
     return table.concat(calls, ", ")
 end
 suite.check("gold an hour hides Kills & Loot when it's up", Click("farmer.hour") == "tracker false", table.concat(calls, ", "))
@@ -135,22 +127,17 @@ suite.check("gold an hour stays", Text("farmer.hour") ~= nil)
 
 -- No Farmer: no Farmer group at all, and it shows once Farmer is there.
 local ns2 = env.Load()
-local R2 = ns2.Readouts
-local function Text2(key)
-    local w = R2.widgets[key]
-    if not (w and w:IsVisible()) then return nil end
-    return env.Plain(w.text._text)
-end
+Readouts = ns2.Readouts
 suite.check("no Farmer: not there", not ns2.Read.Farmer:Present())
-suite.check("no Farmer: no readouts", Text2("farmer.hour") == nil and Text2("farmer.level") == nil)
+suite.check("no Farmer: no readouts", Text("farmer.hour") == nil and Text("farmer.level") == nil)
 local lines = 0
-for _, line in ipairs(R2.dividers) do if line:IsVisible() then lines = lines + 1 end end
+for _, line in ipairs(Readouts.dividers) do if line:IsVisible() then lines = lines + 1 end end
 suite.check("no Farmer: no group line", lines == 0, lines)
 suite.check("no Farmer: no windows", #ns2.Read.Farmer:Windows() == 0)
 perHour, summary = 193000, { level = 24, cap = 60, toLevel = 3840 }
 _G.BlackthornesFarmer = FakeFarmer()
 env.Fire("LOOT_CLOSED")
 env.RunTimers(1)
-suite.check("Farmer later: shown on the next loot", Text2("farmer.hour") == "19g 30s an hour", Text2("farmer.hour"))
+suite.check("Farmer later: shown on the next loot", Text("farmer.hour") == "19g 30s an hour", Text("farmer.hour"))
 
 suite.done()

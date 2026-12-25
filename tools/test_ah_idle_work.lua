@@ -24,7 +24,6 @@ local status = nil
 local ns = env.Load(nil, { before = function()
     fake.Install(env)
     local ts = tsfake.New()
-    ts.L.Format = function(key, ...) return string.format(key, ...) end
     ts.Util = { Comma = function(n) return tostring(n) end }
     function scanner:GetScanStatus() return status end
     function scanner:StartFullScan() self.isScanning = true end
@@ -39,12 +38,7 @@ local ns = env.Load(nil, { before = function()
         IsOn = function() return true end,
         Left = function(lines)
             totals = totals + 1
-            local total, count = 0, 0
-            for _, line in ipairs(lines) do
-                count = count + 1
-                total = total + (line.postTotal or 0)
-            end
-            return total, count
+            return tsfake.SaleLeft(lines)
         end,
         Confirming = function() return false end,
     }

@@ -12,7 +12,6 @@ local away = {}
 local jobsRead = 0
 local salesTab
 local ns = env.Load(nil, { before = function()
-    _G.UnitGUID = function(unit) return unit == "player" and "Player-1-0001" or nil end
     _G.BlackthornesEquipment = {
         L = Words(),
         UI = { ReadBags = function() return { [1] = { { where = "bags" } } } end },

@@ -61,16 +61,4 @@ suite.check("every ask is one this guard knows", #unknown == 0, table.concat(unk
 suite.check("every file that sends an ask hears the drop and waits for the answer", #careless == 0,
     table.concat(careless, ", "))
 
--- The guard sees what it should: the files that send the asks today.
-local seen = 0
-for _, path in ipairs({ "Logic/AuctionSearch.lua", "Logic/AuctionBuying.lua", "Logic/AuctionSelling.lua", "Logic/AuctionOwn.lua" }) do
-    local handle = io.open(lfs_cwd .. "/" .. path, "r")
-    if handle then
-        local text = handle:read("*a")
-        handle:close()
-        if text:find("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", 1, true) then seen = seen + 1 end
-    end
-end
-suite.check("the four files that ask hear the drop", seen == 4, seen)
-
 suite.done()

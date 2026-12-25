@@ -2,8 +2,6 @@
 -- mockups' 4K pixels at the owner's UI scale (the smallest, where UIParent is
 -- 2133 x 1200). With the game's default UI scale UIParent is 768 tall
 -- whatever the screen, so 1365 wide on any 16:9 screen (1080p, 1440p, 4K).
--- There the window is wider than the screen: its right end, with the close
--- gem, the fold gem and Scan, is off the screen. Nothing scales it to fit.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")

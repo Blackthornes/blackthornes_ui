@@ -9,9 +9,7 @@ local suite = env.NewSuite("ah_reopen")
 local ns = env.Load(nil, { before = function() fake.Install(env) end })
 local Buy, Pane, Buying, Window = ns.AuctionBuy, ns.AuctionBuyPane, ns.AuctionBuying, ns.AuctionWindow
 
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
-local function Wait() env.RunTimers(2.5) end
+local Key, Click, Wait = env.Key, env.Click, env.Wait
 
 local function PickCopper()
     Buy:Search()

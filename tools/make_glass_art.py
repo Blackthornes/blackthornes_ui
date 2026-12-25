@@ -11,14 +11,13 @@ in power-of-two sizes. No outside library is needed: each pixel is sampled
 What each one is for (see UI/Glass.lua):
 
 - corner_fill: a quarter disc, the rounded corner of a panel's body.
-- corner_edge10, corner_edge7: the 1-pixel edge round a corner, for corners
-  of 10 and 7 screen pixels (at 4K).
+- corner_edge10: the 1-pixel edge round a corner of 10 screen pixels (at
+  4K). Nothing here draws it now, but the five addons' glass look reads it
+  by path, so it stays.
 - shadow_corner: the corner of a blurred box, reaching two blur widths out
   from the box edge and two in. Parts of it make the soft shadow under a
   panel and the glow round a gold button, at any blur size.
-- bump_v, bump: a soft bump across a strip and a round one, for the glow
-  under a thin gold line and its ends.
-- disc, ring, gem_shade, gem_shine, gem_light: round gems (close, fold) and
+- disc, ring, gem_shine, gem_light: round gems (close, fold) and
   the switch knob; gem_shine is the light inside a gem's top, gem_light the
   light in its body, over a disc in the rim's color.
 - close_x: the bold X on the close gem and on the small buttons that take a
@@ -66,14 +65,6 @@ GEM_HALF = 1.5
 GEM_LEG = 3.25
 
 
-def gem_capsule(u, v, ax, ay, bx, by, half=GEM_HALF):
-    """Within `half` of the segment a-b: a stroke with round ends."""
-    dx, dy = bx - ax, by - ay
-    length = dx * dx + dy * dy
-    t = 0.0 if length == 0 else max(0.0, min(1.0, ((u - ax) * dx + (v - ay) * dy) / length))
-    return math.hypot(u - (ax + t * dx), v - (ay + t * dy)) <= half
-
-
 def gem_rounded(u, v, x0, y0, x1, y1, r):
     """Inside a box with its corners rounded by r."""
     if not (x0 <= u <= x1 and y0 <= v <= y1):
@@ -85,30 +76,22 @@ def gem_rounded(u, v, x0, y0, x1, y1, r):
 
 def mark_fold(u, v):
     """The fold gem's bar, about as wide as the lock's body."""
-    return gem_capsule(u, v, 6.75, 12, 17.25, 12)
+    return stroke_segment(u, v, 6.75, 12, 17.25, 12, GEM_HALF)
 
 
-def mark_lock(shut):
-    """One body for both, with a small keyhole cut clear. The shackle is an
-    arch on two legs: down into the body when shut; lifted when open, its
-    top as far in from the gem's edge as the other marks', its right leg
-    ending in a round end three squares over the body."""
-    top = 9.0 if shut else 6.5
-    left, right = 12 - GEM_LEG, 12 + GEM_LEG
-
-    def cover(u, v):
-        if gem_rounded(u, v, 6.5, 12.5, 17.5, 19.75, 1.75):
-            if math.hypot(u - 12, v - 15.5) <= 1.15 or gem_rounded(u, v, 11.45, 15.5, 12.55, 17.8, 0.3):
-                return False
-            return True
-        if v <= top and abs(math.hypot(u - 12, v - top) - GEM_LEG) <= GEM_HALF:
-            return True
-        if abs(u - left) <= GEM_HALF and top <= v <= 13.5:
-            return True
-        if shut:
-            return abs(u - right) <= GEM_HALF and top <= v <= 13.5
-        return (abs(u - right) <= GEM_HALF and top <= v <= 8.0) or math.hypot(u - right, v - 8.0) <= GEM_HALF
-    return cover
+def mark_lock_open(u, v):
+    """The open lock: a body with a small keyhole cut clear, and a shackle, an
+    arch on two legs, lifted: its top as far in from the gem's edge as the
+    other marks', its right leg ending in a round end three squares over the
+    body."""
+    left, right, top = 12 - GEM_LEG, 12 + GEM_LEG, 6.5
+    if gem_rounded(u, v, 6.5, 12.5, 17.5, 19.75, 1.75):
+        return not (math.hypot(u - 12, v - 15.5) <= 1.15 or gem_rounded(u, v, 11.45, 15.5, 12.55, 17.8, 0.3))
+    if v <= top and abs(math.hypot(u - 12, v - top) - GEM_LEG) <= GEM_HALF:
+        return True
+    if abs(u - left) <= GEM_HALF and top <= v <= 13.5:
+        return True
+    return (abs(u - right) <= GEM_HALF and top <= v <= 8.0) or math.hypot(u - right, v - 8.0) <= GEM_HALF
 
 
 def gem_mark(cover, size=64):
@@ -182,6 +165,24 @@ def stroke_segment(x, y, ax, ay, bx, by, half):
     return 1.0 if (x - cx) ** 2 + (y - cy) ** 2 <= half * half else 0.0
 
 
+def letter_b(x, y, left, bowls, half, steps):
+    """1 inside a B: a stem at `left`, then for each bowl (top, bottom, reach)
+    two bars and an arc of `steps` pieces."""
+    hit = stroke_segment(x, y, left, bowls[0][0], left, bowls[-1][1], half)
+    for a, b, reach in bowls:
+        radius = (b - a) / 2.0
+        cx, cy = left + reach, (a + b) / 2.0
+        hit = max(hit, stroke_segment(x, y, left, a, cx, a, half))
+        hit = max(hit, stroke_segment(x, y, left, b, cx, b, half))
+        for i in range(steps):
+            a1 = -math.pi / 2 + i * math.pi / steps
+            a2 = a1 + math.pi / steps
+            hit = max(hit, stroke_segment(
+                x, y, cx + radius * math.cos(a1), cy + radius * math.sin(a1),
+                cx + radius * math.cos(a2), cy + radius * math.sin(a2), half))
+    return hit
+
+
 def inside_polygon(x, y, points):
     inside = False
     j = len(points) - 1
@@ -212,27 +213,14 @@ def make_all():
         return 1.0 if (32 - x) ** 2 + (32 - y) ** 2 <= 32 * 32 else 0.0
     art["corner_fill"] = (32, 32, render(32, 32, corner_fill))
 
-    # One screen pixel wide when the corner draws `px` pixels across.
-    def corner_edge(px):
-        width = 32.0 / px
-
-        def cover(x, y):
-            d = math.hypot(32 - x, 32 - y)
-            return 1.0 if 32 - width <= d <= 32 else 0.0
-        return cover
-    art["corner_edge10"] = (32, 32, render(32, 32, corner_edge(10)))
-    art["corner_edge7"] = (32, 32, render(32, 32, corner_edge(7)))
+    # One screen pixel wide when the corner draws 10 pixels across.
+    def corner_edge(x, y):
+        return 1.0 if 32 - 3.2 <= math.hypot(32 - x, 32 - y) <= 32 else 0.0
+    art["corner_edge10"] = (32, 32, render(32, 32, corner_edge))
 
     # Blurred box pieces. The corner's outside is its top left.
     art["shadow_corner"] = (64, 64, render(
         64, 64, lambda x, y: shadow_g(x / 64) * shadow_g(y / 64)))
-
-    # A soft bump across a strip, and a round one, for glows under thin
-    # gold lines (a picked tab, the XP line) and their ends.
-    def bump(u):
-        return math.exp(-((u - 0.5) * 2 * REACH) ** 2 / 2)
-    art["bump_v"] = (8, 64, render(8, 64, lambda x, y: bump(y / 64)))
-    art["bump"] = (64, 64, render(64, 64, lambda x, y: bump(x / 64) * bump(y / 64)))
 
     # Round gems, 64 across. The ring is one screen pixel at 40 pixels.
     art["disc"] = (64, 64, render(64, 64, lambda x, y: 1.0 if math.hypot(x - 32, y - 32) <= 32 else 0.0))
@@ -240,11 +228,6 @@ def make_all():
     art["ring"] = (64, 64, render(
         64, 64, lambda x, y: 1.0 if 32 - ring_width <= math.hypot(x - 32, y - 32) <= 32 else 0.0))
 
-    # A disc lit from its upper left, white to half grey, tinted in code.
-    def shade(x, y):
-        d = math.hypot(x - 0.40 * 64, y - 0.35 * 64) / (0.75 * 64)
-        v = 1.0 - 0.5 * min(1.0, d)
-        return (v, v, v)
     # The light inside a gem's top: the disc less the disc two pixels lower
     # (at 40 across), as the mockups' inset light.
     drop = 2 * 64 / 40.0
@@ -259,9 +242,6 @@ def make_all():
     art["gem_light"] = (64, 64, render(64, 64, lambda x, y: (
         1.0 - min(1.0, math.hypot(x - light_x, y - light_y) / light_reach))
         if math.hypot(x - 32, y - 32) <= 32 else 0.0))
-
-    art["gem_shade"] = (64, 64, render(
-        64, 64, lambda x, y: 1.0 if math.hypot(x - 32, y - 32) <= 32 else 0.0, shade))
 
     art["cross"] = (32, 32, render(32, 32, lambda x, y: max(
         stroke_segment(x, y, 9, 9, 23, 23, 1.6), stroke_segment(x, y, 23, 9, 9, 23, 1.6))))
@@ -303,21 +283,8 @@ def make_all():
         h = 13 * scale
         top, bottom = 32 - h / 2, 32 + h / 2
         mid = top + h * 0.47
-        half = 1.45 * scale
-        left = 32 - 4.4 * scale
-        hit = stroke_segment(x, y, left, top, left, bottom, half)
-        for a, b, reach in ((top, mid, 3.6 * scale), (mid, bottom, 4.2 * scale)):
-            radius = (b - a) / 2.0
-            cx, cy = left + reach, (a + b) / 2.0
-            hit = max(hit, stroke_segment(x, y, left, a, cx, a, half))
-            hit = max(hit, stroke_segment(x, y, left, b, cx, b, half))
-            for i in range(16):
-                a1 = -math.pi / 2 + i * math.pi / 16
-                a2 = a1 + math.pi / 16
-                hit = max(hit, stroke_segment(
-                    x, y, cx + radius * math.cos(a1), cy + radius * math.sin(a1),
-                    cx + radius * math.cos(a2), cy + radius * math.sin(a2), half))
-        return hit
+        return letter_b(x, y, 32 - 4.4 * scale,
+                        ((top, mid, 3.6 * scale), (mid, bottom, 4.2 * scale)), 1.45 * scale, 16)
     art["emblem_b"] = (64, 64, render(64, 64, bold_b))
 
     # Coins for money in words, as the mockups draw them: a disc lit from
@@ -346,27 +313,12 @@ def make_all():
     art["coin_copper"] = coin((255, 214, 171), (207, 112, 52), (122, 58, 18))
 
     # The addon list's icon: the diamond, dark inside, gold ring, gold B.
-    def b_mark(x, y):
-        hit = stroke_segment(x, y, 27, 21, 27, 43, 1.9)
-        for top, bottom in ((21, 32), (32, 43)):
-            mid = (top + bottom) / 2.0
-            radius = (bottom - top) / 2.0
-            hit = max(hit, stroke_segment(x, y, 27, top, 33, top, 1.9))
-            hit = max(hit, stroke_segment(x, y, 27, bottom, 33, bottom, 1.9))
-            for i in range(12):
-                a1 = -math.pi / 2 + i * math.pi / 12
-                a2 = a1 + math.pi / 12
-                hit = max(hit, stroke_segment(
-                    x, y, 33 + radius * math.cos(a1), mid + radius * math.sin(a1),
-                    33 + radius * math.cos(a2), mid + radius * math.sin(a2), 1.9))
-        return hit
-
     def icon_cover(x, y):
         return 1.0 if diamond(x, y) <= 30 else 0.0
 
     def icon_color(x, y):
         gold = (1.0, 0.886, 0.627)
-        if b_mark(x, y) or 27 <= diamond(x, y) <= 30:
+        if letter_b(x, y, 27, ((21, 32, 6), (32, 43, 6)), 1.9, 12) or 27 <= diamond(x, y) <= 30:
             return gold
         return (0.07, 0.08, 0.10)
     art["emblem"] = (64, 64, render(64, 64, icon_cover, icon_color))
@@ -406,10 +358,7 @@ def make_all():
     # to the left.
     def lock_open(x, y):
         # the body, its corners rounded
-        bx0, bx1, by0, by1, rc = 6.0, 26.0, 15.0, 30.0, 2.5
-        qx = min(max(x, bx0 + rc), bx1 - rc)
-        qy = min(max(y, by0 + rc), by1 - rc)
-        if bx0 <= x <= bx1 and by0 <= y <= by1 and math.hypot(x - qx, y - qy) <= rc:
+        if gem_rounded(x, y, 6.0, 15.0, 26.0, 30.0, 2.5):
             # the keyhole
             if math.hypot(x - 16, y - 20.5) <= 2.2 or (15.0 <= x <= 17.0 and 20.5 <= y <= 25.5):
                 return 0.0
@@ -429,7 +378,7 @@ def make_all():
     # The gem marks (2026-12-21): new files, so a client or a sister that
     # reads lock_open still finds the old padlock there.
     art["mark_fold"] = (64, 64, gem_mark(mark_fold))
-    art["mark_lock_open"] = (64, 64, gem_mark(mark_lock(False)))
+    art["mark_lock_open"] = (64, 64, gem_mark(mark_lock_open))
 
     # Full at the left, gone at the right, in a straight line: the bar's
     # fading end, tinted top to bottom in code.
@@ -543,8 +492,6 @@ def knob(top, mid, bottom):
 
     def color(x, y):
         d = dist(x, y)
-        if d > half + edge:
-            return (0.0, 0.0, 0.0)
         if d > half:
             return (0.0, 0.0, 0.0)
         t = max(0.0, min(1.0, (y - (c - half)) / (2 * half)))

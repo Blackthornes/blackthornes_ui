@@ -91,7 +91,6 @@ suite.check("Settings has no flyout", not Menu.flyout:IsVisible())
 
 -- Settings opens ours.
 local opened = 0
-ns.Settings = ns.Settings or {}
 local realOpen = ns.Settings.Open
 ns.Settings.Open = function() opened = opened + 1 end
 settings:GetScript("OnClick")(settings, "LeftButton")

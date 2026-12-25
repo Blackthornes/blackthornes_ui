@@ -94,9 +94,8 @@ end })
 local Search, Buy, Window, Buying, Pane = ns.AuctionSearch, ns.AuctionBuy, ns.AuctionWindow,
     ns.AuctionBuying, ns.AuctionBuyPane
 
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
+local Key, Text = env.Key, env.Text
 local function Row(id, count, price) return { itemKey = Key(id), totalQuantity = count, minPrice = price } end
-local function Text(fs) return env.Plain(fs._text or "") end
 
 fake.Open()
 Window:SelectTab("sell")
@@ -112,7 +111,7 @@ ts.UI:SearchAuctionHouse(2770, 12)
 suite.check("Tradeskills' search is the only one sent", fake.Count("SendBrowseQuery") == 1)
 suite.check("our Buy tab comes up", Window.current == "buy")
 suite.check("with the item's name in the search box", Buy.box:GetText() == "Copper Ore")
-suite.check("waiting for the answer as ours", Search:IsOurs() and Search:State() == "waiting")
+suite.check("waiting for the answer as ours", Search.ours and Search:State() == "waiting")
 suite.check("Searching shows", Buy.results.emptyText == "Searching")
 env.RunTimers(0.5)
 suite.check("still no second search", fake.Count("SendBrowseQuery") == 1)
@@ -190,21 +189,21 @@ suite.check("a plain Alt-click starts at 1", Buying.quantity == 1, Buying.quanti
 
 Window:SelectTab("auctions")
 C_AuctionHouse.SendBrowseQuery({ searchString = "" })
-suite.check("a scan's search is not ours", not Search:IsOurs() and Window.current == "auctions")
+suite.check("a scan's search is not ours", not Search.ours and Window.current == "auctions")
 
 -- Tradeskills named one search, another went out first.
 ts.Scanner:ExpectSearch(2840, "Copper Bar")
 C_AuctionHouse.SendBrowseQuery({ searchString = "copper" })
-suite.check("a different search is not taken", not Search:IsOurs() and Window.current == "auctions")
+suite.check("a different search is not taken", not Search.ours and Window.current == "auctions")
 C_AuctionHouse.SendBrowseQuery({ searchString = "Copper Bar" })
-suite.check("the named one, sent next, is", Search:IsOurs() and Window.current == "buy")
+suite.check("the named one, sent next, is", Search.ours and Window.current == "buy")
 
 -- A name kept too long is let go.
 Window:SelectTab("auctions")
 ts.Scanner:ExpectSearch(2840, "Copper Bar")
 env.time = env.time + 11
 C_AuctionHouse.SendBrowseQuery({ searchString = "Copper Bar" })
-suite.check("after its wait, the same words are not taken", not Search:IsOurs() and Window.current == "auctions")
+suite.check("after its wait, the same words are not taken", not Search.ours and Window.current == "auctions")
 
 -- Taken, then lost to another search before its answer: ours asks once more.
 ts.UI:SearchAuctionHouse(2840, 4)
@@ -230,9 +229,9 @@ ts.ShoppingLists:SearchMany({ 2770, 2589 }, { [2770] = 12, [2589] = 3 }, 1)
 fake.calls = {}
 -- Snipe's search goes out first, then the list's.
 C_AuctionHouse.SearchForItemKeys({ Key(2852) }, {})
-suite.check("Snipe's search is not taken", not Search:IsOurs())
+suite.check("Snipe's search is not taken", not Search.ours)
 ts.ShoppingLists:SendQueued()
-suite.check("the list's search is taken", Search:IsOurs() and Window.current == "buy")
+suite.check("the list's search is taken", Search.ours and Window.current == "buy")
 suite.check("only Tradeskills' searches were sent", fake.Count("SearchForItemKeys") == 2)
 suite.check("the box is empty for several items", Buy.box:GetText() == "")
 fake.browse = { Row(2770, 55, 100), Row(2589, 80, 20) }
@@ -307,7 +306,7 @@ ns.DB().useGameAH = true
 fake.Open()
 fake.calls = {}
 ts.UI:SearchAuctionHouse(2770, 12)
-suite.check("with the game's auction house, nothing is taken", not Search:IsOurs() and Search:State() == "idle")
+suite.check("with the game's auction house, nothing is taken", not Search.ours and Search:State() == "idle")
 fake.Close()
 ns.DB().useGameAH = nil
 

@@ -35,7 +35,7 @@ Window:SelectTab("bids")
 fake.calls = {}
 ts.ShoppingLists:SearchMany({ 2770, 2589 }, { [2770] = 12, [2589] = 3 }, 1)
 suite.check("the list's search went out once", fake.Count("SearchForItemKeys") == 1)
-suite.check("it is taken as ours", Search:IsOurs() and Search.adopted ~= nil)
+suite.check("it is taken as ours", Search.ours and Search.adopted ~= nil)
 suite.check("Buy comes up", Window.current == "buy", Window.current)
 fake.browse = { Row(2770), Row(2589) }
 env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
@@ -48,7 +48,7 @@ suite.check("nothing more was sent", fake.Count("SearchForItemKeys") == 1)
 env.RunTimers(5)
 C_AuctionHouse.SearchForItemKeys({ C_AuctionHouse.MakeItemKey(2852) }, {})
 ns.AuctionSearch.TakeClaim({ items = { 2770 } })
-suite.check("a claim for other items takes nothing", not Search:IsOurs())
+suite.check("a claim for other items takes nothing", not Search.ours)
 
 -- 3. Confirm, and the game says nothing.
 local Buy = ns.AuctionBuy

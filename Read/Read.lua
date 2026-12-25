@@ -19,6 +19,13 @@ local _, ns = ...
 local Read = {}
 ns.Read = Read
 
+-- The read file for each addon's key in the shared list, which is also its
+-- readouts' group.
+Read.FILES = {
+    farmer = "Farmer", tradeskills = "Tradeskills", equipment = "Equipment",
+    pets = "Pets", butler = "Butler",
+}
+
 -- Each path's parts, split the first time it is asked for: the calls below
 -- come with every bag, loot and money event.
 local split = {}

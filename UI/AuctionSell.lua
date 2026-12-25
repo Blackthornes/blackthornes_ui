@@ -1,6 +1,5 @@
 --------------------------------------------------------------------------------
--- UI/AuctionSell.lua: the Sell tab (the new look, 2026-12-15; mockup
--- bui-look-ideas 2-ah-sell).
+-- UI/AuctionSell.lua: the Sell tab.
 --
 -- Across the top, with Tradeskills loaded: its switches in one row
 -- (UI/AuctionReady.lua). Left: a narrow list, Tradeskills' Ready to Sell or
@@ -44,7 +43,6 @@ local TOP_MID = S(143)          -- the middle of Tradeskills' row of switches
 local TOP_LINE = S(184)         -- the line under that row
 Sell.BODY_TOP = S(196)          -- the rail, the item and Listed Now start here
 Sell.BODY_TOP_PLAIN = S(110)    -- without the row of switches
-local EDGE = S(6)               -- the lines across stop this far from the sides
 local RAIL_LEFT, RAIL_WIDTH = S(20), S(580)
 local SPLIT_X, SPLIT_FOOT = S(616), S(21)
 local MAIN_LEFT, MAIN_RIGHT = S(640), S(20)
@@ -96,31 +94,7 @@ local WARNING_GAP = S(30)       -- the least room between Total's label and the 
 Sell.TOTAL_COIN = { size = TOTAL_SIZE * 0.68, room = TOTAL_SIZE * 0.1 }
 local STRIP_PAD = S(14)
 
-local function Big(n)
-    local fn = rawget(_G, "BreakUpLargeNumbers")
-    if type(fn) == "function" then
-        local ok, text = pcall(fn, n)
-        if ok then return text end
-    end
-    return tostring(n)
-end
-
--- The game's quality color, poor, rare and epic a lighter shade on the
--- glass (Theme.QualityColor).
-local function QualityColor(quality)
-    local r, g, b = Theme.QualityColor(quality or 1)
-    if r then return r, g, b end
-    return Theme.Unpack("text")
-end
-
-local function TipLeave()
-    local tip = rawget(_G, "GameTooltip")
-    if type(tip) == "table" then tip:Hide() end
-end
-
-local function HLine(parent)
-    return Glass.Etch(parent)
-end
+local Big = Glass.Big
 
 --------------------------------------------------------------------------------
 -- The rail: In Your Bags, or Tradeskills' Ready to Sell
@@ -148,22 +122,6 @@ function Sell:PlaceRailFoot(button)
     button:SetPoint("RIGHT", self.rail, "BOTTOMRIGHT", 0, Sell.MIDDLE)
 end
 
-local function SortBags(rows, sort)
-    if not sort then return end
-    local field = sort.key
-    for i, row in ipairs(rows) do row.order = i end
-    table.sort(rows, function(a, b)
-        local x, y = a[field], b[field]
-        if field == "name" then x, y = x or "", y or "" end
-        if x == nil and y == nil then return a.order < b.order end
-        if x == nil then return false end
-        if y == nil then return true end
-        if x == y then return a.order < b.order end
-        if sort.reverse then return x > y end
-        return x < y
-    end)
-end
-
 function Sell:DrawBags(read)
     local list = self.bags
     if not list then return end
@@ -173,9 +131,15 @@ function Sell:DrawBags(read)
     local shown = {}
     for i, row in ipairs(rows) do
         row.value = hasValue and ts:Price(row.itemID) or nil
+        row.order = i
         shown[i] = row
     end
-    SortBags(shown, self.bagSort or { key = "name" })
+    -- By name, those of one name in the bags' order.
+    table.sort(shown, function(a, b)
+        local x, y = a.name or "", b.name or ""
+        if x == y then return a.order < b.order end
+        return x < y
+    end)
     list:SetData(shown)
     self:RailWords(L["In Your Bags"], #shown,
         #shown == 0 and L["Nothing in your bags worth listing right now."] or nil)
@@ -194,15 +158,9 @@ local function BagNameWidth(width)
 end
 
 local function MakeBag(row)
-    local holder = CreateFrame("Frame", nil, row)
-    holder:SetSize(Z.icon, Z.icon)
+    local holder, icon, edge = Glass.ItemIcon(row, Z.icon)
     holder:SetPoint("LEFT", row, "LEFT", S(17), 0)
-    local icon = holder:CreateTexture(nil, "ARTWORK")
-    icon:SetPoint("TOPLEFT", holder, "TOPLEFT", Glass.Pixel(holder), -Glass.Pixel(holder))
-    icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -Glass.Pixel(holder), Glass.Pixel(holder))
-    icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    row.edge = Glass.IconEdges(holder)
-    row.icon = icon
+    row.icon, row.edge = icon, edge
     local name = Glass.Text(row, Z.fontRow, "text")
     name:SetPoint("TOPLEFT", row, "TOPLEFT", BAG_TEXT, -BAG_TOP)
     name:SetJustifyH("LEFT")
@@ -223,7 +181,7 @@ local function FillBag(row, data)
     row.edge:SetQuality(data.quality)
     row.name:SetWidth(BagNameWidth(list:RowWidth()))
     row.name:SetText(data.name or "")
-    row.name:SetTextColor(QualityColor(data.quality))
+    row.name:SetTextColor(Theme.NameColor(data.quality or 1))
     row.count:SetText(Big(data.count or 0))
     row.count:SetTextColor(Theme.Unpack(row.isPicked and "accentHi" or "muted"))
     -- With a value line: the name a little higher, the value by the foot.
@@ -283,16 +241,15 @@ function Sell.ListedRows(listings, price, quantity, searching)
 end
 
 -- Money in three columns, each lined up on its right edge.
-local function NewCoins(row, size)
+function Sell.NewCoins(row)
     local coins = {}
     for i = 1, 3 do
-        local text = Glass.Text(row, size or Z.fontRow, "text")
+        local text = Glass.Text(row, Z.fontRow, "text")
         text:SetJustifyH("RIGHT")
         coins[i] = text
     end
     return coins
 end
-local function MakeCoins(row, size) row.coins = NewCoins(row, size) end
 
 --- A second or third money column on a row: its coins (Sell.NewCoins)
 --- show `copper` in `cell`, `trim` columns left off at the right.
@@ -327,7 +284,7 @@ function Sell.CoinTrim(rows, field, fallback)
 end
 
 local function MakeListed(row)
-    MakeCoins(row)
+    row.coins = Sell.NewCoins(row)
     local before = Glass.Text(row, Z.fontRow, "accentHi")
     before:SetJustifyH("LEFT")
     row.before = before
@@ -370,11 +327,7 @@ local function PlaceCoins(row)
 end
 
 local function FillListed(row, data)
-    PlaceCoins(row)
-    local g, s, c = Glass.CoinColumns(data.price)
-    row.coins[1]:SetText(g or "")
-    row.coins[2]:SetText(s or "")
-    row.coins[3]:SetText(c or "")
+    Sell.FillCoins(row, data.price)
     local yours = data.yours == true
     for _, tex in ipairs(row.glow) do tex:SetShown(yours) end
     row.cells.count:SetText(yours and (data.count > 0 and Big(data.count) or "") or Big(data.count or 0))
@@ -409,7 +362,7 @@ function Sell.FillCoins(row, copper, key)
     row.coins[3]:SetText(c or "")
 end
 
-Sell.NewCoins, Sell.MakeCoins, Sell.MakeListed, Sell.FillListed = NewCoins, MakeCoins, MakeListed, FillListed
+Sell.FillListed = FillListed
 Sell.LISTED_ROW, Sell.LISTED_TOP, Sell.NOTE_DROP = ROW, LISTED_TOP, NOTE_DROP
 
 --- Listed Now, the same table on Sell and Buy: Price Each in coin columns
@@ -450,22 +403,12 @@ function Sell.NewListed(parent, opts)
     return list
 end
 
---- Where Nothing found. or Searching sits: centred under the rows.
-function Sell:DrawListedNote(text, rows)
-    local note = self.listedNote
-    note:SetText(text or "")
-    note:SetShown((text or "") ~= "")
-    note:ClearAllPoints()
-    note:SetPoint("TOPLEFT", self.listed.body, "TOPLEFT", 0, -(rows * ROW + NOTE_DROP))
-    note:SetPoint("TOPRIGHT", self.listed.body, "TOPRIGHT", 0, -(rows * ROW + NOTE_DROP))
-end
-
 function Sell:DrawListings()
     local list = self.listed
     if not list then return end
     if not Selling.item then
         list:SetData({})
-        self:DrawListedNote(nil, 0)
+        ns.AuctionBuyPane.DrawNote(self.listedNote, list)
         return
     end
     local searching = Selling.state == "waiting"
@@ -478,7 +421,7 @@ function Sell:DrawListings()
     elseif #(listings or {}) == 0 then
         note = L["Nothing found."]
     end
-    self:DrawListedNote(note, #rows)
+    ns.AuctionBuyPane.DrawNote(self.listedNote, list, note)
 end
 
 --------------------------------------------------------------------------------
@@ -495,15 +438,33 @@ local function Block(parent, label)
     return block
 end
 
-Sell.Block, Sell.HLine = Block, HLine
+Sell.Block = Block
 -- The strip's sizes, for the other tabs' strips.
 Sell.STRIP = {
-    BOX_HEIGHT = BOX_HEIGHT, QUANTITY_BOX = QUANTITY_BOX, MAX_GAP = MAX_GAP, MAX_WIDTH = MAX_WIDTH,
+    BOX_HEIGHT = BOX_HEIGHT, MAX_GAP = MAX_GAP, MAX_WIDTH = MAX_WIDTH,
     MAX_HEIGHT = MAX_HEIGHT, BLOCK_GAP = BLOCK_GAP, POST_WIDTH = POST_WIDTH, POST_HEIGHT = POST_HEIGHT,
     TOTAL_LEFT = TOTAL_LEFT, TOTAL_GAP = TOTAL_GAP, TOTAL_SIZE = TOTAL_SIZE, STRIP_PAD = STRIP_PAD,
     MONEY = { box = MONEY_BOX, height = BOX_HEIGHT, coin = MONEY_COIN, coinGap = MONEY_GAP,
         step = MONEY_STEP, size = Z.fontRow, pad = MONEY_PAD },
 }
+
+--- Quantity: with Max beside its box. onType(n) runs as the player types.
+--- Returns the block, the box and the button.
+function Sell.NewQuantity(strip, onType, onMax)
+    local block = Block(strip, L["Quantity:"])
+    local box = Glass.Input(block, { numeric = true, width = QUANTITY_BOX, height = BOX_HEIGHT, size = Z.fontRow })
+    box:SetPoint("LEFT", block, "LEFT", 0, 0)
+    box:SetMaxLetters(6)
+    box:SetScript("OnTextChanged", function(self, byPlayer)
+        if byPlayer then onType(tonumber(self:GetText()) or 0) end
+    end)
+    box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    local max = Glass.Button(block, L["Max"], { width = MAX_WIDTH, height = MAX_HEIGHT, onClick = onMax })
+    max:SetPoint("LEFT", box, "RIGHT", MAX_GAP, 0)
+    block.content = QUANTITY_BOX + MAX_GAP + MAX_WIDTH
+    block:SetWidth(block.content)
+    return block, box, max
+end
 
 --- Total:, large, in its column left of the strip's big `button`. The money
 --- goes on `block.text`; block:Fit() then moves money wider than the column
@@ -530,18 +491,13 @@ end
 --- under a row of its own; down at `split` (from the page's left); and over
 --- the foot, in two parts with a split.
 function Sell.NewLines(page, split, row)
-    local function Across(y)
-        local line = Glass.Etch(page)
-        line:SetPoint("TOPLEFT", page, "TOPLEFT", EDGE, -y)
-        line:SetPoint("TOPRIGHT", page, "TOPRIGHT", -EDGE, -y)
-    end
     local function Foot(left, right)
-        local line = HLine(page)
+        local line = Glass.Etch(page)
         line:SetPoint("TOPLEFT", page, "BOTTOMLEFT", left, Sell.FOOT_LINE)
         line:SetPoint("TOPRIGHT", page, right and "BOTTOMLEFT" or "BOTTOMRIGHT", right or -MAIN_RIGHT, Sell.FOOT_LINE)
     end
-    Across(HEADER_LINE)
-    if row then Across(Sell.BODY_TOP) end
+    ns.AuctionBuy.Across(page, HEADER_LINE)
+    if row then ns.AuctionBuy.Across(page, Sell.BODY_TOP) end
     if split then
         local down = Glass.Etch(page, true)
         down:SetPoint("TOPLEFT", page, "TOPLEFT", split, -(row and Sell.BODY_TOP or HEADER_LINE))
@@ -570,79 +526,51 @@ function Sell:BuildStrip(page)
     strip:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -MAIN_RIGHT, 0)
     strip:SetHeight(Sell.FOOT_LINE)
     self.strip = strip
-    local line = HLine(strip)
+    local line = Glass.Etch(strip)
     line:SetPoint("TOPLEFT", strip, "TOPLEFT", 0, 0)
     line:SetPoint("TOPRIGHT", strip, "TOPRIGHT", 0, 0)
 
-    -- Quantity: with Max.
-    local quantity = Block(strip, L["Quantity:"])
-    local box = Glass.Input(quantity, { numeric = true, width = QUANTITY_BOX, height = BOX_HEIGHT, size = Z.fontRow })
-    box:SetPoint("LEFT", quantity, "LEFT", 0, 0)
-    box:SetMaxLetters(6)
-    box:SetScript("OnTextChanged", function(self, byPlayer)
-        if byPlayer then
-            Selling:SetQuantity(tonumber(self:GetText()) or 0)
-            Sell:KeepSoon("quantity")
-        end
+    self.quantityRow, self.quantityBox, self.maxButton = Sell.NewQuantity(strip, function(count)
+        Selling:SetQuantity(count)
+        Sell:KeepSoon("quantity")
+    end, function()
+        Selling:Max()
+        Sell:FillForm()
     end)
-    box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    local max = Glass.Button(quantity, L["Max"], {
-        width = MAX_WIDTH, height = MAX_HEIGHT,
-        onClick = function()
-            Selling:Max()
-            Sell:FillForm()
-        end,
-    })
-    max:SetPoint("LEFT", box, "RIGHT", MAX_GAP, 0)
-    quantity:SetWidth(QUANTITY_BOX + MAX_GAP + MAX_WIDTH)
-    quantity.content = quantity:GetWidth()
-    self.quantityRow, self.quantityBox, self.maxButton = quantity, box, max
-
-    local moneyOpts = { box = MONEY_BOX, height = BOX_HEIGHT, coin = MONEY_COIN, coinGap = MONEY_GAP,
-        step = MONEY_STEP, size = Z.fontRow, pad = MONEY_PAD }
 
     -- Price Each:
     local priceRow = Block(strip, L["Price Each:"])
-    local price = Glass.MoneyInput(priceRow, moneyOpts)
+    local price = Glass.MoneyInput(priceRow, Sell.STRIP.MONEY)
     price:SetPoint("LEFT", priceRow, "LEFT", 0, 0)
     price.OnChange = function(copper)
         Selling:SetPrice(copper, true)
         Sell:KeepSoon("price")
     end
-    priceRow:SetWidth(price:GetWidth())
-    priceRow.content = price:GetWidth()
     self.priceRow, self.price = priceRow, price
 
     -- Starting Bid: (items only).
     local bidRow = Block(strip, L["Starting Bid:"])
-    local bid = Glass.MoneyInput(bidRow, moneyOpts)
+    local bid = Glass.MoneyInput(bidRow, Sell.STRIP.MONEY)
     bid:SetPoint("LEFT", bidRow, "LEFT", 0, 0)
     bid.OnChange = function(copper) Selling:SetBid(copper) end
-    bidRow:SetWidth(bid:GetWidth())
-    bidRow.content = bid:GetWidth()
     self.bidRow, self.bid = bidRow, bid
 
     -- Duration: in the game's words, the one picked bronze.
     local durationRow = Block(strip, L["Duration:"])
     self.durationButtons = {}
-    local x = 0
     for _, d in ipairs(Selling:Durations()) do
         local button = Glass.Button(durationRow, d.label, {
             width = DURATION_WIDTH, height = DURATION_HEIGHT,
             onClick = function() Selling:SetDuration(d.value) end,
         })
-        button:SetPoint("LEFT", durationRow, "LEFT", x, 0)
         button.value = d.value
-        x = x + DURATION_WIDTH + DURATION_GAP
         self.durationButtons[#self.durationButtons + 1] = button
     end
-    durationRow:SetWidth(math.max(1, x - DURATION_GAP))
     self.durationRow = durationRow
 
     local depositRow = Block(strip, L["Deposit:"])
     local deposit = Glass.Text(depositRow, Z.fontRow, "text")
     deposit:SetPoint("LEFT", depositRow, "LEFT", 0, 0)
-    depositRow:SetWidth(S(160))
     self.depositRow, self.deposit = depositRow, deposit
 
     local post = Glass.Button(strip, L["Post"], {
@@ -661,12 +589,8 @@ function Sell:BuildStrip(page)
     warning:Hide()
     self.warning = warning
 
-    local totalRow = Block(strip, L["Total:"])
-    totalRow:SetWidth(TOTAL_LEFT - TOTAL_GAP)
-    totalRow:SetPoint("LEFT", post, "LEFT", -TOTAL_LEFT, 0)
-    local total = Glass.Text(totalRow, TOTAL_SIZE, "text")
-    total:SetPoint("LEFT", totalRow, "LEFT", 0, 0)
-    self.totalRow, self.total = totalRow, total
+    self.totalRow = Sell.NewTotal(strip, post)
+    self.total = self.totalRow.text
 end
 
 --- How far Total starts from Post's left: its own column, or further
@@ -770,13 +694,9 @@ end
 -- player is typing it. A focused input showing anything else lets go of
 -- the keyboard, so it can be written.
 local function TypingMoney(input, copper)
-    local focused = false
-    for _, b in ipairs(input.boxes) do focused = focused or b:HasFocus() end
-    if not focused then return false end
+    if not input:HasFocus() then return false end
     if (input:GetCopper() or 0) == (copper or 0) then return true end
-    for _, b in ipairs(input.boxes) do
-        if b:HasFocus() then b:ClearFocus() end
-    end
+    input:ClearFocus()
     return false
 end
 
@@ -853,7 +773,7 @@ function Sell:DrawItem()
         self.icon:SetTexture(item.icon)
         self.iconEdge:SetQuality(item.quality)
         self.name:SetText(item.name or "")
-        self.name:SetTextColor(QualityColor(item.quality))
+        self.name:SetTextColor(Theme.NameColor(item.quality or 1))
     end
     self:LayoutForm()
     ns.SellGraph:SetItem(item)
@@ -898,9 +818,7 @@ function Sell:Build(page)
     self.page = page
     local function Drop() Sell:Drop() end
 
-    local header = HLine(page)
-    header:SetPoint("TOPLEFT", page, "TOPLEFT", EDGE, -HEADER_LINE)
-    header:SetPoint("TOPRIGHT", page, "TOPRIGHT", -EDGE, -HEADER_LINE)
+    ns.AuctionBuy.Across(page, HEADER_LINE)
 
     -- Tradeskills' row of switches (UI/AuctionReady.lua fills it).
     local top = CreateFrame("Frame", nil, page)
@@ -908,10 +826,7 @@ function Sell:Build(page)
     top:SetPoint("LEFT", page, "TOPLEFT", 0, -TOP_MID)
     top:SetPoint("RIGHT", page, "TOPRIGHT", 0, -TOP_MID)
     self.top = top
-    local topLine = HLine(page)
-    topLine:SetPoint("TOPLEFT", page, "TOPLEFT", EDGE, -TOP_LINE)
-    topLine:SetPoint("TOPRIGHT", page, "TOPRIGHT", -EDGE, -TOP_LINE)
-    self.topLine = topLine
+    self.topLine = ns.AuctionBuy.Across(page, TOP_LINE)
 
     -- Everything under it, moved up when there is no row of switches.
     local body = CreateFrame("Frame", nil, page)
@@ -940,10 +855,10 @@ function Sell:Build(page)
     count:SetPoint("TOPRIGHT", rail, "TOPRIGHT", -RAIL_PAD, -RAIL_COUNT_TOP)
     count:SetJustifyH("RIGHT")
     self.railCount = count
-    local railLine = HLine(rail)
+    local railLine = Glass.Etch(rail)
     railLine:SetPoint("TOPLEFT", rail, "TOPLEFT", 0, -RAIL_LINE)
     railLine:SetPoint("TOPRIGHT", rail, "TOPRIGHT", 0, -RAIL_LINE)
-    local railFoot = HLine(rail)
+    local railFoot = Glass.Etch(rail)
     railFoot:SetPoint("BOTTOMLEFT", rail, "BOTTOMLEFT", 0, Sell.FOOT_LINE)
     railFoot:SetPoint("BOTTOMRIGHT", rail, "BOTTOMRIGHT", 0, Sell.FOOT_LINE)
     local empty = Glass.Text(rail, Z.fontRow, "muted")
@@ -979,10 +894,10 @@ function Sell:Build(page)
                 ns.CallGlobal("HandleModifiedItemClick", data.link)
                 return
             end
-            Sell:Pick(data)
+            Selling:Pick(data)
         end,
         onEnter = BagEnter,
-        onLeave = TipLeave,
+        onLeave = Glass.TipLeave,
     })
     self.measure = Glass.Text(rail, Z.fontRow, "text")
     self.measure:SetAlpha(0)
@@ -993,17 +908,11 @@ function Sell:Build(page)
     self.bags = bags
 
     -- The item picked: its icon and name, large.
-    local holder = CreateFrame("Button", nil, body)
-    holder:SetSize(ICON, ICON)
+    local holder, icon, edge = Glass.ItemIcon(body, ICON, "Button")
     holder:SetPoint("TOPLEFT", body, "TOPLEFT", MAIN_LEFT + ICON_LEFT, -ICON_TOP)
-    local icon = holder:CreateTexture(nil, "ARTWORK")
-    icon:SetPoint("TOPLEFT", holder, "TOPLEFT", Glass.Pixel(holder), -Glass.Pixel(holder))
-    icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -Glass.Pixel(holder), Glass.Pixel(holder))
-    icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    self.iconEdge = Glass.IconEdges(holder)
     holder:SetScript("OnReceiveDrag", Drop)
     holder:SetScript("OnClick", Drop)
-    self.holder, self.icon = holder, icon
+    self.holder, self.icon, self.iconEdge = holder, icon, edge
     local name = Glass.Text(body, Z.fontItem, "text")
     name:SetPoint("TOPLEFT", body, "TOPLEFT", MAIN_LEFT + NAME_LEFT, -NAME_TOP)
     name:SetWidth(GRAPH_LEFT - NAME_LEFT - S(40))
@@ -1030,10 +939,7 @@ function Sell:Build(page)
     listed:SetPoint("TOPLEFT", body, "TOPLEFT", MAIN_LEFT, -LISTED_TOP)
     listed:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -MAIN_RIGHT, Sell.FOOT_LINE + Glass.Px(page, 2))
     self.listed = listed
-    local note = Glass.Text(listed.body, Z.fontTab, "muted")
-    note:SetJustifyH("CENTER")
-    note:Hide()
-    self.listedNote = note
+    self.listedNote = ns.AuctionBuyPane.NewNote(listed)
 
     self:BuildStrip(page)
     ns.AuctionReady:Build(page)
@@ -1048,10 +954,6 @@ function Sell:LayBody(withTop)
     self.body:ClearAllPoints()
     self.body:SetPoint("TOPLEFT", self.page, "TOPLEFT", 0, -(withTop and Sell.BODY_TOP or Sell.BODY_TOP_PLAIN))
     self.body:SetPoint("BOTTOMRIGHT", self.page, "BOTTOMRIGHT", 0, 0)
-end
-
-function Sell:Pick(row)
-    Selling:Pick(row)
 end
 
 --- Picks the item at an ItemLocation (dropped on the tab, or from the
@@ -1096,7 +998,7 @@ function Sell:Show()
 end
 
 function Sell:Hide()
-    TipLeave()
+    Glass.TipLeave()
     ns.SellGraph:HoverStop()
     ns.AuctionReady:Hide()
 end

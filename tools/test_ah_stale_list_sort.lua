@@ -1,5 +1,4 @@
--- The same steps as test_stale_list_sort.lua, to the click: what goes out
--- when the Price heading is clicked on the new visit.
+-- What goes out when the Price heading is clicked on a new visit.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")
@@ -42,7 +41,6 @@ suite.check("a new visit opens on an empty Buy tab", Window.current == "buy" and
 fake.calls = {}
 Click(Buy.results.headings.price)
 env.RunTimers(3)
-print("   SendBrowseQuery " .. fake.Count("SendBrowseQuery") .. ", SearchForItemKeys " .. fake.Count("SearchForItemKeys"))
 suite.check("the heading searches what Buy shows, not last visit's list",
     fake.Count("SendBrowseQuery") == 1 and fake.Count("SearchForItemKeys") == 0,
     "SearchForItemKeys sent " .. fake.Count("SearchForItemKeys") .. " time(s) for the old list")

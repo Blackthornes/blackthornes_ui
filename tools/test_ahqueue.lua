@@ -74,9 +74,6 @@ suite.check("a request right after a click waits", sent[6] == nil)
 env.RunTimers(1.5)
 suite.check("then goes", sent[6] == "i")
 
--- No ticker anywhere: the fake game raises on one.
-suite.check("nothing ran on a ticker", true)
-
 -- Tradeskills loaded: its gate is the one used.
 local tsQueue = { Request = function() return true end, NoteSend = function() end }
 local ns2 = env.Load(nil, { before = function() _G.BlackthornesTS = { AHQueue = tsQueue } end })

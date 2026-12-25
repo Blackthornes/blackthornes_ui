@@ -18,20 +18,10 @@ local ns = env.Load(nil, { before = function()
     fake.Install(env)
     local ts = tsfake.New()
     ts.L.Format = function(key, ...) return string.format(key, ...) end
-    -- Tradeskills' Sale Total, as UI/SaleTotal.lua works it out.
     ts.SaleTotal = {
         listed = 0, listings = 0,
         IsOn = function() return true end,
-        Left = function(lines)
-            local total, count = 0, 0
-            for _, line in ipairs(lines) do
-                if not line.held and not line.noted then
-                    count = count + 1
-                    total = total + (line.postTotal or 0)
-                end
-            end
-            return total, count
-        end,
+        Left = tsfake.SaleLeft,
         Confirming = function() return false end,
     }
     function ts.SaleTotal:NoteListed(itemID, quantity, unitPrice)
@@ -41,8 +31,7 @@ local ns = env.Load(nil, { before = function()
     _G.BlackthornesTS = ts
 end })
 local Window, Sell, Ready, Selling = ns.AuctionWindow, ns.AuctionSell, ns.AuctionReady, ns.AuctionSelling
-local function Text(fs) return env.Plain(fs._text) end
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
+local Click, Text = env.Click, env.Text
 
 fake.Bag(0, 1, 2840, 20)
 fake.Bag(0, 2, 2852, 1)

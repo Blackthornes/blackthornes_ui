@@ -6,9 +6,7 @@ local suite = env.NewSuite("bags_change")
 
 local ns = env.Load(nil, { before = function() fake.Install(env) end })
 local Sell, Selling, Window = ns.AuctionSell, ns.AuctionSelling, ns.AuctionWindow
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
 local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
-local function Text(fs) return env.Plain(fs._text) end
 local function RowOf(id)
     for _, row in ipairs(Sell.bags.rows) do
         if row:IsShown() and row.data and row.data.itemID == id then return row end
@@ -20,9 +18,6 @@ fake.Bag(1, 1, 2852, 1)
 fake.Open()
 Window:SelectTab("sell")
 
---------------------------------------------------------------------------------
--- 3. The bags change under the form
---------------------------------------------------------------------------------
 Click(RowOf(2840))
 env.RunTimers(2.5)
 fake.commodities[2840] = { { unitPrice = 350, quantity = 200, auctionID = 3 } }

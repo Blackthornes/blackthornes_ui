@@ -7,9 +7,7 @@ local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")
 local suite = env.NewSuite("ah_bids_look")
 
 local ME = "Player-1-0001"
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
-local function Click(button) button:GetScript("OnClick")(button, "LeftButton") end
-local function Text(fs) return env.Plain(fs._text or "") end
+local Key, Click, Text = env.Key, env.Click, env.Text
 local function Steps(n) for _ = 1, n do env.RunTimers(0.5) end end
 
 local ns = env.Load(nil, { before = function()
@@ -242,20 +240,24 @@ suite.check("back on Bids the next bid is there, not the one placed", Buying.pic
 -- 6. Bought, then away before the game answers
 --------------------------------------------------------------------------------
 
+local function BuyPants(auctionID)
+    Buy:Pick({ itemKey = Key(2852), itemID = 2852, name = "Copper Chain Pants", commodity = false })
+    Steps(4)
+    env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
+    env.RunTimers(0.2)
+    Buying:Pick(auctionID)
+    Click(Pane.buyoutButton)
+    env.RunTimers(0.6)
+    Click(Pane.buyoutButton)
+end
+
 for _, away in ipairs({ "auctions", "bids" }) do
     Window:SelectTab("buy")
     fake.items[2852] = {
         { auctionID = 90, quantity = 1, buyoutAmount = 8000, timeLeft = 1 },
         { auctionID = 91, quantity = 1, buyoutAmount = 9000, timeLeft = 1 },
     }
-    Buy:Pick({ itemKey = Key(2852), itemID = 2852, name = "Copper Chain Pants", commodity = false })
-    Steps(4)
-    env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
-    env.RunTimers(0.2)
-    Buying:Pick(90)
-    Click(Pane.buyoutButton)
-    env.RunTimers(0.6)
-    Click(Pane.buyoutButton)
+    BuyPants(90)
     Window:SelectTab(away)
     table.remove(fake.items[2852], 1)
     env.RunTimers(0.2)
@@ -271,22 +273,26 @@ for _, away in ipairs({ "auctions", "bids" }) do
     suite.check("and the one bought is gone", Ids() == "91" and Buying:PickedRow() == nil, Ids())
 end
 
--- Materials the same way, also from Sell, which never takes the pane.
-fake.quote = nil
-for _, away in ipairs({ "auctions", "bids", "sell" }) do
-    Window:SelectTab("buy")
-    fake.commodities[2840] = { { unitPrice = 100, quantity = 60, numOwnerItems = 0 }, { unitPrice = 120, quantity = 40, numOwnerItems = 0 } }
+-- Clicks Buy Now and Confirm on Copper Bars; the sale is still on its way.
+local function SendBars(count)
     Buy:Pick({ itemKey = Key(2840), itemID = 2840, name = "Copper Bar", commodity = true })
     Steps(4)
     env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2840)
     env.RunTimers(0.2)
-    Pane:SetQuantity(60)
+    Pane:SetQuantity(count)
     Buying:BuyNow()
     Steps(3)
-    env.Fire("COMMODITY_PRICE_UPDATED", 100, 6000)
+    env.Fire("COMMODITY_PRICE_UPDATED", 100, count * 100)
     env.RunTimers(0.6)
     Buying:BuyNow()
-    suite.check("60 are being bought", Buying.armed == "buying", Buying.armed)
+    suite.check(count .. " are being bought", Buying.armed == "buying", Buying.armed)
+end
+
+-- Materials the same way, also from Sell, which never takes the pane.
+for _, away in ipairs({ "auctions", "bids", "sell" }) do
+    Window:SelectTab("buy")
+    fake.commodities[2840] = { { unitPrice = 100, quantity = 60, numOwnerItems = 0 }, { unitPrice = 120, quantity = 40, numOwnerItems = 0 } }
+    SendBars(60)
     Window:SelectTab(away)
     asked = fake.Count("SendSearchQuery")
     table.remove(fake.commodities[2840], 1)
@@ -304,20 +310,9 @@ for _, away in ipairs({ "auctions", "bids", "sell" }) do
         and Buying.typed == false, #Buying:Rows())
 end
 
--- Clicks Buy Now and Confirm on 12 Copper Bars; the sale is still on its way.
 local function SendTwelve()
     fake.commodities[2840] = { { unitPrice = 100, quantity = 60, numOwnerItems = 0 } }
-    Buy:Pick({ itemKey = Key(2840), itemID = 2840, name = "Copper Bar", commodity = true })
-    Steps(4)
-    env.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2840)
-    env.RunTimers(0.2)
-    Pane:SetQuantity(12)
-    Buying:BuyNow()
-    Steps(3)
-    env.Fire("COMMODITY_PRICE_UPDATED", 100, 1200)
-    env.RunTimers(0.6)
-    Buying:BuyNow()
-    suite.check("12 are being bought", Buying.armed == "buying", Buying.armed)
+    SendBars(12)
 end
 
 -- Answered on another tab: asked for once on the way back, and then no more.
@@ -345,14 +340,7 @@ SendTwelve()
 BackAndForth("a material bought", "COMMODITY_PURCHASE_SUCCEEDED")
 suite.check("and the 33 typed since stay", Buying.quantity == 33, Buying.quantity)
 Steps(8)
-Buy:Pick({ itemKey = Key(2852), itemID = 2852, name = "Copper Chain Pants", commodity = false })
-Steps(4)
-env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
-env.RunTimers(0.2)
-Buying:Pick(91)
-Click(Pane.buyoutButton)
-env.RunTimers(0.6)
-Click(Pane.buyoutButton)
+BuyPants(91)
 BackAndForth("gear bought", "AUCTION_HOUSE_PURCHASE_COMPLETED", 91)
 
 -- The next item picked before the sale comes in is not touched by it.
@@ -380,16 +368,8 @@ Steps(2)
 suite.check("not bought: the 12 typed are still there", Buying.quantity == 12, Buying.quantity)
 
 -- A buyout the game refused is not waited for.
-Buy:Pick({ itemKey = Key(2852), itemID = 2852, name = "Copper Chain Pants", commodity = false })
-Steps(4)
-env.Fire("ITEM_SEARCH_RESULTS_UPDATED", Key(2852))
-env.RunTimers(0.2)
-Buying:Pick(91)
-Click(Pane.buyoutButton)
-env.RunTimers(0.6)
-Click(Pane.buyoutButton)
+BuyPants(91)
 env.Fire("AUCTION_HOUSE_SHOW_ERROR", 1)
-asked = fake.Count("SendSearchQuery")
 Window:SelectTab("bids")
 Steps(4)
 asked = fake.Count("SendSearchQuery")

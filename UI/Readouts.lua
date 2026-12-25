@@ -98,17 +98,7 @@ local function ShowTip(widget)
     if not (def and def.hover) then return end
     local ok, text = pcall(def.hover)
     if not ok or type(text) ~= "string" or text == "" then return end
-    local tip = rawget(_G, "GameTooltip")
-    if not tip then return end
-    -- Under the bar, or over it when the player left it low on the screen.
-    tip:SetOwner(widget, ns.Bar and ns.Bar.TipAnchor and ns.Bar.TipAnchor() or "ANCHOR_BOTTOM")
-    tip:SetText(text)
-    tip:Show()
-end
-
-local function HideTip(widget)
-    local tip = rawget(_G, "GameTooltip")
-    if tip and tip:IsOwned(widget) then tip:Hide() end
+    ns.Bar.ShowTip(widget, text)
 end
 
 --- How far a big readout's words are lifted: the difference in where the
@@ -159,7 +149,7 @@ local function Widget(key)
     end)
     widget:SetScript("OnLeave", function(self)
         self.hover:Hide()
-        HideTip(self)
+        ns.Bar.HideTip(self)
     end)
     widget:SetScript("OnClick", function(self, button)
         local d = Readouts.defs[self.key]
@@ -349,19 +339,12 @@ end
 function Readouts.Register(def)
     assert(type(def) == "table" and type(def.key) == "string", "a readout needs a key")
     assert(type(def.read) == "function", "a readout needs a read")
-    if not Readouts.defs[def.key] then
-        Readouts.list[#Readouts.list + 1] = def
-    else
-        for i, old in ipairs(Readouts.list) do
-            if old.key == def.key then Readouts.list[i] = def end
-        end
-    end
+    Readouts.list[#Readouts.list + 1] = def
     Readouts.defs[def.key] = def
     Sort()
     for _, event in ipairs(def.events or {}) do
         ns.RegisterEvent(event, function() Readouts:RefreshSoon(def.key) end)
     end
-    if ns.LoggedIn() then Readouts:RefreshSoon(def.key) end
 end
 
 --- The open look, while the window a readout opens is shown: its words

@@ -107,8 +107,7 @@ local function Columns(list)
     if list.spots and list.spotsWidth == width and list.spotsRoom == list.barRoom then return list.spots end
     local right = width - Z.rowPad - (list.barRoom or 0)
     local spots = {}
-    -- The column with no width takes what is left. Fixed columns after it
-    -- stand from the right edge, and any before it from the left edge.
+    -- Fixed columns after the one with no width stand from the right edge.
     local flex
     for i, col in ipairs(list.columns) do
         if not col.width then flex = i break end
@@ -202,17 +201,10 @@ local function MakeRow(list, index)
     if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
 
     if list.opts.icon then
-        local size = list.opts.iconSize or Z.icon
-        local holder = CreateFrame("Frame", nil, row)
-        holder:SetSize(size, size)
-        holder:SetPoint("LEFT", row, "LEFT", list.opts.iconLeft or Z.rowPad, 0)
-        local icon = holder:CreateTexture(nil, "ARTWORK")
-        icon:SetPoint("TOPLEFT", holder, "TOPLEFT", Glass.Pixel(holder), -Glass.Pixel(holder))
-        icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -Glass.Pixel(holder), Glass.Pixel(holder))
-        icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
         -- A faint edge; row.iconEdge:SetQuality(q) colors it for Uncommon and up.
-        row.iconEdge = Glass.IconEdges(holder)
-        row.icon, row.iconHolder = icon, holder
+        local holder, icon, edge = Glass.ItemIcon(row, list.opts.iconSize or Z.icon)
+        holder:SetPoint("LEFT", row, "LEFT", list.opts.iconLeft or Z.rowPad, 0)
+        row.icon, row.iconHolder, row.iconEdge = icon, holder, edge
     end
 
     row.cells = {}
@@ -603,7 +595,7 @@ function Glass.List(parent, opts)
     groove:SetWidth(barWidth)
     groove:SetPoint("TOP", bar, "TOP", 0, 0)
     groove:SetPoint("BOTTOM", bar, "BOTTOM", 0, 0)
-    groove.glass = Glass.RoundRect(groove, { radius = barWidth / 2, top = "scrollTrack", bottom = "scrollTrack", edge = false })
+    groove.glass = Glass.RoundRect(groove, barWidth / 2, "scrollTrack")
     bar.groove = groove
 
     -- The thumb is the lane's whole width to grab; the part you see is the
@@ -614,13 +606,12 @@ function Glass.List(parent, opts)
     face:SetWidth(barWidth)
     face:SetPoint("TOP", thumb, "TOP", 0, 0)
     face:SetPoint("BOTTOM", thumb, "BOTTOM", 0, 0)
-    face.glass = Glass.RoundRect(face, { radius = barWidth / 2, top = "scrollThumb", bottom = "scrollThumb", edge = false })
+    face.glass = Glass.RoundRect(face, barWidth / 2, "scrollThumb")
     thumb.face = face
     thumb.lit = false
     local function Light(on)
         thumb.lit = on and true or false
-        local key = on and "scrollThumbHover" or "scrollThumb"
-        face.glass:SetBody(key, key)
+        face.glass:SetColor(on and "scrollThumbHover" or "scrollThumb")
     end
     thumb:SetScript("OnEnter", function() Light(true) end)
     thumb:SetScript("OnLeave", function(self) if not self.dragFrom then Light(false) end end)

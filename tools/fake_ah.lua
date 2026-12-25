@@ -41,8 +41,6 @@ function fake.Install(env)
         [2589] = { name = "Linen Cloth", quality = 1, icon = 132889, commodity = true, vendor = 13 },
     }
     fake.postNeedsConfirm = false
-    fake.depositEach = 3
-    fake.cancelCost = 45
 
     local function Note(name, ...)
         fake.calls[#fake.calls + 1] = { name = name, args = { ... } }
@@ -55,7 +53,6 @@ function fake.Install(env)
         RareQuality = 9, EpicQuality = 10, LegendaryQuality = 11, ArtifactQuality = 12 }
     Enum.AuctionHouseFilterCategory = { Uncategorized = 0, Equipment = 1, Rarity = 2 }
     Enum.ItemCommodityStatus = { Unknown = 0, Item = 1, Commodity = 2 }
-    Enum.AuctionHouseTimeLeftBand = { Short = 0, Medium = 1, Long = 2, VeryLong = 3 }
     Enum.AuctionStatus = { Active = 0, Sold = 1 }
     Enum.PlayerInteractionType = { Auctioneer = 21 }
     local F = Enum.AuctionHouseFilter
@@ -116,10 +113,6 @@ function fake.Install(env)
             if id then fake.loadAsked[id] = (fake.loadAsked[id] or 0) + 1 end
         end,
         GetItemIconByID = function(id) return fake.info[id] and fake.info[id].icon end,
-        GetItemQualityColor = function(q)
-            local c = ITEM_QUALITY_COLORS[q] or ITEM_QUALITY_COLORS[1]
-            return c.r, c.g, c.b
-        end,
     }
 
     -- Bags.
@@ -140,7 +133,6 @@ function fake.Install(env)
             local loc = { bagID = bag, slotIndex = slot }
             function loc:GetBagAndSlot() return self.bagID, self.slotIndex end
             function loc:IsValid() return fake.bags[self.bagID] and fake.bags[self.bagID][self.slotIndex] ~= nil end
-            function loc:IsBagAndSlot() return true end
             return loc
         end,
     }
@@ -148,7 +140,6 @@ function fake.Install(env)
         if type(location) ~= "table" then return nil end
         return fake.bags[location.bagID] and fake.bags[location.bagID][location.slotIndex]
     end
-    fake.ItemAt = ItemAt
     fake.cursor = nil
     _G.C_Cursor = { GetCursorItem = function() return fake.cursor end }
     _G.ClearCursor = function() fake.cursor = nil end
@@ -260,8 +251,8 @@ function fake.Install(env)
         end
         return total
     end
-    AH.CalculateCommodityDeposit = function(id, duration, qty) return fake.depositEach * qty * duration end
-    AH.CalculateItemDeposit = function(location, duration, qty) return fake.depositEach * 10 * qty * duration end
+    AH.CalculateCommodityDeposit = function(id, duration, qty) return 3 * qty * duration end
+    AH.CalculateItemDeposit = function(location, duration, qty) return 30 * qty * duration end
     AH.PostCommodity = function(location, duration, qty, unit)
         Note("PostCommodity", location, duration, qty, unit)
         return fake.postNeedsConfirm
@@ -276,7 +267,7 @@ function fake.Install(env)
     AH.GetNumOwnedAuctions = function() return #fake.owned end
     AH.GetOwnedAuctionInfo = function(i) return Copy(fake.owned[i]) end
     AH.CancelAuction = function(id) Note("CancelAuction", id) end
-    AH.GetCancelCost = function() return fake.cancelCost end
+    AH.GetCancelCost = function() return 45 end
     AH.QueryBids = function(sorts, ids) Note("QueryBids", Copy(sorts), Copy(ids)) end
     AH.GetNumBids = function() return #fake.bids end
     AH.GetBidInfo = function(i) return Copy(fake.bids[i]) end

@@ -67,8 +67,6 @@ suite.check("Search goes to Buy for that item", Window.current == "buy" and fake
 fake.browse = { { itemKey = C_AuctionHouse.MakeItemKey(2589), totalQuantity = 300, minPrice = 110 } }
 env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 env.RunTimers(0.5)
-print("   found on the auction house: " .. #Search:Results() .. " item; rows shown on Buy: " .. #Buy.results.data
-    .. "; Buy says: " .. tostring(Buy.results.emptyText))
 suite.check("the item the list is 12 short of shows on Buy", #Buy.results.data == 1,
     "rows " .. #Buy.results.data .. ", words: " .. tostring(Buy.results.emptyText))
 

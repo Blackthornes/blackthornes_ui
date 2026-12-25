@@ -25,11 +25,7 @@ end
 
 local ns = env.Load(nil, { before = function() _G.BlackthornesTS = FakeTS() end })
 local Readouts = ns.Readouts
-local function Text(key)
-    local w = Readouts.widgets[key]
-    if not (w and w:IsVisible()) then return nil end
-    return env.Plain(w.text._text)
-end
+local function Text(key) return env.ReadoutText(Readouts, key) end
 
 suite.check("at login: 4 to craft", Text("tradeskills.queue") == "4 to craft", Text("tradeskills.queue"))
 

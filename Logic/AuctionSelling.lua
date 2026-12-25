@@ -64,32 +64,8 @@ Selling.ANSWER_WAIT = 6
 -- refused ours, or lost it without a word.
 Selling.POSTED_WAIT = 10
 
--- A click on Confirm this soon after the click before it is not a yes
--- (Core/Init.lua).
-Selling.CONFIRM_WAIT = ns.CONFIRM_WAIT
-
 local function Api() return rawget(_G, "C_AuctionHouse") end
-
-local function After(seconds, fn)
-    local timer = rawget(_G, "C_Timer")
-    if type(timer) == "table" and type(timer.After) == "function" then
-        pcall(timer.After, seconds, function() ns.Try(fn) end)
-    end
-end
-
-local function Now()
-    local clock = rawget(_G, "GetTime")
-    return type(clock) == "function" and clock() or 0
-end
-
-local function Call(name, ...)
-    local api = Api()
-    local fn = type(api) == "table" and api[name]
-    if type(fn) ~= "function" then return nil end
-    local ok, a, b = pcall(fn, ...)
-    if ok then return a, b end
-    return nil
-end
+local Call, Priority, Now = ns.AHCall, ns.AHPriority, ns.Now
 
 local function Tell(what)
     if Selling.OnChange then
@@ -105,12 +81,6 @@ local function Bags() return ns.SellBags end
 local function InView()
     local window = ns.AuctionWindow
     return window ~= nil and window:Showing("sell") == true
-end
-
-local function Priority(kind)
-    local gate = ns.Gate()
-    local p = type(gate.PRIORITY) == "table" and gate.PRIORITY[kind]
-    return p or ({ urgent = 10, normal = 50 })[kind]
 end
 
 --------------------------------------------------------------------------------
@@ -168,7 +138,6 @@ end
 function Selling:Pick(row)
     self.behind = nil
     self.token = self.token + 1
-    local token = self.token
     self.item = row
     self.listings = {}
     self.state = nil
@@ -210,11 +179,9 @@ function Selling:AskListings(again)
         send = function()
             if token ~= Selling.token then return true end
             local api = Api()
-            local enum = rawget(_G, "Enum")
-            local order = type(enum) == "table" and type(enum.AuctionHouseSortOrder) == "table" and enum.AuctionHouseSortOrder
-            api.SendSearchQuery(key, { { sortOrder = order and order.Price or 0, reverseSort = false } }, true)
+            api.SendSearchQuery(key, ns.AuctionBuying.Sorts(), true)
             Selling.sentToken = token
-            After(Selling.ANSWER_WAIT, function()
+            ns.After(Selling.ANSWER_WAIT, function()
                 if token ~= Selling.token or Selling.state ~= "waiting" then return end
                 if not Selling:AskAgain() then
                     Selling.state = "done"
@@ -246,27 +213,6 @@ function Selling:AskAgain()
     self.retried = true
     self:AskListings(true)
     return true
-end
-
-local function ReadCommodities(itemID)
-    local rows = {}
-    for i = 1, tonumber(Call("GetNumCommoditySearchResults", itemID)) or 0 do
-        local info = Call("GetCommoditySearchResultInfo", itemID, i)
-        if type(info) == "table" then
-            -- A price level can hold some of the player's own and a
-            -- rival's: it is the player's own only when all of it is.
-            local count = tonumber(info.quantity) or 0
-            local own = tonumber(info.numOwnerItems)
-            if own == nil then own = info.containsOwnerItem == true and count or 0 end
-            rows[#rows + 1] = {
-                price = tonumber(info.unitPrice),
-                count = count,
-                mine = own >= count,
-                mineCount = math.min(own, count),
-            }
-        end
-    end
-    return rows
 end
 
 local function ReadItems(key)
@@ -430,14 +376,14 @@ end
 
 --- Puts the item up. From the player's click only. When Post asks, the
 --- first click only arms Confirm; the click on Confirm lists it, unless it
---- comes right after another click (CONFIRM_WAIT). Confirm stays up until
+--- comes right after another click (ns.CONFIRM_WAIT). Confirm stays up until
 --- the listing is sent.
 function Selling:Post()
     if not self:CanPost() then return false end
     local item = self.item
     if self:Armed() then
         local armed = self.armed
-        if Now() - (armed.at or 0) < self.CONFIRM_WAIT then
+        if ns.ConfirmHeld(armed) then
             armed.at = Now()
             return false
         end
@@ -501,20 +447,18 @@ end
 --- what is left, and dropped when none are.
 function Selling:BagsChanged()
     local item = self.item
-    if not item then return false end
+    if not item then return end
     local still = StillInBags(item)
     if not still then
         self:Pick(nil)
-        return true
+        return
     end
     self.item = still
     local most = self:Available()
     if (self.quantity or 0) > most then
         self.quantity = most
         Tell("form")
-        return true
     end
-    return false
 end
 
 --- After a listing went up (ours, or one Tradeskills' List sent): the bags
@@ -577,7 +521,7 @@ end
 function Selling:OnLoad()
     ns.RegisterEvent("COMMODITY_SEARCH_RESULTS_UPDATED", function(_, itemID)
         local item = Selling.item
-        if item and item.commodity and item.itemID == itemID then Selling:OnListings(ReadCommodities(itemID)) end
+        if item and item.commodity and item.itemID == itemID then Selling:OnListings(ns.AuctionBuying.ReadCommodities(itemID)) end
     end)
     ns.RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED", function(_, key)
         local item = Selling.item

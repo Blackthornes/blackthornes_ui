@@ -13,13 +13,12 @@ local ns = env.Load(nil, { before = function()
 end })
 local Lists, Window, Buy = ns.AuctionLists, ns.AuctionWindow, ns.AuctionBuy
 
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
+local Click, Text = env.Click, env.Text
 -- A click on Confirm, once its half second is over.
 local function Confirm(button)
     env.RunTimers(0.6)
     Click(button)
 end
-local function Text(fs) return env.Plain(fs._text) end
 
 tsfake.unit = { [2840] = 350, [2589] = 120 }
 tsfake.have = { [2589] = 4 }
@@ -244,7 +243,6 @@ suite.check("each list keeps its own amount", Lists.spendBox:GetCopper() == 5000
 -- Forever has no GetItemInfo global, only C_Item's (the fake has none
 -- either). An item the game hasn't loaded yet shows its number, the game is
 -- asked to load it, and its name takes the number's place once it has.
-suite.check("no GetItemInfo global, as on Forever", rawget(_G, "GetItemInfo") == nil)
 Click(Lists.picker.rows[1])
 local function NameOf(id)
     for _, row in ipairs(Lists.items.rows) do

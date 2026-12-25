@@ -14,9 +14,6 @@
 local ADDON, ns = ...
 
 _G.BlackthornesUI = ns
-ns.ADDON = ADDON
-
-local L = ns.L
 
 --------------------------------------------------------------------------------
 -- Version
@@ -24,38 +21,8 @@ local L = ns.L
 
 -- The newest version in CHANGELOG.md. The release PR that writes that
 -- section changes this line too, and tools/check_release.py refuses a tag it
--- does not match. Played straight from the repository there is no packager
--- to fill in the TOC's version, so this is the one shown.
+-- does not match.
 ns.RELEASED_VERSION = "1.8.1"
-
---- A TOC field of this addon, or nil. Never raises.
-local function GetMeta(field)
-    local addons = rawget(_G, "C_AddOns")
-    if type(addons) == "table" and type(addons.GetAddOnMetadata) == "function" then
-        local ok, value = pcall(addons.GetAddOnMetadata, ADDON, field)
-        if ok then return value end
-    end
-    local old = rawget(_G, "GetAddOnMetadata")
-    if type(old) == "function" then
-        local ok, value = pcall(old, ADDON, field)
-        if ok then return value end
-    end
-    return nil
-end
-
--- The TOC carries @project-version@, which the release packager rewrites to
--- the tag it is building, "v1.0.0" say. Running straight from the repository
--- the keyword arrives unsubstituted, so the version is the changelog's newest.
-local function ReadVersion()
-    local value = GetMeta("Version")
-    if type(value) ~= "string" or value == "" or value:find("@", 1, true) then
-        return ns.RELEASED_VERSION
-    end
-    -- Tags start with a "v"; the version itself does not.
-    return (value:gsub("^[vV]", ""))
-end
-
-ns.VERSION = ReadVersion()
 
 --- The chat prefix, in the Theme's gold once UI/Theme.lua has loaded.
 local function Prefix()
@@ -74,12 +41,6 @@ function ns.Try(fn, ...)
     local ok, value = pcall(fn, ...)
     if ok then return value end
     return nil
-end
-
---- A global function by name, or nil. Never raises.
-function ns.Global(name)
-    local value = rawget(_G, name)
-    return value
 end
 
 --- Calls a global function by name inside a pcall; all its values, or nil.
@@ -127,26 +88,27 @@ function ns.NewModule(name)
     return module
 end
 
+-- Hands an error to the game's own handler, so one that is caught still shows.
+local function Report(err)
+    local handler = ns.CallGlobal("geterrorhandler")
+    if type(handler) == "function" then pcall(handler, err) end
+end
+
 local function RunAll(method)
     for _, module in ipairs(ns.moduleOrder) do
         local fn = module[method]
         if type(fn) == "function" then
             local ok, err = pcall(fn, module)
-            if not ok then
-                local handler = ns.CallGlobal("geterrorhandler")
-                if type(handler) == "function" then pcall(handler, err) end
-            end
+            if not ok then Report(err) end
         end
     end
 end
-ns.RunAll = RunAll
 
 --------------------------------------------------------------------------------
 -- Events
 --------------------------------------------------------------------------------
 
 local eventFrame = CreateFrame("Frame", "BlackthornesUIEventFrame")
-ns.eventFrame = eventFrame
 
 local handlers = {}
 local unknown = {}
@@ -175,43 +137,16 @@ end
 --- so a raid's buffs cost nothing.
 function ns.RegisterUnitEvent(event, unit, fn)
     local frame = CreateFrame("Frame")
-    local ok = type(frame.RegisterUnitEvent) == "function"
-        and pcall(frame.RegisterUnitEvent, frame, event, unit)
-    if not ok then
-        return ns.RegisterEvent(event, function(name, who, ...)
-            if who == unit then fn(name, who, ...) end
-        end)
-    end
+    frame:RegisterUnitEvent(event, unit)
     frame:SetScript("OnEvent", function(_, name, ...) ns.Try(fn, name, ...) end)
-    return true
-end
-
---- Stops one handler hearing the event.
-function ns.UnregisterEvent(event, fn)
-    local list = handlers[event]
-    if not list then return end
-    for i = #list, 1, -1 do
-        if list[i] == fn then table.remove(list, i) end
-    end
-end
-
---- Did this client know the event when it was registered?
-function ns.KnowsEvent(event)
-    return handlers[event] ~= nil and not unknown[event]
 end
 
 eventFrame:SetScript("OnEvent", function(_, event, ...)
     local list = handlers[event]
     if not list then return end
     for i = 1, #list do
-        local fn = list[i]
-        if fn then
-            local ok, err = pcall(fn, event, ...)
-            if not ok then
-                local handler = ns.CallGlobal("geterrorhandler")
-                if type(handler) == "function" then pcall(handler, err) end
-            end
-        end
+        local ok, err = pcall(list[i], event, ...)
+        if not ok then Report(err) end
     end
 end)
 
@@ -225,30 +160,13 @@ local pending = {}
 --- while one is waiting are folded into it. Nothing repeats on a timer.
 function ns.Coalesce(key, seconds, fn)
     if pending[key] then return false end
-    local timer = rawget(_G, "C_Timer")
-    if type(timer) ~= "table" or type(timer.After) ~= "function" then
-        pcall(fn)
-        return true
-    end
     pending[key] = true
-    local ok = pcall(timer.After, seconds or 0, function()
+    C_Timer.After(seconds or 0, function()
         pending[key] = nil
-        local done, err = pcall(fn)
-        if not done then
-            local handler = ns.CallGlobal("geterrorhandler")
-            if type(handler) == "function" then pcall(handler, err) end
-        end
+        local ok, err = pcall(fn)
+        if not ok then Report(err) end
     end)
-    if not ok then
-        pending[key] = nil
-        pcall(fn)
-    end
     return true
-end
-
---- Is work waiting under `key`?
-function ns.IsPending(key)
-    return pending[key] == true
 end
 
 --------------------------------------------------------------------------------
@@ -268,21 +186,16 @@ function ns.After(seconds, fn)
     end
 end
 
-local function Clock()
-    local clock = rawget(_G, "GetTime")
-    return type(clock) == "function" and clock() or 0
-end
-
 --- Starts Confirm's wait. `armed` is the table that remembers what Confirm
 --- is for; `lit` runs when the wait is over, to draw the button again.
 function ns.HoldConfirm(armed, lit)
-    armed.at = Clock()
+    armed.at = ns.Now()
     ns.After(ns.CONFIRM_WAIT + 0.01, lit)
 end
 
 --- Is Confirm still waiting? A click now is not a yes.
 function ns.ConfirmHeld(armed)
-    return armed ~= nil and armed.at ~= nil and Clock() - armed.at < ns.CONFIRM_WAIT
+    return armed ~= nil and armed.at ~= nil and ns.Now() - armed.at < ns.CONFIRM_WAIT
 end
 
 --------------------------------------------------------------------------------
@@ -348,6 +261,14 @@ function ns.WaitForItem(key, itemID)
         itemWaits[key] = waits
     end
     waits[itemID] = true
+end
+
+--- An item's name, quality, icon and link for list `key`, which is drawn
+--- again once a name the game has not loaded yet comes in.
+function ns.ItemLook(key, itemID)
+    local name, link, quality = ns.ItemInfo(itemID)
+    if not name then ns.WaitForItem(key, itemID) end
+    return name, quality, ns.ItemIcon(itemID), link
 end
 
 --- fn() draws list `key` again, once an item it drew without a name loads.
@@ -543,11 +464,6 @@ end)
 
 ns.RegisterEvent("PLAYER_LOGIN", function()
     if loggedIn then return end
-    if not loaded then
-        loaded = true
-        ns.LoadSavedVariables()
-        RunAll("OnLoad")
-    end
     loggedIn = true
     RunAll("OnLogin")
 end)
@@ -593,11 +509,8 @@ end
 --- those of windows not built yet too ("Window Locations: Set Default"
 --- in the five addons' Settings). Nothing else changes.
 function ns.ResetSpots()
-    local db = ns.DB()
-    local spots = db and db.windowSpots
-    if type(spots) == "table" then
-        for key in pairs(spots) do spots[key] = nil end
-    end
+    local spots = ns.DB().windowSpots
+    for key in pairs(spots) do spots[key] = nil end
     for _, kept in pairs(keptWindows) do
         local first = kept.first
         if first then
@@ -608,10 +521,3 @@ function ns.ResetSpots()
         end
     end
 end
-
---- Has PLAYER_LOGIN run the modules yet?
-function ns.LoggedIn()
-    return loggedIn
-end
-
-ns.L = L

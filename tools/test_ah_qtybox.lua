@@ -1,8 +1,6 @@
 -- The Quantity box on Buy keeps the keyboard after a number is typed (the
--- game leaves it there until Enter or Escape). While it has the keyboard,
--- the pane never writes the box again, so after another item is picked, or
--- after a buy, the box still reads the old number while Buy Now buys a
--- different one.
+-- game leaves it there until Enter or Escape). Once another item is
+-- picked, or after a buy, the box reads what Buy Now buys.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local fake = dofile(lfs_cwd .. "/tools/fake_ah.lua")
@@ -11,9 +9,7 @@ local suite = env.NewSuite("p1_qtybox")
 local ns = env.Load(nil, { before = function() fake.Install(env) end })
 local Buy, Pane, Buying = ns.AuctionBuy, ns.AuctionBuyPane, ns.AuctionBuying
 
-local function Key(id) return C_AuctionHouse.MakeItemKey(id) end
-local function Click(button, mouse) button:GetScript("OnClick")(button, mouse or "LeftButton") end
-local function Wait() env.RunTimers(2.5) end
+local Key, Click, Wait = env.Key, env.Click, env.Wait
 local function ResultRow(name)
     for _, row in ipairs(Buy.results.rows) do
         if row:IsShown() and row.data and row.data.name == name then return row end
@@ -63,7 +59,6 @@ fake.calls = {}
 Click(Pane.buyButton)
 local start = fake.Called("StartCommoditiesPurchase")
 suite.check("Buy Now asks the game for a price", start ~= nil and start[1] == 2770)
-print("   box reads " .. tostring(box:GetText()) .. ", Buy Now asked for " .. tostring(start[2]))
 local firstBad = tonumber(box:GetText()) ~= start[2]
 Buying:Cancel()
 
@@ -84,7 +79,6 @@ env.RunTimers(0.1)
 fake.calls = {}
 Click(Pane.buyButton)
 local again = fake.Called("StartCommoditiesPurchase")
-print("   after the buy: box reads " .. tostring(box:GetText()) .. ", Buy Now asked for " .. tostring(again and again[2]))
 suite.check("after a buy, Buy Now asks for the number the box shows",
     again ~= nil and tonumber(box:GetText()) == again[2],
     "box " .. tostring(box:GetText()) .. " vs asked " .. tostring(again and again[2]))
