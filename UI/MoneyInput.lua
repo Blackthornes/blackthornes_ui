@@ -19,6 +19,11 @@ local Theme, Glass = ns.Theme, ns.Glass
 local Z = Theme.sizes
 local S = Theme.S
 
+-- Room past the numbers for the typing cursor. The game keeps some of a box
+-- for it, and cuts the first number off when the numbers fill the rest.
+local CURSOR = S(14)
+local PAD = S(16)       -- the room inside each end of a box, when not given
+
 local PARTS = {
     { key = "gold", width = S(90), letters = 7, scale = 10000 },
     { key = "silver", width = S(76), letters = 2, scale = 100 },
@@ -31,13 +36,14 @@ function Glass.MoneyInput(parent, opts)
     money:SetHeight(opts.height or Z.input)
     money.boxes = {}
 
+    local pad = opts.pad or PAD
     local coinSize, coinGap = opts.coin or S(26), opts.coinGap or S(8)
     -- From a coin to the next box.
     local after = opts.step and opts.box and (opts.step - opts.box - coinGap - coinSize) or S(14)
     for i, part in ipairs(PARTS) do
         local width = opts.box or part.width
         local box = Glass.Input(money, { width = width, numeric = true, size = opts.size, height = opts.height,
-            pad = opts.pad })
+            pad = pad })
         box:SetJustifyH("RIGHT")
         box:SetMaxLetters(part.letters)
         box.part = part
@@ -64,19 +70,43 @@ function Glass.MoneyInput(parent, opts)
             self:ClearFocus()
             if money.OnEnter then pcall(money.OnEnter) end
         end)
+        -- The keyboard in a box picks its numbers, so typing replaces them.
+        -- A full box (24 silver) takes no more, and seemed stuck.
+        box:HookScript("OnEditFocusGained", function(self) self:HighlightText() end)
+        box:HookScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) end)
+    end
+
+    -- The widest number in the boxes' font, as this client draws it; never
+    -- under the game font's own (0.65 of its size), for a font not in yet.
+    local size = opts.size or Z.fontButton
+    local measure = Glass.Text(money, size, "text")
+    measure:Hide()
+    local function NumberWidth()
+        local widest = size * 0.65
+        for n = 0, 9 do
+            measure:SetText(tostring(n))
+            widest = math.max(widest, measure:GetStringWidth() or 0)
+        end
+        return widest
     end
 
     --- Lays the boxes left to right; `small` narrows the silver and copper
-    --- boxes (two numbers each) when room is short. Sets the width.
-    function money:Lay(small)
+    --- boxes to their two numbers and the cursor when room is short, and
+    --- `tight` also halves the room inside each end and between a coin and
+    --- the next box. Sets the width.
+    function money:Lay(small, tight)
         local x = 0
+        local ends, between = tight and pad / 2 or pad, tight and after / 2 or after
+        local least = small and 2 * NumberWidth() + 2 * ends + CURSOR
         for _, box in ipairs(self.boxes) do
-            local width = (small and box.part.letters <= 2) and small or (opts.box or box.part.width)
+            local full = (opts.box or box.part.width) - 2 * (pad - ends)
+            local width = (small and box.part.letters <= 2) and math.min(full, least) or full
+            box:SetTextInsets(ends, ends, 0, 0)
             box:SetWidth(width)
             box:ClearAllPoints()
             box:SetPoint("LEFT", self, "LEFT", x, 0)
             self:SetWidth(x + width + coinGap + coinSize)
-            x = x + width + coinGap + coinSize + after
+            x = x + width + coinGap + coinSize + between
         end
         return self:GetWidth()
     end

@@ -82,8 +82,8 @@ local MONEY_BOX, MONEY_COIN, MONEY_GAP, MONEY_STEP = S(80), S(20), S(6), S(122)
 -- copper box still shows two numbers, and gold three.
 local MONEY_PAD = S(10)
 local DURATION_WIDTH, DURATION_GAP, DURATION_HEIGHT = S(150), S(10), S(56)
-local BLOCK_GAP, MIN_GAP, LEAST_GAP = S(62), S(20), S(8)
-local SMALL_BOX = S(56)         -- silver and copper boxes when room is short
+local DURATION_PAD, DURATION_PAD_TIGHT = S(18), S(8)   -- beside its words, and with no room left
+local BLOCK_GAP, MIN_GAP, TIGHT_GAP, LEAST_GAP = S(62), S(20), S(12), S(8)
 local POST_WIDTH, POST_HEIGHT = S(300), S(68)
 local TOTAL_LEFT = S(340)       -- Total's column, from Post's left
 local TOTAL_GAP = S(60)         -- the least room between Total and Post
@@ -525,6 +525,9 @@ function Sell:BuildStrip(page)
     strip:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", MAIN_LEFT, 0)
     strip:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -MAIN_RIGHT, 0)
     strip:SetHeight(Sell.FOOT_LINE)
+    -- Over the pane that takes dropped items: it runs under the strip, and
+    -- at the same level it could take Post's clicks.
+    strip:SetFrameLevel((self.pane:GetFrameLevel() or 1) + 5)
     self.strip = strip
     local line = Glass.Etch(strip)
     line:SetPoint("TOPLEFT", strip, "TOPLEFT", 0, 0)
@@ -650,12 +653,25 @@ function Sell:LayoutForm()
     -- Still short: the silver and copper boxes narrow (they hold two
     -- numbers), then the Duration buttons come down toward their words.
     if room < BLOCK_GAP * gaps then
-        self.priceRow.content = self.price:Lay(SMALL_BOX)
-        self.bidRow.content = self.bid:Lay(SMALL_BOX)
+        self.priceRow.content = self.price:Lay(true)
+        self.bidRow.content = self.bid:Lay(true)
         room = Widths()
     end
     if room < MIN_GAP * gaps then
         self:SizeDurations(DURATION_WIDTH - (MIN_GAP * gaps - room) / #self.durationButtons)
+        room = Widths()
+    end
+    -- Gear in German: the Duration buttons sit closer round their words,
+    -- then the money boxes round their numbers, before Deposit runs into
+    -- Total.
+    if room < TIGHT_GAP * gaps then
+        self:SizeDurations(self.durationButtons[1]:GetWidth() - (TIGHT_GAP * gaps - room) / #self.durationButtons,
+            DURATION_PAD_TIGHT)
+        room = Widths()
+    end
+    if room < TIGHT_GAP * gaps then
+        self.priceRow.content = self.price:Lay(true, true)
+        self.bidRow.content = self.bid:Lay(true, true)
         room = Widths()
     end
     self.totalRow:ClearAllPoints()
@@ -672,11 +688,11 @@ function Sell:LayoutForm()
 end
 
 --- Sizes the three Duration buttons to `width` each, never under their
---- longest words.
-function Sell:SizeDurations(width)
+--- longest words and `pad` beside them (DURATION_PAD when not given).
+function Sell:SizeDurations(width, pad)
     local need = 0
     for _, button in ipairs(self.durationButtons) do
-        need = math.max(need, (button.label:GetStringWidth() or 0) + 2 * S(18))
+        need = math.max(need, (button.label:GetStringWidth() or 0) + 2 * (pad or DURATION_PAD))
     end
     width = math.floor(math.max(need, math.min(DURATION_WIDTH, width)) + 0.5)
     local x = 0

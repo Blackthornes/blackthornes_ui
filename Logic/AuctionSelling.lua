@@ -374,12 +374,46 @@ function Selling:Armed()
         and armed.price == self.price and armed.quantity == self.quantity
 end
 
+--- Post found nothing it could list: says why in chat. The form keeps its
+--- item, price and amount for the next click, unless the bags no longer
+--- hold the item. While the auction house is busy the game can say a stack
+--- can't be sold, or that there are none, so its word is not enough.
+function Selling:SayNoStack(item)
+    if Bags():Held(item.key) < 1 then
+        self:BagsChanged()
+        return
+    end
+    local _, inUse = Bags():Find(item.key, true)
+    if self:Waiting() then
+        ns.Print(L["Still listing the last one. Try again in a moment."])
+    elseif inUse then
+        ns.Print(L.Format("%s is in use right now. Put it back in your bags and try again.", item.link or item.name or "?"))
+    else
+        ns.Print(L["the auction house is busy, try again in a moment"])
+    end
+end
+
+--- A listing sent that the game neither put up nor refused by POSTED_WAIT,
+--- with the bags as full as before: the player is told.
+function Selling:WatchPosted(posted)
+    ns.After(self.POSTED_WAIT, function()
+        if self.posted ~= posted then return end
+        self.posted = nil
+        if Bags():Held(posted.key) < posted.had then return end
+        ns.Print(L["could not tell whether that listing went up. Check your Auctions tab"])
+    end)
+end
+
 --- Puts the item up. From the player's click only. When Post asks, the
 --- first click only arms Confirm; the click on Confirm lists it, unless it
 --- comes right after another click (ns.CONFIRM_WAIT). Confirm stays up until
 --- the listing is sent.
 function Selling:Post()
-    if not self:CanPost() then return false end
+    if not self:CanPost() then
+        -- Post was lit for bags that changed since.
+        if self.item and self:Available() < 1 then self:SayNoStack(self.item) else Tell("form") end
+        return false
+    end
     local item = self.item
     if self:Armed() then
         local armed = self.armed
@@ -396,30 +430,34 @@ function Selling:Post()
     -- right-click in the bags puts it there). Not while a listing of ours
     -- is going up: its stack is locked too.
     local loc = Bags():Find(item.key, not self:Waiting())
-    if not loc then return false end
-    local api = Api()
+    if not loc then
+        self:SayNoStack(item)
+        return false
+    end
+    local api, had = Api(), Bags():Held(item.key)
     local duration, quantity, price = self:Duration(), self.quantity, self.price
     local ok, needs
     if item.commodity then
         ok, needs = pcall(api.PostCommodity, loc, duration, quantity, price)
         if ok and needs == true then
-            ok = pcall(api.ConfirmPostCommodity, loc, duration, quantity, price)
+            ok, needs = pcall(api.ConfirmPostCommodity, loc, duration, quantity, price)
         end
     else
         local bid = self:BidToSend()
         ok, needs = pcall(api.PostItem, loc, duration, quantity, bid, price)
         if ok and needs == true then
-            ok = pcall(api.ConfirmPostItem, loc, duration, quantity, bid, price)
+            ok, needs = pcall(api.ConfirmPostItem, loc, duration, quantity, bid, price)
         end
     end
     ns.GateCall("NoteListing")
     if not ok then
-        ns.Debug("the game refused the listing:", tostring(needs))
+        ns.Print(L.Format("the game refused the listing: %s", (tostring(needs):gsub("^.-:%d+: ", ""))))
         return false
     end
     self.armed = nil
-    self.posted = { key = item.key, itemID = item.itemID, quantity = quantity, price = price, at = Now() }
+    self.posted = { key = item.key, itemID = item.itemID, quantity = quantity, price = price, at = Now(), had = had }
     self.sentAt = Now()
+    self:WatchPosted(self.posted)
     Tell("posted")
     return true
 end
@@ -449,13 +487,15 @@ function Selling:BagsChanged()
     local item = self.item
     if not item then return end
     local still = StillInBags(item)
-    if not still then
+    if not still and Bags():Held(item.key) < 1 then
         self:Pick(nil)
         return
     end
-    self.item = still
+    -- Held, but not for sale or none to post: the auction house is busy,
+    -- and the form waits for it (see SayNoStack).
+    self.item = still or item
     local most = self:Available()
-    if (self.quantity or 0) > most then
+    if most > 0 and (self.quantity or 0) > most then
         self.quantity = most
         Tell("form")
     end
@@ -477,14 +517,14 @@ function Selling:OnCreated()
     local item = self.item
     if not item then return end
     local still = StillInBags(item)
-    if not still then
+    if not still and Bags():Held(item.key) < 1 then
         self:Pick(nil)
         Tell("bags")
         return
     end
-    self.item = still
+    self.item = still or item
     local most = self:Available()
-    if (self.quantity or 0) > most then self.quantity = most end
+    if most > 0 and (self.quantity or 0) > most then self.quantity = most end
     -- Out of sight (another tab, folded, or the game's window in use),
     -- nothing is searched: the listings are asked when Sell shows again.
     if InView() then self:AskListings() else self.behind = true end

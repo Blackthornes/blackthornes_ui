@@ -123,3 +123,10 @@ L["%s of %s"] = "%s из %s"
 L["Nothing in your bags worth listing right now."] = "Сейчас в сумках нет ничего, что стоит выставить."
 L["No scans in the last 30 days. Scan the auction house to start the line."] = "За последние 30 дней сканирований нет. Просканируй аукцион, чтобы начать линию."
 L["%d left for your goal."] = "Для цели осталось: %d."
+
+-- Post on the Sell tab, when nothing went up
+L["Still listing the last one. Try again in a moment."] = "Последний лот ещё выставляется. Попробуй ещё раз чуть позже."
+L["%s is in use right now. Put it back in your bags and try again."] = "%s сейчас занят. Верни его в сумки и попробуй ещё раз."
+L["the game refused the listing: %s"] = "игра отказала в лоте: %s"
+L["could not tell whether that listing went up. Check your Auctions tab"] = "не удалось понять, выставился ли лот. Загляни на свою вкладку аукционов"
+L["the auction house is busy, try again in a moment"] = "аукцион занят, попробуй ещё раз через мгновение"
