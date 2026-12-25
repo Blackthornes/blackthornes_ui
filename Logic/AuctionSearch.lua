@@ -531,7 +531,9 @@ function Search:OnResults(added, page)
         self.results = ReadInto({}, Call("GetBrowseResults"))
     end
     self.state = "done"
-    if added then self.askingMore, self.moreSent, self.moreLost = false, nil, false end
+    -- An answer, a late one too: the rest of it may be asked for.
+    self.moreLost = false
+    if added then self.askingMore, self.moreSent = false, nil end
     Tell("results")
 end
 

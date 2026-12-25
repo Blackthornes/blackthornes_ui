@@ -156,7 +156,21 @@ fail = true
 fake.Open()
 env.RunTimers(0.1)
 suite.check("an error on opening leaves Tradeskills' own window open", ui.openedFor == "auction")
+fake.Close()
+fail = false
+-- Ours opens, then fails as it looks again a moment later.
+game._shown = true
+env.Fire("AUCTION_HOUSE_SHOW")
+ui.openedFor = "auction"
+local cover = AH.Cover
+AH.Cover = function() error("boom") end
+env.RunTimers(0.1)
+AH.Cover = cover
+suite.check("so does an error a moment after", AH.failedThisVisit and ui.openedFor == "auction")
 ui.openedFor = nil
+fake.Close()
+fail = true
+fake.Open()
 suite.check("an error on opening brings the game's window back", not frame:IsShown() and game:GetAlpha() == 1)
 suite.check("with no button", not BackShown())
 fake.Close()

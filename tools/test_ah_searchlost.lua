@@ -139,11 +139,16 @@ suite.check("no answer: asked once more", fake.Count("SendBrowseQuery") == 3, fa
 suite.check("no answer twice: the rows it had come back", Settled(2), Seen())
 fake.browseFull = false
 suite.check("and no more rows of the lost search are asked for", Search:More() == false)
-fake.browseFull = true
 fake.browse = { Row(2589) }
 env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
-Steps(1)
 suite.check("a late answer still fills the list", Search:State() == "done" and #Buy.results.data == 1, Seen())
+Search:More()
+Steps(1)
+suite.check("and the rest of it is asked for", fake.Count("RequestMoreBrowseResults") == 1,
+    fake.Count("RequestMoreBrowseResults"))
+fake.browseFull = true
+env.Fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", {})
+Steps(1)
 
 -- Someone else's search takes the answer, twice.
 Search:Browse({ text = "wool" })
