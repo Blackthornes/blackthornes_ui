@@ -487,13 +487,15 @@ function Selling:BagsChanged()
     local item = self.item
     if not item then return end
     local still = StillInBags(item)
-    if not still then
+    if not still and Bags():Held(item.key) < 1 then
         self:Pick(nil)
         return
     end
-    self.item = still
+    -- Held, but not for sale or none to post: the auction house is busy,
+    -- and the form waits for it (see SayNoStack).
+    self.item = still or item
     local most = self:Available()
-    if (self.quantity or 0) > most then
+    if most > 0 and (self.quantity or 0) > most then
         self.quantity = most
         Tell("form")
     end
@@ -515,14 +517,14 @@ function Selling:OnCreated()
     local item = self.item
     if not item then return end
     local still = StillInBags(item)
-    if not still then
+    if not still and Bags():Held(item.key) < 1 then
         self:Pick(nil)
         Tell("bags")
         return
     end
-    self.item = still
+    self.item = still or item
     local most = self:Available()
-    if (self.quantity or 0) > most then self.quantity = most end
+    if most > 0 and (self.quantity or 0) > most then self.quantity = most end
     -- Out of sight (another tab, folded, or the game's window in use),
     -- nothing is searched: the listings are asked when Sell shows again.
     if InView() then self:AskListings() else self.behind = true end

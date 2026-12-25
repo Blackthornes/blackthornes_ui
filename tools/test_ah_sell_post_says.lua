@@ -136,6 +136,10 @@ before = Posts()
 Click(Sell.postButton)
 suite.check("a stack the game won't sell right now is told, and the form kept",
     Posts() == before and Said(BUSY_AH) == 1 and FormKept(), env.ChatText())
+env.Fire("BAG_UPDATE_DELAYED")
+Wait(1)
+suite.check("a bag change meanwhile keeps the form too", Selling.item ~= nil and Selling.price == 232493
+    and Selling.quantity == 5)
 C_AuctionHouse.IsSellItemValid = valid
 C_AuctionHouse.GetAvailablePostCount = function() return 0 end
 Click(Sell.postButton)
