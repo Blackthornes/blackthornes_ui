@@ -29,24 +29,33 @@ function Farmer:Present()
     return type(F()) == "table"
 end
 
---- { perHour = copper|nil, nextLevel = n|nil, toLevelSeconds = n|nil }
-function Farmer:Values()
-    if not self:Present() then return nil end
-    local out = {}
-    local perHour = Read.Number(Read.Call(G, "TrackerUI.PerHour"))
-    if perHour and perHour >= 0 then out.perHour = math.floor(perHour) end
+-- Each number asked for on its own: a readout asks only for what it shows.
+local function PerHour()
+    local perHour = Read.Number((Read.Call(G, "TrackerUI.PerHour")))
+    return perHour and perHour >= 0 and math.floor(perHour) or nil
+end
+
+-- The next level and the seconds to it, or nil.
+local function NextLevel()
     local summary = Read.Call(G, "XP.Summary")
+    local nextLevel, seconds
     pcall(function()
         if type(summary) ~= "table" then return end
         local level = Read.Number(summary.level)
         local cap = Read.Number(summary.cap) or 60
         local toLevel = Read.Number(summary.toLevel)
         if level and level < cap and toLevel and toLevel > 0 then
-            out.nextLevel = level + 1
-            out.toLevelSeconds = toLevel
+            nextLevel, seconds = level + 1, toLevel
         end
     end)
-    return out
+    return nextLevel, seconds
+end
+
+--- { perHour = copper|nil, nextLevel = n|nil, toLevelSeconds = n|nil }
+function Farmer:Values()
+    if not self:Present() then return nil end
+    local nextLevel, seconds = NextLevel()
+    return { perHour = PerHour(), nextLevel = nextLevel, toLevelSeconds = seconds }
 end
 
 --- XP from quests ready to hand in, or nil.
@@ -124,9 +133,9 @@ Readouts.Register({
     key = "farmer.hour", group = "farmer", order = 1,
     label = L["Kills & Loot:"],
     read = function()
-        local v = Farmer:Values()
-        if not v then return nil end
-        return v.perHour and AnHour(v.perHour) or White(Words("Kills & Loot"))
+        if not Farmer:Present() then return nil end
+        local perHour = PerHour()
+        return perHour and AnHour(perHour) or White(Words("Kills & Loot"))
     end,
     window = function() return Read.Field(G, "TrackerUI.frame") end,
     hover = function() return Words("Kills & Loot") end,
@@ -150,10 +159,11 @@ Readouts.Register({
     key = "farmer.level", group = "farmer", order = 3,
     label = L["Grind to 60:"],
     read = function()
-        local v = Farmer:Values()
-        if not (v and v.nextLevel) then return nil end
-        local time = ns.Duration(v.toLevelSeconds)
-        return time and Readouts.Format("Level %d in %s", v.nextLevel, Theme.Paint("text", time)) or nil
+        if not Farmer:Present() then return nil end
+        local nextLevel, seconds = NextLevel()
+        if not nextLevel then return nil end
+        local time = ns.Duration(seconds)
+        return time and Readouts.Format("Level %d in %s", nextLevel, Theme.Paint("text", time)) or nil
     end,
     window = function() return Read.Field(G, "UI.grindView") end,
     hover = function() return Words("Grind to 60") end,

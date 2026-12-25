@@ -2,7 +2,8 @@
 -- UI/List.lua: Glass.List, a scrolled list of glass rows with column
 -- headings that sort, for the auction house.
 --
--- Only as many row frames as fit are made; scrolling hands them other data
+-- Only as many row frames as fit are made, and only as there are rows of
+-- data for them; scrolling hands them other data
 -- and redraws those rows, never the whole list on a timer. The scroll bar is
 -- drawn by hand (the game's Slider runs backward), in a lane of its own at
 -- the right while there is something to scroll: the rows stop short of it,
@@ -62,13 +63,23 @@ local function RowWidth(list)
     return math.max(0, (list:GetWidth() or 0) - 2 * inset - (list.barRoom or 0))
 end
 
+-- A row's height, asked once for each time the list is drawn: how far it
+-- scrolls, where its rows stand and its scroll bar all go by it.
 local function HeightOf(list, item)
     local fn = list.opts.heightOf
-    if fn and item ~= nil then
-        local ok, height = pcall(fn, item, RowWidth(list))
-        if ok and type(height) == "number" and height > 0 then return height end
+    if not fn or item == nil then return list.rowHeight end
+    local width, kept = RowWidth(list), list.heights
+    if kept and kept.width == width and kept[item] then return kept[item] end
+    local ok, height = pcall(fn, item, width)
+    if not (ok and type(height) == "number" and height > 0) then height = list.rowHeight end
+    if kept then
+        if kept.width ~= width then
+            kept = { width = width }
+            list.heights = kept
+        end
+        kept[item] = height
     end
-    return list.rowHeight
+    return height
 end
 
 -- The furthest the list scrolls: from there to the end, every row is
@@ -88,9 +99,12 @@ local function ClampOffset(list, offset)
     return math.max(0, math.min(most, math.floor(offset + 0.5)))
 end
 
--- Where each column sits: the one with no width takes what is left.
+-- Where each column sits: the one with no width takes what is left. The
+-- same table is given until the list's width, the scroll bar's lane or the
+-- columns shown change, so a row laid out from it need not be laid again.
 local function Columns(list)
     local width = list:GetWidth() or 0
+    if list.spots and list.spotsWidth == width and list.spotsRoom == list.barRoom then return list.spots end
     local right = width - Z.rowPad - (list.barRoom or 0)
     local spots = {}
     -- The column with no width takes what is left. Fixed columns after it
@@ -120,6 +134,7 @@ local function Columns(list)
             spots[i] = { left = left, right = right - Z.rowPad }
         end
     end
+    list.spots, list.spotsWidth, list.spotsRoom = spots, width, list.barRoom
     return spots
 end
 
@@ -131,6 +146,8 @@ end
 
 local function LayoutCells(list, row)
     local spots = Columns(list)
+    if row.spots == spots then return end
+    row.spots = spots
     for i, col in ipairs(list.columns) do
         local cell = row.cells[col.key]
         local spot = spots[i]
@@ -147,11 +164,34 @@ end
 -- A row across the body, short of the scroll bar's lane while it shows.
 local function AnchorRow(list, row)
     local inset = list.opts.rowInset or 0
-    local y = -(row.top or (row.slot - 1) * list.rowHeight)
+    local y, right = -(row.top or (row.slot - 1) * list.rowHeight), -(inset + (list.barRoom or 0))
+    if row.anchorY == y and row.anchorRight == right then return end
+    row.anchorY, row.anchorRight = y, right
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", list.body, "TOPLEFT", inset, y)
-    row:SetPoint("TOPRIGHT", list.body, "TOPRIGHT", -(inset + (list.barRoom or 0)), y)
+    row:SetPoint("TOPRIGHT", list.body, "TOPRIGHT", right, y)
 end
+
+-- What every row hears, shared by all of them (row.owner is its list).
+local function RowClick(self, mouse)
+    local fn = self.owner.opts.onClick
+    if self.data and fn then
+        local ok, err = pcall(fn, self, self.data, mouse)
+        if not ok then ns.Print(tostring(err)) end
+    end
+end
+
+local function RowEnter(self)
+    local fn = self.owner.opts.onEnter
+    if self.data and fn then pcall(fn, self, self.data) end
+end
+
+local function RowLeave(self)
+    local fn = self.owner.opts.onLeave
+    if fn then pcall(fn, self, self.data) end
+end
+
+local function RowWheel(self, delta) self.owner:Scroll(-delta * WHEEL_ROWS) end
 
 local function MakeRow(list, index)
     local rowOpts = { height = list.rowHeight }
@@ -186,36 +226,29 @@ local function MakeRow(list, index)
     row.owner = list
     if list.opts.make then list.opts.make(row, list) end
 
-    row:SetScript("OnClick", function(self, mouse)
-        if self.data and list.opts.onClick then
-            local ok, err = pcall(list.opts.onClick, self, self.data, mouse)
-            if not ok then ns.Print(tostring(err)) end
-        end
-    end)
-    row:HookScript("OnEnter", function(self)
-        if self.data and list.opts.onEnter then pcall(list.opts.onEnter, self, self.data) end
-    end)
-    row:HookScript("OnLeave", function(self)
-        if list.opts.onLeave then pcall(list.opts.onLeave, self, self.data) end
-    end)
+    row:SetScript("OnClick", RowClick)
+    row:HookScript("OnEnter", RowEnter)
+    row:HookScript("OnLeave", RowLeave)
     row:EnableMouseWheel(not list.passWheel)
-    row:SetScript("OnMouseWheel", function(_, delta) list:Scroll(-delta * WHEEL_ROWS) end)
+    row:SetScript("OnMouseWheel", RowWheel)
     row:Hide()
     return row
 end
 
--- Rows that fit, made as needed. Rows of their own heights make enough
--- of the shortest to fill the list, and one more to be cut at the foot.
-local function Fit(list)
+-- How many rows the list can show. Rows of their own heights: enough of
+-- the shortest to fill the list, and one more to be cut at the foot.
+local function RowRoom(list)
     local height = BodyHeight(list)
-    local visible = math.max(0, math.floor(height / list.rowHeight + 0.001))
-    local made = visible
-    if Variable(list) then
-        made = math.ceil(height / list.rowHeight - 0.001) + 1
-    else
-        list.visible = visible
-    end
-    for i = #list.rows + 1, made do
+    if Variable(list) then return math.ceil(height / list.rowHeight - 0.001) + 1 end
+    return math.max(0, math.floor(height / list.rowHeight + 0.001))
+end
+
+-- Rows are made as there is something to show in them: a list with three
+-- items has three, however tall it is.
+local function Fit(list)
+    local room = RowRoom(list)
+    if not Variable(list) then list.visible = room end
+    for i = #list.rows + 1, math.min(room, #list.data) do
         list.rows[i] = MakeRow(list, i)
     end
     for _, row in ipairs(list.rows) do LayoutCells(list, row) end
@@ -260,6 +293,223 @@ local lists = setmetatable({}, { __mode = "k" })
 --- lets the turn through to it; their bars still drag.
 function Glass.PassWheels(on)
     for list in pairs(lists) do list:PassWheel(on) end
+end
+
+-- The functions every list has, shared by all of them.
+local Methods = {}
+
+--- Lets every wheel turn through (on) or scrolls with it again.
+function Methods:PassWheel(on)
+    on = on and true or false
+    if (self.passWheel or false) == on then return end
+    self.passWheel = on
+    self.body:EnableMouseWheel(not on)
+    self.bar:EnableMouseWheel(not on)
+    self.thumb:EnableMouseWheel(not on)
+    for _, row in ipairs(self.rows) do row:EnableMouseWheel(not on) end
+end
+function Methods:SetData(data)
+    self.data = type(data) == "table" and data or {}
+    -- (Rows of their own heights are measured once, in Refresh.)
+    if not Variable(self) then self.offset = ClampOffset(self, self.offset) end
+    self.endAskedAt = nil
+    self:Refresh()
+end
+
+--- Back to the top (a new search).
+function Methods:ScrollToTop()
+    self.offset = 0
+    self:Refresh()
+end
+
+function Methods:ScrollTo(offset)
+    local clamped = ClampOffset(self, offset)
+    if clamped == self.offset then return end
+    self.offset = clamped
+    self:Refresh()
+end
+
+function Methods:Scroll(rows)
+    self:ScrollTo(self.offset + rows)
+end
+
+--- Lifts one row's cell off the middle (or back with y 0), for a row
+--- whose second line is empty.
+function Methods:SetCellY(row, key, y)
+    row.cellY = row.cellY or {}
+    if row.cellY[key] == y then return end
+    row.cellY[key] = y
+    row.spots = nil
+    LayoutCells(self, row)
+end
+
+function Methods:SetPicked(fn)
+    self.pickedFn = fn
+    self:Refresh()
+end
+
+function Methods:SetEmpty(text)
+    self.emptyText = text
+    self:Refresh()
+end
+
+function Methods:SetSort(key, reverse)
+    self.sortKey, self.sortReverse = key, reverse and true or false
+    if not self.headings then return end
+    for colKey, button in pairs(self.headings) do
+        local on = colKey == key
+        button.arrow:SetShown(on and self.sortReverse)
+        button.arrow:SetTexCoord(0, 1, 1, 0)
+        button.under:SetShown(on)
+        button.text:SetTextColor(Theme.Unpack(on and "accentHi" or "label"))
+    end
+    self:LayoutHeadings()
+end
+
+--- Shows or hides one column; a hidden one takes no room.
+function Methods:ShowColumn(key, shown)
+    local changed = false
+    for _, col in ipairs(self.columns) do
+        if col.key == key and (not col.hidden) ~= (shown and true or false) then
+            col.hidden = not shown
+            changed = true
+        end
+    end
+    if not changed then return end
+    self.spots = nil
+    for _, row in ipairs(self.rows) do LayoutCells(self, row) end
+    self:Refresh()
+end
+
+local function LayoutHeading(list, col, button, spot)
+    button:ClearAllPoints()
+    button:SetPoint("LEFT", list.heading, "LEFT", spot.left, 0)
+    button:SetWidth(math.max(1, spot.right - spot.left))
+    button.arrow:ClearAllPoints()
+    button.text:ClearAllPoints()
+    button.text:SetPoint("LEFT", button, "LEFT", 0, 0)
+    local textWidth = button.text:GetStringWidth() or 0
+    button.textWidth = textWidth
+    local under = button.under
+    under:ClearAllPoints()
+    under:SetWidth(math.max(1, math.min(textWidth, spot.right - spot.left)))
+    local foot = -(Z.fontHeading / 2 + S(6))
+    if (col.align or "LEFT") == "RIGHT" then
+        -- The arrow follows the word: the word stands in for it.
+        local room = button.arrow:IsShown() and (S(16) + S(8)) or 0
+        button.text:SetPoint("RIGHT", button, "RIGHT", -room, 0)
+        button.arrow:SetPoint("RIGHT", button, "RIGHT", 0, 0)
+        under:SetPoint("TOPRIGHT", button, "RIGHT", -room, foot)
+    else
+        button.text:SetPoint("RIGHT", button, "RIGHT", 0, 0)
+        button.arrow:SetPoint("LEFT", button, "LEFT", textWidth + S(8), 0)
+        under:SetPoint("TOPLEFT", button, "LEFT", 0, foot)
+    end
+end
+
+function Methods:LayoutHeadings()
+    if not self.headings then return end
+    local spots = Columns(self)
+    for i, col in ipairs(self.columns) do
+        local button = self.headings[col.key]
+        local spot = spots[i]
+        -- headingAtName: the first heading stands over the names, past
+        -- the icons.
+        if i == 1 and self.opts.icon and self.opts.headingAtName then
+            spot = { left = NameLeft(self), right = spot.right }
+        end
+        button:SetShown(not col.hidden)
+        -- Laid again only when its spot, its words, its arrow or the scale
+        -- changed, or when its words had no width yet.
+        local arrowUp, scale, words = button.arrow:IsShown(), button:GetEffectiveScale(), button.text:GetText()
+        if button.left ~= spot.left or button.right ~= spot.right or button.arrowUp ~= arrowUp
+            or button.scale ~= scale or button.words ~= words or button.textWidth == 0 then
+            button.left, button.right, button.arrowUp, button.scale = spot.left, spot.right, arrowUp, scale
+            button.words = words
+            LayoutHeading(self, col, button, spot)
+        end
+    end
+end
+
+-- One row: its data, how it reads, and shown.
+local function Draw(self, row, item, index)
+    row.data = item
+    row:SetIndex(index)
+    row:SetPicked(self.pickedFn and self.pickedFn(item) or false)
+    if self.opts.fill then
+        local ok, err = pcall(self.opts.fill, row, item)
+        if not ok then ns.Debug(tostring(err)) end
+    end
+    row:Show()
+end
+
+-- Rows of their own heights, top down; the last one cut at the foot
+-- when the list clips. Counts the rows shown whole.
+local function Stack(self)
+    local data, room = self.data, BodyHeight(self)
+    local y, whole, stop = 0, 0, false
+    for i, row in ipairs(self.rows) do
+        local item = not stop and data[self.offset + i] or nil
+        local height = item ~= nil and HeightOf(self, item) or 0
+        local fits = item ~= nil and (self.opts.clip and y < room - 0.001 or y + height <= room + 0.001)
+        if fits then
+            row:SetHeight(height)
+            row.top = y
+            AnchorRow(self, row)
+            Draw(self, row, item, self.offset + i)
+            if y + height <= room + 0.001 then whole = whole + 1 end
+            y = y + height
+        else
+            stop = true
+            row.data = nil
+            row:Hide()
+        end
+    end
+    self.visible = whole
+end
+
+--- The width a row has now, the one heightOf is asked with.
+function Methods:RowWidth() return RowWidth(self) end
+
+--- Redraws the rows in view, from the data.
+function Methods:Refresh()
+    local data = self.data
+    if Variable(self) then
+        self.heights = {}
+        -- The list may have grown since its rows were made.
+        if #self.rows < math.min(RowRoom(self), #data) then Fit(self) end
+        self.offset = ClampOffset(self, self.offset)
+        Stack(self)
+        local room = self.barRoom
+        DrawBar(self)
+        -- The scroll bar came or went: the rows' widths, so their
+        -- heights, changed.
+        if self.barRoom ~= room then
+            self.offset = ClampOffset(self, self.offset)
+            Stack(self)
+            DrawBar(self)
+        end
+        self.heights = nil
+    else
+        if #self.rows < math.min(self.visible, #data) then Fit(self) end
+        for i, row in ipairs(self.rows) do
+            local item = (i <= self.visible) and data[self.offset + i] or nil
+            if item then
+                Draw(self, row, item, self.offset + i)
+            else
+                row.data = nil
+                row:Hide()
+            end
+        end
+        DrawBar(self)
+    end
+    self.empty:SetText(self.emptyText or "")
+    self.empty:SetShown(#data == 0 and (self.emptyText or "") ~= "")
+    self:LayoutHeadings()
+    if #data > 0 and self.offset + self.visible >= #data and self.endAskedAt ~= #data then
+        self.endAskedAt = #data
+        if self.opts.onScrollEnd then pcall(self.opts.onScrollEnd) end
+    end
 end
 
 --- Builds a list on `parent`; anchor and size it like any frame.
@@ -417,203 +667,7 @@ function Glass.List(parent, opts)
         self:Refresh()
     end)
 
-    --- Lets every wheel turn through (on) or scrolls with it again.
-    function list:PassWheel(on)
-        on = on and true or false
-        if (self.passWheel or false) == on then return end
-        self.passWheel = on
-        self.body:EnableMouseWheel(not on)
-        self.bar:EnableMouseWheel(not on)
-        self.thumb:EnableMouseWheel(not on)
-        for _, row in ipairs(self.rows) do row:EnableMouseWheel(not on) end
-    end
     lists[list] = true
-
-    function list:SetData(data)
-        self.data = type(data) == "table" and data or {}
-        self.offset = ClampOffset(self, self.offset)
-        self.endAskedAt = nil
-        self:Refresh()
-    end
-
-    --- Back to the top (a new search).
-    function list:ScrollToTop()
-        self.offset = 0
-        self:Refresh()
-    end
-
-    function list:ScrollTo(offset)
-        local clamped = ClampOffset(self, offset)
-        if clamped == self.offset then return end
-        self.offset = clamped
-        self:Refresh()
-    end
-
-    function list:Scroll(rows)
-        self:ScrollTo(self.offset + rows)
-    end
-
-    --- Lifts one row's cell off the middle (or back with y 0), for a row
-    --- whose second line is empty.
-    function list:SetCellY(row, key, y)
-        row.cellY = row.cellY or {}
-        if row.cellY[key] == y then return end
-        row.cellY[key] = y
-        LayoutCells(self, row)
-    end
-
-    function list:SetPicked(fn)
-        self.pickedFn = fn
-        self:Refresh()
-    end
-
-    function list:SetEmpty(text)
-        self.emptyText = text
-        self:Refresh()
-    end
-
-    function list:SetSort(key, reverse)
-        self.sortKey, self.sortReverse = key, reverse and true or false
-        if not self.headings then return end
-        for colKey, button in pairs(self.headings) do
-            local on = colKey == key
-            button.arrow:SetShown(on and self.sortReverse)
-            button.arrow:SetTexCoord(0, 1, 1, 0)
-            button.under:SetShown(on)
-            button.text:SetTextColor(Theme.Unpack(on and "accentHi" or "label"))
-        end
-        self:LayoutHeadings()
-    end
-
-    --- Shows or hides one column; a hidden one takes no room.
-    function list:ShowColumn(key, shown)
-        local changed = false
-        for _, col in ipairs(self.columns) do
-            if col.key == key and (not col.hidden) ~= (shown and true or false) then
-                col.hidden = not shown
-                changed = true
-            end
-        end
-        if not changed then return end
-        for _, row in ipairs(self.rows) do LayoutCells(self, row) end
-        self:Refresh()
-    end
-
-    function list:LayoutHeadings()
-        if not self.headings then return end
-        local spots = Columns(self)
-        for i, col in ipairs(self.columns) do
-            local button = self.headings[col.key]
-            local spot = spots[i]
-            -- headingAtName: the first heading stands over the names, past
-            -- the icons.
-            if i == 1 and self.opts.icon and self.opts.headingAtName then
-                spot = { left = NameLeft(self), right = spot.right }
-            end
-            button:SetShown(not col.hidden)
-            button:ClearAllPoints()
-            button:SetPoint("LEFT", self.heading, "LEFT", spot.left, 0)
-            button:SetWidth(math.max(1, spot.right - spot.left))
-            button.arrow:ClearAllPoints()
-            button.text:ClearAllPoints()
-            button.text:SetPoint("LEFT", button, "LEFT", 0, 0)
-            local textWidth = button.text:GetStringWidth() or 0
-            local under = button.under
-            under:ClearAllPoints()
-            under:SetWidth(math.max(1, math.min(textWidth, spot.right - spot.left)))
-            local foot = -(Z.fontHeading / 2 + S(6))
-            if (col.align or "LEFT") == "RIGHT" then
-                -- The arrow follows the word: the word stands in for it.
-                local room = button.arrow:IsShown() and (S(16) + S(8)) or 0
-                button.text:SetPoint("RIGHT", button, "RIGHT", -room, 0)
-                button.arrow:SetPoint("RIGHT", button, "RIGHT", 0, 0)
-                under:SetPoint("TOPRIGHT", button, "RIGHT", -room, foot)
-            else
-                button.text:SetPoint("RIGHT", button, "RIGHT", 0, 0)
-                button.arrow:SetPoint("LEFT", button, "LEFT", textWidth + S(8), 0)
-                under:SetPoint("TOPLEFT", button, "LEFT", 0, foot)
-            end
-        end
-    end
-
-    -- One row: its data, how it reads, and shown.
-    local function Draw(self, row, item, index)
-        row.data = item
-        row:SetIndex(index)
-        row:SetPicked(self.pickedFn and self.pickedFn(item) or false)
-        if self.opts.fill then
-            local ok, err = pcall(self.opts.fill, row, item)
-            if not ok then ns.Debug(tostring(err)) end
-        end
-        row:Show()
-    end
-
-    -- Rows of their own heights, top down; the last one cut at the foot
-    -- when the list clips. Counts the rows shown whole.
-    local function Stack(self)
-        local data, room = self.data, BodyHeight(self)
-        local y, whole, stop = 0, 0, false
-        for i, row in ipairs(self.rows) do
-            local item = not stop and data[self.offset + i] or nil
-            local height = item ~= nil and HeightOf(self, item) or 0
-            local fits = item ~= nil and (self.opts.clip and y < room - 0.001 or y + height <= room + 0.001)
-            if fits then
-                row:SetHeight(height)
-                row.top = y
-                AnchorRow(self, row)
-                Draw(self, row, item, self.offset + i)
-                if y + height <= room + 0.001 then whole = whole + 1 end
-                y = y + height
-            else
-                stop = true
-                row.data = nil
-                row:Hide()
-            end
-        end
-        self.visible = whole
-    end
-
-    --- The width a row has now, the one heightOf is asked with.
-    function list:RowWidth() return RowWidth(self) end
-
-    --- Redraws the rows in view, from the data.
-    function list:Refresh()
-        local data = self.data
-        if Variable(self) then
-            -- The list may have grown since its rows were made.
-            if #self.rows < math.ceil(BodyHeight(self) / self.rowHeight - 0.001) + 1 then Fit(self) end
-            self.offset = ClampOffset(self, self.offset)
-            Stack(self)
-            local room = self.barRoom
-            DrawBar(self)
-            -- The scroll bar came or went: the rows' widths, so their
-            -- heights, changed.
-            if self.barRoom ~= room then
-                self.offset = ClampOffset(self, self.offset)
-                Stack(self)
-                DrawBar(self)
-            end
-        else
-            if #self.rows < self.visible then Fit(self) end
-            for i, row in ipairs(self.rows) do
-                local item = (i <= self.visible) and data[self.offset + i] or nil
-                if item then
-                    Draw(self, row, item, self.offset + i)
-                else
-                    row.data = nil
-                    row:Hide()
-                end
-            end
-            DrawBar(self)
-        end
-        self.empty:SetText(self.emptyText or "")
-        self.empty:SetShown(#data == 0 and (self.emptyText or "") ~= "")
-        self:LayoutHeadings()
-        if #data > 0 and self.offset + self.visible >= #data and self.endAskedAt ~= #data then
-            self.endAskedAt = #data
-            if self.opts.onScrollEnd then pcall(self.opts.onScrollEnd) end
-        end
-    end
-
+    for name, fn in pairs(Methods) do list[name] = fn end
     return list
 end

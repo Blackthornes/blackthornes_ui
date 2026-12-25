@@ -252,9 +252,16 @@ function XPLine:Update(levelHint)
         SetShown(self, false)
         return
     end
-    self.fill = { earned, readyTo, restedTo }
-    SetShown(self, true)
-    self:Draw()
+    -- The quest log talks often with no XP moved: nothing to draw then. A
+    -- bar of a new size draws the line itself; one of a new scale is drawn
+    -- here.
+    local fill, px = self.fill, Glass.Pixel(ns.Bar.frame)
+    if not (fill and fill[1] == earned and fill[2] == readyTo and fill[3] == restedTo and self.drawnPx == px) then
+        self.drawnPx = px
+        self.fill = { earned, readyTo, restedTo }
+        SetShown(self, true)
+        self:Draw()
+    end
     if TipUp() then self:ShowTip(true) end
 end
 

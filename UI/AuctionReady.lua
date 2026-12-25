@@ -139,7 +139,7 @@ function Ready:Shape(line, width)
     local noteLines = Lines(self.measureNote, note, railText)
     local height = Ready.ROW + (nameLines - 1) * NAME_LINE + math.max(0, noteLines - 1) * NOTE_LINE
     return {
-        nameWidth = nameWidth, nameLines = nameLines, noteWidth = railText,
+        width = width, nameWidth = nameWidth, nameLines = nameLines, noteWidth = railText,
         note = note, color = color, height = height,
     }
 end
@@ -233,10 +233,16 @@ local function MakeRow(row)
     row:HookScript("OnLeave", function(self) Ready:ShowActions(self) end)
 end
 
+-- Each line's shape from when the list last asked how tall it is, which it
+-- does right before it fills the row.
+local shapes = setmetatable({}, { __mode = "k" })
+
 local function FillRow(row, line)
     local ts = TS()
     local list = row.owner
-    local shape = Ready:Shape(line, list:RowWidth())
+    local width = list:RowWidth()
+    local shape = shapes[line]
+    if not (shape and shape.width == width) then shape = Ready:Shape(line, width) end
     row.icon:SetTexture(ns.ItemIcon(line.itemID))
     row.edge:SetQuality(select(3, ns.ItemInfo(line.itemID)))
     row.name:SetWidth(shape.nameWidth)
@@ -465,7 +471,11 @@ function Ready:Build(page)
         noHeading = true,
         columns = {},
         rowHeight = Ready.ROW,
-        heightOf = function(line, width) return Ready:Shape(line, width).height end,
+        heightOf = function(line, width)
+            local shape = Ready:Shape(line, width)
+            shapes[line] = shape
+            return shape.height
+        end,
         clip = true,
         make = MakeRow,
         fill = FillRow,
@@ -529,6 +539,7 @@ end
 function Ready:Draw()
     if not self.built or not self.shown then return end
     if not self:Active() then return end
+    self.drawWanted = false
     local ts = TS()
     self:DrawTop()
     local lines = ts:SellLines() or {}
@@ -544,8 +555,14 @@ function Ready:Draw()
     Window():UpdateWorth()
 end
 
+-- Drawn already since it was asked for (opening the tab does both): done.
+local function DrawWanted()
+    if Ready.drawWanted then Ready:Draw() end
+end
+
 function Ready:DrawSoon()
-    ns.Coalesce("auctionReady.draw", 0.05, function() Ready:Draw() end)
+    self.drawWanted = true
+    ns.Coalesce("auctionReady.draw", 0.05, DrawWanted)
 end
 
 function Ready:Show()

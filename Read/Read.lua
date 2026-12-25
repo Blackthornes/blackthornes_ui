@@ -19,51 +19,69 @@ local _, ns = ...
 local Read = {}
 ns.Read = Read
 
-local function Pack(...)
-    return { n = select("#", ...), ... }
+-- Each path's parts, split the first time it is asked for: the calls below
+-- come with every bag, loot and money event.
+local split = {}
+local function Parts(path)
+    local parts = split[path]
+    if not parts then
+        parts = {}
+        for part in path:gmatch("[^%.]+") do parts[#parts + 1] = part end
+        split[path] = parts
+    end
+    return parts
 end
+
+local function Reach(globalName, path, ...)
+    local owner = _G[globalName]
+    if type(owner) ~= "table" then return nil end
+    local parts = Parts(path)
+    for i = 1, #parts - 1 do
+        owner = owner[parts[i]]
+        if type(owner) ~= "table" then return nil end
+    end
+    local fn = owner[parts[#parts]]
+    if type(fn) ~= "function" then return nil end
+    return fn(owner, ...)
+end
+
+--- What a pcall gave, without its ok: nil when it raised.
+function Read.Results(ok, ...)
+    if ok then return ... end
+    return nil
+end
+local Results = Read.Results
 
 --- Finds _G[globalName], walks `path` ("TrackerUI.PerHour") and calls its
 --- last part as a method on the table holding it, with the extra values.
 --- Gives the call's values, or nil when any part is missing or raises.
 function Read.Call(globalName, path, ...)
-    local args = Pack(...)
-    local out = Pack(pcall(function()
-        local owner = _G[globalName]
-        if type(owner) ~= "table" then return nil end
-        local parts = {}
-        for part in path:gmatch("[^%.]+") do parts[#parts + 1] = part end
-        for i = 1, #parts - 1 do
-            owner = owner[parts[i]]
-            if type(owner) ~= "table" then return nil end
-        end
-        local fn = owner[parts[#parts]]
-        if type(fn) ~= "function" then return nil end
-        return fn(owner, unpack(args, 1, args.n))
-    end))
-    if not out[1] then return nil end
-    return unpack(out, 2, out.n)
+    return Results(pcall(Reach, globalName, path, ...))
+end
+
+local function Walk(globalName, path)
+    local node = _G[globalName]
+    for _, part in ipairs(Parts(path)) do
+        if type(node) ~= "table" then return nil end
+        node = node[part]
+    end
+    return node
 end
 
 --- Reads a field: _G[globalName] then each part of `path`, or nil.
 function Read.Field(globalName, path)
-    local ok, value = pcall(function()
-        local node = _G[globalName]
-        for part in path:gmatch("[^%.]+") do
-            if type(node) ~= "table" then return nil end
-            node = node[part]
-        end
-        return node
-    end)
+    local ok, value = pcall(Walk, globalName, path)
     if ok then return value end
     return nil
 end
+
+local function Plain(value) return value + 0 end
 
 --- The value when it is a plain number that can be added to, else nil (a
 --- secret value from inside a dungeon raises when touched).
 function Read.Number(value)
     if type(value) ~= "number" then return nil end
-    local ok, sum = pcall(function() return value + 0 end)
+    local ok, sum = pcall(Plain, value)
     if not ok or sum ~= sum then return nil end
     return sum
 end

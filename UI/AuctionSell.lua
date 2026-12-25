@@ -360,6 +360,8 @@ end
 local function PlaceCoins(row)
     local cell = row.cells.price
     local inset, column = row.coinInset or COIN_INSET, row.coinColumn or COIN_COLUMN
+    if row.coinsInset == inset and row.coinsColumn == column then return end
+    row.coinsInset, row.coinsColumn = inset, column
     for i, text in ipairs(row.coins) do
         text:ClearAllPoints()
         -- Copper first from the right, then silver, then gold.
@@ -1084,7 +1086,7 @@ function Sell:Show()
     self:LayBody(ready)
     self.bags:SetShown(not ready)
     if ready then
-        Bags:Read()
+        Bags:Forget()
         ns.AuctionReady:Show()
     else
         ns.AuctionReady:Hide()
@@ -1116,7 +1118,8 @@ function Sell:OnLoad()
     local function BagsChanged()
         ns.Coalesce("auctionSell.bags", 0.2, function()
             if not Window():Showing("sell") then return end
-            if ns.AuctionReady.shown then Bags:Read() else Sell:DrawBags(true) end
+            -- Ready to Sell needs the bags only when a row is picked.
+            if ns.AuctionReady.shown then Bags:Forget() else Sell:DrawBags(true) end
         end)
     end
     ns.RegisterEvent("BAG_UPDATE_DELAYED", BagsChanged)

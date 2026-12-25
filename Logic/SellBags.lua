@@ -149,17 +149,23 @@ function Bags:Find(key, orLocked)
     return nil
 end
 
---- The row for the item at bag, slot, from the last read.
+--- Drops the last read: the bags changed while nobody looked. The next one
+--- to ask for a row reads them again.
+function Bags:Forget()
+    self.rows, self.byKey = nil, nil
+end
+
 --- The first row of `itemID` (any level or suffix), or nil.
 function Bags:ByItem(itemID)
-    for _, row in ipairs(self.rows or {}) do
+    for _, row in ipairs(self.rows or self:Read()) do
         if row.itemID == itemID then return row end
     end
     return nil
 end
 
+--- The row for the item at bag, slot, from the last read.
 function Bags:At(bag, slot)
-    for _, row in ipairs(self.rows or {}) do
+    for _, row in ipairs(self.rows or self:Read()) do
         if row.bag == bag and row.slot == slot then return row end
     end
     local api = Api()

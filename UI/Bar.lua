@@ -238,8 +238,9 @@ function Bar:Fit()
     self:Apply()
 end
 
+local function FitNow() Bar:Fit() end
 function Bar:FitSoon()
-    ns.Coalesce("fit", 0.2, function() Bar:Fit() end)
+    ns.Coalesce("fit", 0.2, FitNow)
 end
 
 --- Shows the bar when Show the Bar is on and the top edge has room.
