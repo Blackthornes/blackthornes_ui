@@ -987,7 +987,8 @@ function Sell:PickFromGame(location)
     local row = bag and Bags:At(bag, slot)
     if row then
         Selling:Pick(row)
-        self:DrawBags(false)
+        -- Ready to Sell has the rail's heading and count while it shows.
+        if not ns.AuctionReady.shown then self:DrawBags(false) end
     end
 end
 

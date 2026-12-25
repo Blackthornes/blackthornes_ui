@@ -26,11 +26,6 @@ local Theme, Glass = ns.Theme, ns.Glass
 local Z = Theme.sizes
 local S = Theme.S
 
--- Which list and item a Want box holds a number for.
-local function WantKey(group, line)
-    return tostring(group and group.index) .. ":" .. tostring(line and line.itemID)
-end
-
 local function TS() return ns.Read and ns.Read.Tradeskills end
 local function Window() return ns.AuctionWindow end
 
@@ -70,6 +65,30 @@ end
 -- Item rows
 --------------------------------------------------------------------------------
 
+-- Does a Want box hold its number for this item on this list?
+local function WantIsFor(typedFor, group, line)
+    return typedFor ~= nil and typedFor.list == group.key and typedFor.itemID == line.itemID
+end
+
+-- Keeps the number typed in a row's Want box, for the list and item it was
+-- typed for. The row may hold another item by now, or none: a scroll, a
+-- redraw or another list picked.
+local function SaveWant(row)
+    local typedFor = row.wantFor
+    local n = tonumber(row.want:GetText())
+    if not (typedFor and n and n > 0 and n ~= typedFor.want) then return end
+    -- The list by its key: one deleted moves the others' places.
+    for _, group in ipairs(Lists.groups or {}) do
+        if group.own and group.key == typedFor.list then
+            typedFor.want = n
+            TS():SetWant(group.index, typedFor.itemID, n)
+            -- Often heard while the list is being drawn: again after it.
+            ns.Coalesce("lists.draw", 0, function() Lists:Draw() end)
+            return
+        end
+    end
+end
+
 -- What an item still costs; nil when you have enough or it has no price.
 local function CostOf(line)
     return (line.need or 0) > 0 and line.cost or nil
@@ -105,18 +124,9 @@ local function MakeItemRow(row)
     local want = Glass.Input(row, { numeric = true, width = S(130), height = Z.rowButton, size = Z.fontSmall })
     want:SetJustifyH("RIGHT")
     want:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-    want:HookScript("OnEditFocusLost", function(self)
-        local group = Lists:Picked()
-        local n = tonumber(self:GetText())
-        -- Only for the item the number was typed for: a scroll or a redraw
-        -- can hand the row another item while the box has the keyboard.
-        local typedFor = row.wantFor
-        if not (row.data and group and typedFor and typedFor.key == WantKey(group, row.data)) then return end
-        if group.own and n and n > 0 and n ~= row.data.want then
-            TS():SetWant(group.index, row.data.itemID, n)
-            Lists:Draw()
-        end
-    end)
+    want:HookScript("OnEditFocusLost", function() SaveWant(row) end)
+    -- Its row went away, or the list picked has no Want boxes.
+    want:HookScript("OnHide", function() if want:HasFocus() then want:ClearFocus() end end)
     row.want = want
 end
 
@@ -132,24 +142,14 @@ local function FillItemRow(row, line)
     row.want:ClearAllPoints()
     row.want:SetPoint("RIGHT", row.cells.want, "RIGHT", 0, 0)
     if own then
-        local key = WantKey(group, line)
-        local focused = row.want:HasFocus()
-        local typedFor = row.wantFor
-        if focused and not (typedFor and typedFor.key == key) then
+        if row.want:HasFocus() and not WantIsFor(row.wantFor, group, line) then
             -- Another item now: what was typed is kept for the item it was
-            -- typed for, never saved on this one.
-            row.wantFor = nil
-            local n = tonumber(row.want:GetText())
+            -- typed for (SaveWant), never saved on this one.
             row.want:ClearFocus()
-            if typedFor and n and n > 0 and n ~= typedFor.want then
-                TS():SetWant(typedFor.index, typedFor.itemID, n)
-                ns.Coalesce("lists.draw", 0, function() Lists:Draw() end)
-            end
-            focused = false
         end
-        if not focused then
+        if not row.want:HasFocus() then
             row.want:SetText(tostring(line.want or 0))
-            row.wantFor = { key = key, index = group.index, itemID = line.itemID, want = line.want }
+            row.wantFor = { list = group.key, itemID = line.itemID, want = line.want }
         end
         row.cells.want:SetText("")
     else

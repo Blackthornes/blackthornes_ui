@@ -172,6 +172,12 @@ end
 -- asked once more.
 Search.ANSWER_WAIT = 6
 
+-- No answer is coming: the rows from before show again, or none.
+local function Settle()
+    Search.state = (#Search.results > 0) and "done" or "idle"
+    Tell("state")
+end
+
 -- Sends through the gate under one key, so a newer search replaces one still
 -- waiting. kind is "browse" or "favorites".
 local function Ask(kind, send)
@@ -196,17 +202,14 @@ local function Ask(kind, send)
             Search.ours = true
             Search.sentToken = token
             -- The game says nothing when a request is lost: with no answer
-            -- by then, it is asked once more.
+            -- by then, it is asked once more, then given up.
             ns.After(Search.ANSWER_WAIT, function()
-                if token == Search.token then Search:AskAgain() end
+                if token == Search.token and not Search:AskAgain() then Search:GiveUp() end
             end)
             return true
         end,
         onGiveUp = function()
-            if token == Search.token and Search.state == "waiting" then
-                Search.state = (#Search.results > 0) and "done" or "idle"
-                Tell("state")
-            end
+            if token == Search.token and Search.state == "waiting" then Settle() end
         end,
     })
     Tell("state")
@@ -422,12 +425,17 @@ function Search:Adopt(claim, query)
         self.lastSend = function() Api().SearchForItemKeys(keys, sorts) end
     end
     self.adopted = claim
-    -- A list's search Tradeskills sends again itself; a search for one item
-    -- it never does, so that one is asked once more here when no answer comes.
+    -- A list's search Tradeskills sends again itself, and each one it sends is
+    -- taken here anew: this one is given up once the next would have come. A
+    -- search for one item is asked once more here when no answer comes.
+    local token = self.token
     if claim.name then
-        local token = self.token
         ns.After(self.ANSWER_WAIT, function()
-            if token == Search.token then Search:AskAgain() end
+            if token == Search.token and not Search:AskAgain() then Search:GiveUp() end
+        end)
+    else
+        ns.After(self.ANSWER_WAIT + self.LIST_CLAIM_WAIT, function()
+            if token == Search.token then Search:GiveUp() end
         end)
     end
     Tell("adopted")
@@ -494,6 +502,16 @@ function Search:AskAgain()
     return true
 end
 
+--- The search that is out was lost for good: stop waiting for it, so Buy
+--- does not read Searching until the player searches again. A late answer
+--- still fills the list. One waiting its turn at the gate still stands.
+function Search:GiveUp()
+    if self.state ~= "waiting" or self.sentToken ~= self.token then return end
+    -- The rows from before belong to an older search: no more pages of it.
+    self.moreLost = true
+    Settle()
+end
+
 --- The game's answer. A page more comes with its own rows (`page`), and only
 --- those are read. Reading every row again made each page slower to show
 --- than the one before it.
@@ -501,7 +519,7 @@ function Search:OnResults(added, page)
     if not self.ours then
         -- Ours was taken by someone else's search before its answer came:
         -- ask once more, then keep what we had.
-        self:AskAgain()
+        if not self:AskAgain() then self:GiveUp() end
         return
     end
     -- An answer to an older search of ours while the newest still waits
@@ -513,7 +531,9 @@ function Search:OnResults(added, page)
         self.results = ReadInto({}, Call("GetBrowseResults"))
     end
     self.state = "done"
-    if added then self.askingMore, self.moreSent, self.moreLost = false, nil, false end
+    -- An answer, a late one too: the rest of it may be asked for.
+    self.moreLost = false
+    if added then self.askingMore, self.moreSent = false, nil end
     Tell("results")
 end
 
