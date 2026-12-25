@@ -174,12 +174,22 @@ Why: A right-click in the bags locked the stack in the game's hidden Sell
 
 ## Room in a money box
 Files: ^UI/(Glass|MoneyInput|AuctionSell|AuctionBuyPane)
-Lines: SMALL_BOX|MONEY_BOX|SetTextInsets|inputPad|pad
+Lines: CURSOR|MONEY_BOX|SetTextInsets|inputPad|pad|Lay\(
 Check: Every money box keeps room for three gold numbers or two silver or
-  copper numbers, in all six languages, after its inset.
+  copper numbers, and for the typing cursor, in all six languages, after its
+  inset. Measure numbers at 0.65 of the font size, as the game draws them.
   tools/test_ah_money_room.lua measures it.
 Why: The game cuts text that runs past a box's inset; the preview does not,
-  so a narrowed silver box showed "7" for 17 only in game (2026-12-17).
+  so a narrowed silver box showed "7" for 17 only in game (2026-12-17), and
+  "4" for 24 after a fix that left no room for the cursor (2026-12-25).
+
+## A button that can do nothing
+Files: ^Logic/Auction
+Lines: return false
+Check: A click on a lit Post, Buy Now or Cancel that sends nothing says why
+  in chat, or draws the button grey.
+Why: Post did nothing, with no words, when the stack was in use, the game
+  refused the listing or a listing was lost (2026-12-25).
 
 ## A price for one or for all
 Lines: buyoutAmount|bidAmount|minBid|unitPrice|numOwnerItems|containsOwnerItem

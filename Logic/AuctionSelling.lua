@@ -374,12 +374,47 @@ function Selling:Armed()
         and armed.price == self.price and armed.quantity == self.quantity
 end
 
+-- How many of the item the bags hold now.
+local function InBags(key)
+    for _, row in ipairs(Bags():Read()) do
+        if row.key == key then return row.count end
+    end
+    return 0
+end
+
+--- Post found nothing it could list: says why in chat, and the form is
+--- drawn again from the bags as they are now.
+function Selling:SayNoStack(item)
+    if self:Waiting() then
+        ns.Print(L["Still listing the last one. Try again in a moment."])
+    elseif InBags(item.key) > 0 then
+        ns.Print(L.Format("%s is in use right now. Put it back in your bags and try again.", item.link or item.name or "?"))
+    end
+    self:BagsChanged()
+    Tell("form")
+end
+
+--- A listing sent that the game neither put up nor refused by POSTED_WAIT,
+--- with the bags as full as before: the player is told.
+function Selling:WatchPosted(posted)
+    ns.After(self.POSTED_WAIT, function()
+        if self.posted ~= posted then return end
+        self.posted = nil
+        if InBags(posted.key) < posted.had then return end
+        ns.Print(L["could not tell whether that listing went up. Check your Auctions tab"])
+    end)
+end
+
 --- Puts the item up. From the player's click only. When Post asks, the
 --- first click only arms Confirm; the click on Confirm lists it, unless it
 --- comes right after another click (ns.CONFIRM_WAIT). Confirm stays up until
 --- the listing is sent.
 function Selling:Post()
-    if not self:CanPost() then return false end
+    if not self:CanPost() then
+        -- Post was lit for bags that changed since.
+        if self.item and self:Available() < 1 then self:SayNoStack(self.item) else Tell("form") end
+        return false
+    end
     local item = self.item
     if self:Armed() then
         local armed = self.armed
@@ -396,30 +431,34 @@ function Selling:Post()
     -- right-click in the bags puts it there). Not while a listing of ours
     -- is going up: its stack is locked too.
     local loc = Bags():Find(item.key, not self:Waiting())
-    if not loc then return false end
-    local api = Api()
+    if not loc then
+        self:SayNoStack(item)
+        return false
+    end
+    local api, had = Api(), InBags(item.key)
     local duration, quantity, price = self:Duration(), self.quantity, self.price
     local ok, needs
     if item.commodity then
         ok, needs = pcall(api.PostCommodity, loc, duration, quantity, price)
         if ok and needs == true then
-            ok = pcall(api.ConfirmPostCommodity, loc, duration, quantity, price)
+            ok, needs = pcall(api.ConfirmPostCommodity, loc, duration, quantity, price)
         end
     else
         local bid = self:BidToSend()
         ok, needs = pcall(api.PostItem, loc, duration, quantity, bid, price)
         if ok and needs == true then
-            ok = pcall(api.ConfirmPostItem, loc, duration, quantity, bid, price)
+            ok, needs = pcall(api.ConfirmPostItem, loc, duration, quantity, bid, price)
         end
     end
     ns.GateCall("NoteListing")
     if not ok then
-        ns.Debug("the game refused the listing:", tostring(needs))
+        ns.Print(L.Format("the game refused the listing: %s", (tostring(needs):gsub("^.-:%d+: ", ""))))
         return false
     end
     self.armed = nil
-    self.posted = { key = item.key, itemID = item.itemID, quantity = quantity, price = price, at = Now() }
+    self.posted = { key = item.key, itemID = item.itemID, quantity = quantity, price = price, at = Now(), had = had }
     self.sentAt = Now()
+    self:WatchPosted(self.posted)
     Tell("posted")
     return true
 end

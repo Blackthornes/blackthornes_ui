@@ -123,3 +123,9 @@ L["%s of %s"] = "%s von %s"
 L["Nothing in your bags worth listing right now."] = "Nichts in deinen Taschen lohnt sich gerade einzustellen."
 L["No scans in the last 30 days. Scan the auction house to start the line."] = "Keine Scans in den letzten 30 Tagen. Scanne das Auktionshaus, um die Linie zu beginnen."
 L["%d left for your goal."] = "Noch %d für dein Ziel."
+
+-- Post on the Sell tab, when nothing went up
+L["Still listing the last one. Try again in a moment."] = "Dein letztes Angebot geht noch raus. Versuch es gleich noch mal."
+L["%s is in use right now. Put it back in your bags and try again."] = "%s ist gerade in Benutzung. Leg es zurück in deine Taschen und versuch es noch mal."
+L["the game refused the listing: %s"] = "das Spiel hat das Angebot abgelehnt: %s"
+L["could not tell whether that listing went up. Check your Auctions tab"] = "es ließ sich nicht feststellen, ob das Angebot eingestellt wurde. Sieh in deinem Reiter Auktionen nach"

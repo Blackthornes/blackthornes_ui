@@ -415,13 +415,39 @@ function Object:SetChecked(value) self._checked = value and true or false end
 function Object:GetChecked() return self._checked end
 
 -- Edit boxes
-function Object:SetFocus() self._focus = true end
-function Object:ClearFocus() self._focus = false end
+-- As the client: the keyboard coming to a box, or leaving it, is heard once.
+function Object:SetFocus()
+    if self._focus then return end
+    self._focus = true
+    local fn = self._scripts.OnEditFocusGained
+    if fn then fn(self) end
+end
+function Object:ClearFocus()
+    if not self._focus then return end
+    self._focus = false
+    local fn = self._scripts.OnEditFocusLost
+    if fn then fn(self) end
+end
+--- HighlightText() picks all the words, HighlightText(0, 0) none.
+function Object:HighlightText(from, to) self._picked = not (from == to and from ~= nil) end
 function Object:HasFocus() return self._focus == true end
+function Object:SetMaxLetters(value) self._maxLetters = value end
 function Object:SetTextInsets(l, r, t, b) self._insets = { l or 0, r or 0, t or 0, b or 0 } end
 function Object:GetTextInsets() return unpack(self._insets or { 0, 0, 0, 0 }) end
 function Object:EnableMouseWheel(value) self._wheel = value and true or false end
 function Object:IsMouseWheelEnabled() return self._wheel == true end
+
+--- The player clicks into an edit box and presses `keys`, one at a time.
+--- Picked words are replaced by the first; a full box (SetMaxLetters)
+--- takes no more.
+function env.Keys(box, keys)
+    box:SetFocus()
+    for key in keys:gmatch(".") do
+        local text = box._picked and "" or tostring(box:GetText() or "")
+        box._picked = false
+        if not box._maxLetters or #text < box._maxLetters then env.Type(box, text .. key) end
+    end
+end
 
 --- Types `text` into an edit box as the player would (OnTextChanged hears
 --- it as the player's own typing).
@@ -520,7 +546,12 @@ function Object:SetWordWrap(value) self._wordWrap = value end
 function Object:SetShadowOffset(x, y) self._shadow = { x, y } end
 function Object:SetShadowColor(...) self._shadowColor = { ... } end
 
---- How wide the text draws: half the font size a letter, the whole size for
+-- How wide a letter and a number draw, of the font size. The game's font
+-- draws a number at 0.65 and German words at about 0.58 a letter (measured
+-- from a game screenshot, 2026-12-25); a suite that checks room sets those.
+env.letterWidth, env.numberWidth = 0.5, 0.5
+
+--- How wide the text draws: so much of the font size a letter, the whole size for
 --- a Chinese character, coin icons as one size, colour codes as nothing.
 function env.TextWidth(text, size)
     text = tostring(text or "")
@@ -529,7 +560,8 @@ function env.TextWidth(text, size)
     text = text:gsub("|T.-|t", function() width = width + size; return "" end)
     for char in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
         local byte = char:byte()
-        width = width + (byte >= 0xE2 and size or size * 0.5)
+        local number = byte >= 0x30 and byte <= 0x39
+        width = width + (byte >= 0xE2 and size or number and size * env.numberWidth or size * env.letterWidth)
     end
     return width
 end

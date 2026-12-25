@@ -123,3 +123,9 @@ L["%s of %s"] = "%s / %s"
 L["Nothing in your bags worth listing right now."] = "你的背包里现在没有值得上架的东西。"
 L["No scans in the last 30 days. Scan the auction house to start the line."] = "最近 30 天没有扫描。扫描拍卖行开始画线。"
 L["%d left for your goal."] = "你的目标还差 %d 项。"
+
+-- Post on the Sell tab, when nothing went up
+L["Still listing the last one. Try again in a moment."] = "上一件还在上架。请稍后再试。"
+L["%s is in use right now. Put it back in your bags and try again."] = "%s 正在使用中。请把它放回背包后再试一次。"
+L["the game refused the listing: %s"] = "游戏拒绝了这次上架：%s"
+L["could not tell whether that listing went up. Check your Auctions tab"] = "看不出那件拍卖有没有上架。看看你的拍卖标签页"
