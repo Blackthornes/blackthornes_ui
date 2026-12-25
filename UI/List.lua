@@ -419,12 +419,13 @@ function Methods:LayoutHeadings()
             spot = { left = NameLeft(self), right = spot.right }
         end
         button:SetShown(not col.hidden)
-        -- Laid again only when its spot, its arrow or the scale changed, or
-        -- when its word had no width yet.
-        local arrowUp, scale = button.arrow:IsShown(), button:GetEffectiveScale()
+        -- Laid again only when its spot, its words, its arrow or the scale
+        -- changed, or when its words had no width yet.
+        local arrowUp, scale, words = button.arrow:IsShown(), button:GetEffectiveScale(), button.text:GetText()
         if button.left ~= spot.left or button.right ~= spot.right or button.arrowUp ~= arrowUp
-            or button.scale ~= scale or button.textWidth == 0 then
+            or button.scale ~= scale or button.words ~= words or button.textWidth == 0 then
             button.left, button.right, button.arrowUp, button.scale = spot.left, spot.right, arrowUp, scale
+            button.words = words
             LayoutHeading(self, col, button, spot)
         end
     end

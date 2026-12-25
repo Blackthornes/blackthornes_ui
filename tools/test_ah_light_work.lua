@@ -99,6 +99,16 @@ check("a third item, a third row", #short.rows == 3 and short.rows[3]:IsShown()
 short:SetData({ "a" })
 check("rows with no item are out of sight", not short.rows[2]:IsShown() and not short.rows[3]:IsShown())
 
+-- A heading given other words (Snipe's Under Average, then Profit) gets its
+-- gold line as long as the new ones.
+local head = short.headings.name
+short:SetSort("name", false)
+local before = head.under:GetWidth()
+head.text:SetText("A Much Longer Heading")
+short:SetSort("name", false)
+check("the line under a heading follows its words", head.under:GetWidth() > before
+    and head.under:GetWidth() == head.text:GetStringWidth(), head.under:GetWidth())
+
 -- 3. One set of functions for all of them.
 local one, two = Glass.Button(UIParent, "One"), Glass.Button(UIParent, "Two")
 check("buttons share their functions", one.SetStyle == two.SetStyle and one.Snap == two.Snap
