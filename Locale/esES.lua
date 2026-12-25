@@ -129,3 +129,4 @@ L["Still listing the last one. Try again in a moment."] = "Aún se está publica
 L["%s is in use right now. Put it back in your bags and try again."] = "%s está en uso ahora mismo. Vuelve a ponerlo en tus bolsas e inténtalo de nuevo."
 L["the game refused the listing: %s"] = "el juego rechazó la subasta: %s"
 L["could not tell whether that listing went up. Check your Auctions tab"] = "no se pudo saber si esa subasta se publicó. Mira tu pestaña Subastas"
+L["the auction house is busy, try again in a moment"] = "la casa de subastas está ocupada, prueba de nuevo en un momento"

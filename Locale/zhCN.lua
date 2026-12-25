@@ -129,3 +129,4 @@ L["Still listing the last one. Try again in a moment."] = "上一件还在上架
 L["%s is in use right now. Put it back in your bags and try again."] = "%s 正在使用中。请把它放回背包后再试一次。"
 L["the game refused the listing: %s"] = "游戏拒绝了这次上架：%s"
 L["could not tell whether that listing went up. Check your Auctions tab"] = "看不出那件拍卖有没有上架。看看你的拍卖标签页"
+L["the auction house is busy, try again in a moment"] = "拍卖行很忙，稍后再试一次"

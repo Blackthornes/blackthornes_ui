@@ -129,3 +129,4 @@ L["Still listing the last one. Try again in a moment."] = "Последний л
 L["%s is in use right now. Put it back in your bags and try again."] = "%s сейчас занят. Верни его в сумки и попробуй ещё раз."
 L["the game refused the listing: %s"] = "игра отказала в лоте: %s"
 L["could not tell whether that listing went up. Check your Auctions tab"] = "не удалось понять, выставился ли лот. Загляни на свою вкладку аукционов"
+L["the auction house is busy, try again in a moment"] = "аукцион занят, попробуй ещё раз через мгновение"

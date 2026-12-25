@@ -29,9 +29,10 @@ local function Said(key)
         n, at = n + 1, to + 1
     end
 end
-local BUSY = "Still listing the last one. Try again in a moment."
+local ONGOING = "Still listing the last one. Try again in a moment."
 local IN_USE = "%s is in use right now. Put it back in your bags and try again."
 local REFUSED = "the game refused the listing: %s"
+local BUSY_AH = "the auction house is busy, try again in a moment"
 local LOST = "could not tell whether that listing went up. Check your Auctions tab"
 
 fake.Bag(0, 1, 2840, 20)
@@ -117,9 +118,36 @@ Click(Sell.postButton)
 fake.bags[0][1].locked = true
 before = Posts()
 Click(Sell.postButton)
-suite.check("a click while the last one goes up is told", Posts() == before and Said(BUSY) == 1, env.ChatText())
+suite.check("a click while the last one goes up is told", Posts() == before and Said(ONGOING) == 1, env.ChatText())
 fake.bags[0][1].locked = nil
 env.Fire("AUCTION_HOUSE_AUCTION_CREATED", 2)
+Wait(1)
+
+-- While the auction house is busy the game can say a stack it still holds
+-- can't be sold, or that there are none. The form keeps its item, price and
+-- amount, and chat says why.
+Again()
+local function FormKept()
+    return Selling.item ~= nil and Selling.price == 232493 and Selling.quantity == 5 and Sell.postButton:IsEnabled()
+end
+local valid, count = C_AuctionHouse.IsSellItemValid, C_AuctionHouse.GetAvailablePostCount
+C_AuctionHouse.IsSellItemValid = function() return false end
+before = Posts()
+Click(Sell.postButton)
+suite.check("a stack the game won't sell right now is told, and the form kept",
+    Posts() == before and Said(BUSY_AH) == 1 and FormKept(), env.ChatText())
+C_AuctionHouse.IsSellItemValid = valid
+C_AuctionHouse.GetAvailablePostCount = function() return 0 end
+Click(Sell.postButton)
+C_AuctionHouse.GetAvailablePostCount = count
+suite.check("so is a count of none", Posts() == before and Said(BUSY_AH) == 2 and FormKept(), env.ChatText())
+Click(Sell.postButton)
+C_AuctionHouse.IsSellItemValid = function() return false end
+before = Posts()
+Click(Sell.postButton)
+C_AuctionHouse.IsSellItemValid = valid
+suite.check("and while the last one goes up", Posts() == before and Said(ONGOING) == 2 and FormKept(), env.ChatText())
+env.Fire("AUCTION_HOUSE_AUCTION_CREATED", 3)
 Wait(1)
 
 -- Gone from the bags with Post still lit: the form lets go of it.

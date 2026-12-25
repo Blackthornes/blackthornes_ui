@@ -9,6 +9,7 @@
 --
 --   SellBags:Read()          -- { key, itemKey, itemID, name, quality, icon, link, count, location, commodity }
 --   SellBags:Find(key[, orLocked])  -- a place in the bags that holds that item now, or nil
+--   SellBags:Held(key)       -- how many of it the bags hold, whatever the game says of selling it
 --   SellBags.Key(itemKey)    -- "itemID:level:suffix:pet"
 --------------------------------------------------------------------------------
 
@@ -51,8 +52,9 @@ local function NameFrom(link)
     return type(link) == "string" and link:match("%[(.-)%]") or nil
 end
 
--- Calls fn(bag, slot, info, location) for each sellable item in the bags.
-local function Each(fn)
+-- Calls fn(bag, slot, info, location) for each sellable item in the bags,
+-- or with `any` for every item.
+local function Each(fn, any)
     local container = rawget(_G, "C_Container")
     local api = Api()
     for bag = 0, LastBag() do
@@ -61,7 +63,7 @@ local function Each(fn)
             local info = Call(container, "GetContainerItemInfo", bag, slot)
             if type(info) == "table" and info.itemID then
                 local loc = Location(bag, slot)
-                if loc and Call(api, "IsSellItemValid", loc, false) == true then
+                if loc and (any or Call(api, "IsSellItemValid", loc, false) == true) then
                     if fn(bag, slot, info, loc) then return end
                 end
             end
@@ -130,7 +132,8 @@ end
 
 --- A place in the bags that holds the item `key` now, or nil. An unlocked
 --- stack first. With `orLocked`, a locked one when no other holds it,
---- unless it is truly in use (on the cursor, or the game listing several).
+--- unless it is truly in use (on the cursor, or the game listing several):
+--- then nil and true.
 function Bags:Find(key, orLocked)
     local api = Api()
     local found, locked, lockedID
@@ -145,8 +148,25 @@ function Bags:Find(key, orLocked)
         if not locked then locked, lockedID = loc, info.itemID end
     end)
     if found then return found end
-    if orLocked and locked and not InUse(lockedID) then return locked end
+    if orLocked and locked then
+        if InUse(lockedID) then return nil, true end
+        return locked
+    end
     return nil
+end
+
+--- How many of the item `key` the bags hold. While the auction house is
+--- busy the game can say a stack it still holds can't be sold, so that is
+--- not asked.
+function Bags:Held(key)
+    local api, held = Api(), 0
+    Each(function(bag, slot, info, loc)
+        local itemKey = Call(api, "GetItemKeyFromItem", loc)
+        if Bags.Key(type(itemKey) == "table" and itemKey or { itemID = info.itemID }) == key then
+            held = held + (tonumber(info.stackCount) or 1)
+        end
+    end, true)
+    return held
 end
 
 --- Drops the last read: the bags changed while nobody looked. The next one

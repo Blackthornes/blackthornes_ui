@@ -374,24 +374,23 @@ function Selling:Armed()
         and armed.price == self.price and armed.quantity == self.quantity
 end
 
--- How many of the item the bags hold now.
-local function InBags(key)
-    for _, row in ipairs(Bags():Read()) do
-        if row.key == key then return row.count end
-    end
-    return 0
-end
-
---- Post found nothing it could list: says why in chat, and the form is
---- drawn again from the bags as they are now.
+--- Post found nothing it could list: says why in chat. The form keeps its
+--- item, price and amount for the next click, unless the bags no longer
+--- hold the item. While the auction house is busy the game can say a stack
+--- can't be sold, or that there are none, so its word is not enough.
 function Selling:SayNoStack(item)
+    if Bags():Held(item.key) < 1 then
+        self:BagsChanged()
+        return
+    end
+    local _, inUse = Bags():Find(item.key, true)
     if self:Waiting() then
         ns.Print(L["Still listing the last one. Try again in a moment."])
-    elseif InBags(item.key) > 0 then
+    elseif inUse then
         ns.Print(L.Format("%s is in use right now. Put it back in your bags and try again.", item.link or item.name or "?"))
+    else
+        ns.Print(L["the auction house is busy, try again in a moment"])
     end
-    self:BagsChanged()
-    Tell("form")
 end
 
 --- A listing sent that the game neither put up nor refused by POSTED_WAIT,
@@ -400,7 +399,7 @@ function Selling:WatchPosted(posted)
     ns.After(self.POSTED_WAIT, function()
         if self.posted ~= posted then return end
         self.posted = nil
-        if InBags(posted.key) < posted.had then return end
+        if Bags():Held(posted.key) < posted.had then return end
         ns.Print(L["could not tell whether that listing went up. Check your Auctions tab"])
     end)
 end
@@ -435,7 +434,7 @@ function Selling:Post()
         self:SayNoStack(item)
         return false
     end
-    local api, had = Api(), InBags(item.key)
+    local api, had = Api(), Bags():Held(item.key)
     local duration, quantity, price = self:Duration(), self.quantity, self.price
     local ok, needs
     if item.commodity then
