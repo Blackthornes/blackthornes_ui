@@ -126,7 +126,7 @@ local function MakeItemRow(row)
     want:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     want:HookScript("OnEditFocusLost", function() SaveWant(row) end)
     -- Its row went away, or the list picked has no Want boxes.
-    want:HookScript("OnHide", function(self) if self:HasFocus() then self:ClearFocus() end end)
+    want:HookScript("OnHide", function() if want:HasFocus() then want:ClearFocus() end end)
     row.want = want
 end
 
