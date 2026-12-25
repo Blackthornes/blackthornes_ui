@@ -109,12 +109,27 @@ local function Color(key)
 end
 Glass.Color = Color
 
+-- The color as the game's color object. One for a key of ours is kept and
+-- given again (the game only reads it): the auction house asks for the same
+-- few hundreds of times as it is built.
+local made = {}
 local function MakeColor(key, alpha)
     local r, g, b, a = Color(key)
-    local maker = rawget(_G, "CreateColor")
     local value = alpha or a
-    if type(maker) == "function" then return maker(r, g, b, value) end
-    return { r = r, g = g, b = b, a = value }
+    local kept = type(key) == "string" and (made[key] or {}) or nil
+    if kept and kept[value] then return kept[value] end
+    local maker = rawget(_G, "CreateColor")
+    local color
+    if type(maker) == "function" then
+        color = maker(r, g, b, value)
+    else
+        color = { r = r, g = g, b = b, a = value }
+    end
+    if kept then
+        kept[value] = color
+        made[key] = kept
+    end
+    return color
 end
 
 --- Fills a texture with a solid color key (alpha may be given apart).
@@ -236,6 +251,8 @@ function Glass.Line(frame, side, key, layer, inset, sublevel)
     return line
 end
 
+local SIDES = { "TOP", "BOTTOM", "LEFT", "RIGHT" }
+
 -- The dark line round an icon's outside, `px` wide: top and bottom run
 -- past the corners, the sides fill between them.
 local function OuterLines(holder, px)
@@ -254,29 +271,34 @@ local function OuterLines(holder, px)
     return lines
 end
 
+local function SetEdgeQuality(self, quality)
+    local holder = self.holder
+    if not self.outer then self.outer = OuterLines(holder, Glass.Px(holder, 2)) end
+    local colors = rawget(_G, "ITEM_QUALITY_COLORS")
+    local c = type(quality) == "number" and quality >= 2 and type(colors) == "table" and colors[quality]
+    local thick = Glass.Px(holder, 2)
+    local r, g, b, a = 1, 1, 1, 0.3
+    if type(c) == "table" and c.r then
+        r, g, b, a = c.r, c.g, c.b, 0.7
+    elseif quality == 0 then
+        r, g, b, a = 0.62, 0.62, 0.62, 0.55
+    end
+    -- A row drawn again mostly holds an item of the same quality.
+    if self.r == r and self.g == g and self.b == b and self.a == a and self.thick == thick then return end
+    self.r, self.g, self.b, self.a, self.thick = r, g, b, a, thick
+    for side, line in pairs(self.lines) do
+        line:SetColorTexture(r, g, b, a)
+        if side == "TOP" or side == "BOTTOM" then line:SetHeight(thick) else line:SetWidth(thick) end
+    end
+end
+
 --- An icon's frame: a faint edge until :SetQuality(quality) is called; then
 --- (the new look, 2026-12-15) a 2 pixel ring in the item's quality color
 --- (white for Common, grey for Poor) inside a 2 pixel dark line.
 function Glass.IconEdges(holder)
-    local edge = { lines = {} }
-    for _, side in ipairs({ "TOP", "BOTTOM", "LEFT", "RIGHT" }) do
+    local edge = { lines = {}, holder = holder, SetQuality = SetEdgeQuality }
+    for _, side in ipairs(SIDES) do
         edge.lines[side] = Glass.Line(holder, side, "iconEdge", "OVERLAY")
-    end
-    function edge:SetQuality(quality)
-        if not self.outer then self.outer = OuterLines(holder, Glass.Px(holder, 2)) end
-        local colors = rawget(_G, "ITEM_QUALITY_COLORS")
-        local c = type(quality) == "number" and quality >= 2 and type(colors) == "table" and colors[quality]
-        local thick = Glass.Px(holder, 2)
-        for side, line in pairs(self.lines) do
-            if type(c) == "table" and c.r then
-                line:SetColorTexture(c.r, c.g, c.b, 0.7)
-            elseif quality == 0 then
-                line:SetColorTexture(0.62, 0.62, 0.62, 0.55)
-            else
-                line:SetColorTexture(1, 1, 1, 0.3)
-            end
-            if side == "TOP" or side == "BOTTOM" then line:SetHeight(thick) else line:SetWidth(thick) end
-        end
     end
     return edge
 end
@@ -293,6 +315,66 @@ local CORNERS = {
     { "BOTTOMRIGHT", -1, 1, 1, 0, 1, 0 },
 }
 
+-- The rounded rectangle's own functions, shared by all of them.
+local function FitBody(parts)
+    local upperHeight = parts.px
+    if parts.mid then
+        local height = (parts.frame:GetHeight() or 0) - 2 * parts.inset
+        upperHeight = math.max(parts.px, height * (parts.midAt or 0.55) - parts.radius)
+    end
+    parts.upper:SetHeight(upperHeight)
+end
+
+local function SetBody(self, top, bottom, topAlpha, bottomAlpha, mid, midAlpha, midAt)
+    self.top, self.bottom, self.mid = top, bottom, mid
+    self.topAlpha, self.bottomAlpha, self.midAlpha = topAlpha, bottomAlpha, midAlpha
+    self.midAt = midAt
+    local _, _, _, ta = Color(top)
+    local _, _, _, ba = Color(bottom)
+    ta, ba = topAlpha or ta, bottomAlpha or ba
+    for _, tex in ipairs(self.corners) do
+        local key, alpha = top, ta
+        if not tex._top then key, alpha = bottom, ba end
+        local cr, cg, cb = Color(key)
+        if tex:GetTexture() then
+            tex:SetVertexColor(cr, cg, cb, alpha)
+        else
+            tex:SetColorTexture(cr, cg, cb, alpha)
+        end
+    end
+    Glass.Fill(self.topStrip, top, ta)
+    Glass.Fill(self.bottomStrip, bottom, ba)
+    if mid then
+        Glass.Vertical(self.upper, top, mid, ta, midAlpha)
+        Glass.Vertical(self.lower, mid, bottom, midAlpha, ba)
+    else
+        -- One gradient: the upper piece is a pixel of the top color.
+        Glass.Fill(self.upper, top, ta)
+        Glass.Vertical(self.lower, top, bottom, ta, ba)
+    end
+    FitBody(self)
+end
+
+local function SetEdge(self, key, alpha)
+    local er, eg, eb, ea = Color(key)
+    for _, tex in ipairs(self.edges) do
+        if tex._ring then
+            tex:SetVertexColor(er, eg, eb, alpha or ea)
+        else
+            tex:SetColorTexture(er, eg, eb, alpha or ea)
+        end
+    end
+end
+
+local function SetPartsShown(self, shown)
+    for _, tex in ipairs(self.corners) do tex:SetShown(shown) end
+    for _, tex in ipairs(self.edges) do tex:SetShown(shown) end
+    self.topStrip:SetShown(shown)
+    self.bottomStrip:SetShown(shown)
+    self.upper:SetShown(shown)
+    self.lower:SetShown(shown)
+end
+
 --- A rounded rectangle drawn on `frame`: a body (a gradient from `top` to
 --- `bottom`, through `mid` at `midAt` when given) and a 1 pixel edge.
 --- opts: radius, top, bottom, mid, midAt, topAlpha, bottomAlpha, midAlpha,
@@ -305,7 +387,8 @@ function Glass.RoundRect(frame, opts)
     local sub = opts.sublevel or 0
     local inset = opts.inset or 0
     local px = Glass.Pixel(frame)
-    local parts = { frame = frame, corners = {}, edges = {}, radius = r }
+    local parts = { frame = frame, corners = {}, edges = {}, radius = r, inset = inset, px = px,
+        SetBody = SetBody, SetEdge = SetEdge, SetShown = SetPartsShown }
 
     local function Tex(lay, sublevel)
         return frame:CreateTexture(nil, lay, nil, sublevel)
@@ -343,45 +426,6 @@ function Glass.RoundRect(frame, opts)
     lower:SetPoint("TOPLEFT", upper, "BOTTOMLEFT")
     lower:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -inset, r + inset)
     parts.upper, parts.lower = upper, lower
-
-    local function Fit()
-        local height = (frame:GetHeight() or 0) - 2 * inset
-        local midAt = parts.mid and (parts.midAt or 0.55) or 0
-        local upperHeight = math.max(px, height * midAt - r)
-        if not parts.mid then upperHeight = px end
-        upper:SetHeight(upperHeight)
-    end
-    parts.Fit = Fit
-
-    function parts:SetBody(top, bottom, topAlpha, bottomAlpha, mid, midAlpha, midAt)
-        self.top, self.bottom, self.mid = top, bottom, mid
-        self.topAlpha, self.bottomAlpha, self.midAlpha = topAlpha, bottomAlpha, midAlpha
-        self.midAt = midAt
-        local _, _, _, ta = Color(top)
-        local _, _, _, ba = Color(bottom)
-        ta, ba = topAlpha or ta, bottomAlpha or ba
-        for _, tex in ipairs(self.corners) do
-            local key, alpha = top, ta
-            if not tex._top then key, alpha = bottom, ba end
-            local cr, cg, cb = Color(key)
-            if tex:GetTexture() then
-                tex:SetVertexColor(cr, cg, cb, alpha)
-            else
-                tex:SetColorTexture(cr, cg, cb, alpha)
-            end
-        end
-        Glass.Fill(topStrip, top, ta)
-        Glass.Fill(bottomStrip, bottom, ba)
-        if mid then
-            Glass.Vertical(upper, top, mid, ta, midAlpha)
-            Glass.Vertical(lower, mid, bottom, midAlpha, ba)
-        else
-            -- One gradient: the upper piece is a pixel of the top color.
-            Glass.Fill(upper, top, ta)
-            Glass.Vertical(lower, top, bottom, ta, ba)
-        end
-        Fit()
-    end
 
     -- The edge: four lines and a ring piece at each corner.
     if opts.edge ~= false then
@@ -422,30 +466,12 @@ function Glass.RoundRect(frame, opts)
         parts.edgeTop = top
     end
 
-    function parts:SetEdge(key, alpha)
-        local er, eg, eb, ea = Color(key)
-        for _, tex in ipairs(self.edges) do
-            if tex._ring then
-                tex:SetVertexColor(er, eg, eb, alpha or ea)
-            else
-                tex:SetColorTexture(er, eg, eb, alpha or ea)
-            end
-        end
-    end
-
-    function parts:SetShown(shown)
-        for _, tex in ipairs(self.corners) do tex:SetShown(shown) end
-        for _, tex in ipairs(self.edges) do tex:SetShown(shown) end
-        topStrip:SetShown(shown)
-        bottomStrip:SetShown(shown)
-        upper:SetShown(shown)
-        lower:SetShown(shown)
-    end
-
     parts:SetBody(opts.top or "bodyTop", opts.bottom or opts.top or "bodyBottom",
         opts.topAlpha, opts.bottomAlpha, opts.mid, opts.midAlpha, opts.midAt)
     if opts.edge ~= false then parts:SetEdge(opts.edge or "edge") end
-    frame:HookScript("OnSizeChanged", Fit)
+    -- With no middle color the upper piece stays a pixel tall, whatever the
+    -- frame's height.
+    frame:HookScript("OnSizeChanged", function() if parts.mid then FitBody(parts) end end)
     return parts
 end
 
@@ -973,6 +999,158 @@ local BUTTON_STYLES = {
 -- How strong a button that can't be pressed is drawn (the mockups' 42%).
 Glass.DIM = 0.42
 
+-- What each look of a button is painted with, worked out the first time a
+-- button wears it and shared by all of them: the face's three colors, the
+-- edge, the bevel's light and dark, and the words.
+local looks = {}
+
+local function Faded(key, dim)
+    local c = Rgba(key)
+    c[4] = c[4] * dim
+    return c
+end
+
+local function LookFor(style, on, down, enabled)
+    local kept = looks[style]
+    if not kept then
+        kept = {}
+        looks[style] = kept
+    end
+    local at = (on and 1 or 0) + (down and 2 or 0) + (enabled and 4 or 0)
+    if kept[at] then return kept[at] end
+    local look = BUTTON_STYLES[style] or BUTTON_STYLES.plain
+    local dim = enabled and 1 or Glass.DIM
+    local top, mid, bottom
+    if down and style == "plain" then
+        top, bottom = Faded("plateDownTop", dim), Faded("plateDownBottom", dim)
+    else
+        top = Faded(on and look.litTop or look.top, dim)
+        bottom = Faded(on and look.litBottom or look.bottom, dim)
+        local midKey = on and look.litMid or look.mid
+        mid = midKey and Faded(midKey, dim) or nil
+        if down then
+            for _, c in ipairs({ top, bottom, mid }) do
+                for i = 1, 3 do c[i] = c[i] * 0.7 end
+            end
+        end
+    end
+    -- Words that can't be pressed keep their color, faded with the rest.
+    local words = down and style == "plain" and "downText" or (on and look.litText or look.text)
+    local paint = {
+        top = top, mid = mid or Mix(top, bottom, 0.3), bottom = bottom,
+        edge = Faded(on and look.litEdge or look.edge, dim),
+        light = Faded(down and "bevelDark" or look.bevel, dim),
+        dark = Faded("bevelDark", dim),
+        words = Faded(words, dim),
+    }
+    kept[at] = paint
+    return paint
+end
+
+-- The button's own functions, shared by all of them.
+local function ButtonSplit(self)
+    self.faceTop:SetHeight(math.max(0.01, ((self:GetHeight() or 0) - 2 * self.edgeWidth) * 0.3))
+end
+
+--- Sizes the edge and bevel in whole screen pixels at the scale the
+--- button has now. One in a window whose scale can change under it
+--- (the game's auction house) asks again each time it is shown.
+local function ButtonSnap(self)
+    local edge = Glass.Px(self, 2)
+    self.edgeWidth = edge
+    for i, side in ipairs(SIDES) do
+        local line = self.rims[i]
+        if side == "TOP" or side == "BOTTOM" then
+            line:SetPoint(side .. "LEFT", self, side .. "LEFT")
+            line:SetPoint(side .. "RIGHT", self, side .. "RIGHT")
+            line:SetHeight(edge)
+        else
+            line:SetPoint("TOP" .. side, self, "TOP" .. side, 0, -edge)
+            line:SetPoint("BOTTOM" .. side, self, "BOTTOM" .. side, 0, edge)
+            line:SetWidth(edge)
+        end
+    end
+    self.faceTop:SetPoint("TOPLEFT", self, "TOPLEFT", edge, -edge)
+    self.faceTop:SetPoint("TOPRIGHT", self, "TOPRIGHT", -edge, -edge)
+    self.faceBottom:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -edge, edge)
+    self.bevelTop:SetPoint("TOPLEFT", self, "TOPLEFT", edge, -edge)
+    self.bevelTop:SetPoint("TOPRIGHT", self, "TOPRIGHT", -edge, -edge)
+    self.bevelTop:SetHeight(edge)
+    self.bevelBottom:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", edge, edge)
+    self.bevelBottom:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -edge, edge)
+    self.bevelBottom:SetHeight(edge)
+    ButtonSplit(self)
+end
+
+--- Paints the button in `style` ("plain", "chosen", "picked" or "main"), lit while
+--- the mouse is on it, sunk while it is held.
+local function ButtonStyle(self, style, lit)
+    self.style = style
+    local enabled = self:IsEnabled() and not self.waiting
+    local on = lit and enabled or false
+    local down = self.held and enabled or false
+    self.lit = lit and true or false
+    local paint = LookFor(style, on, down, enabled)
+    if self.paint == paint then return end
+    self.paint = paint
+    self.faceTop:SetColorTexture(1, 1, 1, 1)
+    Shade(self.faceTop, paint.top, paint.mid)
+    self.faceBottom:SetColorTexture(1, 1, 1, 1)
+    Shade(self.faceBottom, paint.mid, paint.bottom)
+    local c = paint.edge
+    for _, line in ipairs(self.rims) do line:SetColorTexture(c[1], c[2], c[3], c[4]) end
+    c = paint.light
+    self.bevelTop:SetColorTexture(c[1], c[2], c[3], c[4])
+    c = paint.dark
+    self.bevelBottom:SetColorTexture(c[1], c[2], c[3], c[4])
+    c = paint.words
+    self.label:SetTextColor(c[1], c[2], c[3], c[4])
+    if self.mark then self.mark:SetVertexColor(c[1], c[2], c[3], c[4]) end
+end
+
+local function ButtonLabel(self, words)
+    self.label:SetText(words or "")
+    if not self.fixedWidth then
+        local width = Glass.TextWidth(self.label) + 2 * Z.buttonPad
+        self:SetWidth(math.max(width, Z.button))
+    else
+        self:SetWidth(self.fixedWidth)
+    end
+end
+
+--- Grey for now, and still hears its clicks: Confirm, a moment after
+--- the click that brought it up (ns.HoldConfirm).
+local function ButtonWaiting(self, waiting)
+    waiting = waiting and true or false
+    if (self.waiting or false) == waiting then return end
+    self.waiting = waiting
+    self:SetStyle(self.style, self.lit)
+end
+
+local function ButtonPicked(self, picked)
+    if self.style == "main" then return end
+    self:SetStyle(picked and "picked" or "plain", self.lit)
+end
+
+local function ButtonEnter(self) self:SetStyle(self.style, true) end
+local function ButtonLeave(self) self:SetStyle(self.style, false) end
+local function ButtonAgain(self) self:SetStyle(self.style, self.lit) end
+
+local function ButtonDown(self)
+    if not self:IsEnabled() or self.waiting then return end
+    self.held = true
+    self.label:SetPoint("CENTER", self, "CENTER", 0, -Glass.Px(self, 2))
+    self:SetStyle(self.style, self.lit)
+end
+
+local function ButtonRelease(self)
+    self.label:SetPoint("CENTER", self, "CENTER", 0, 0)
+    if self.held then
+        self.held = nil
+        self:SetStyle(self.style, self.lit)
+    end
+end
+
 --- A glass button. opts: main (the bronze one), width (else it fits its
 --- words), height, size (font), onClick, mark (one of our pictures, drawn in
 --- place of the words, in their spot and color; a client without the file
@@ -981,57 +1159,24 @@ function Glass.Button(parent, label, opts)
     opts = opts or {}
     local button = CreateFrame("Button", nil, parent)
     button:SetHeight(opts.height or Z.button)
-    local edge = 0
+    button.edgeWidth = 0
 
     -- The edge: four lines round the face. Not a fill under it: a button
     -- that can't be pressed fades its face, and gold under it showed
     -- through as olive.
-    local sides = { "TOP", "BOTTOM", "LEFT", "RIGHT" }
     local rims = {}
-    for i = 1, #sides do rims[i] = button:CreateTexture(nil, "BACKGROUND", nil, 0) end
-    local rim = rims[1]
+    for i = 1, #SIDES do rims[i] = button:CreateTexture(nil, "BACKGROUND", nil, 0) end
     -- The face, in two parts so the bronze can bend at 30%.
     local faceTop = button:CreateTexture(nil, "BACKGROUND", nil, 1)
     local faceBottom = button:CreateTexture(nil, "BACKGROUND", nil, 1)
     faceBottom:SetPoint("TOPLEFT", faceTop, "BOTTOMLEFT")
-    local function Split(self)
-        faceTop:SetHeight(math.max(0.01, ((self:GetHeight() or 0) - 2 * edge) * 0.3))
-    end
-    button:HookScript("OnSizeChanged", Split)
+    button:HookScript("OnSizeChanged", ButtonSplit)
     -- The bevel: light inside the top, dark inside the foot.
-    local bevelTop = button:CreateTexture(nil, "BORDER", nil, 0)
-    local bevelBottom = button:CreateTexture(nil, "BORDER", nil, 0)
-    button.rim, button.rims, button.faceTop, button.faceBottom = rim, rims, faceTop, faceBottom
-    button.bevelTop, button.bevelBottom = bevelTop, bevelBottom
-
-    --- Sizes the edge and bevel in whole screen pixels at the scale the
-    --- button has now. One in a window whose scale can change under it
-    --- (the game's auction house) asks again each time it is shown.
-    function button:Snap()
-        edge = Glass.Px(self, 2)
-        for i, side in ipairs(sides) do
-            local line = rims[i]
-            if side == "TOP" or side == "BOTTOM" then
-                line:SetPoint(side .. "LEFT", self, side .. "LEFT")
-                line:SetPoint(side .. "RIGHT", self, side .. "RIGHT")
-                line:SetHeight(edge)
-            else
-                line:SetPoint("TOP" .. side, self, "TOP" .. side, 0, -edge)
-                line:SetPoint("BOTTOM" .. side, self, "BOTTOM" .. side, 0, edge)
-                line:SetWidth(edge)
-            end
-        end
-        faceTop:SetPoint("TOPLEFT", self, "TOPLEFT", edge, -edge)
-        faceTop:SetPoint("TOPRIGHT", self, "TOPRIGHT", -edge, -edge)
-        faceBottom:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -edge, edge)
-        bevelTop:SetPoint("TOPLEFT", self, "TOPLEFT", edge, -edge)
-        bevelTop:SetPoint("TOPRIGHT", self, "TOPRIGHT", -edge, -edge)
-        bevelTop:SetHeight(edge)
-        bevelBottom:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", edge, edge)
-        bevelBottom:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", -edge, edge)
-        bevelBottom:SetHeight(edge)
-        Split(self)
-    end
+    button.bevelTop = button:CreateTexture(nil, "BORDER", nil, 0)
+    button.bevelBottom = button:CreateTexture(nil, "BORDER", nil, 0)
+    button.rim, button.rims, button.faceTop, button.faceBottom = rims[1], rims, faceTop, faceBottom
+    button.Snap, button.SetStyle, button.SetLabel = ButtonSnap, ButtonStyle, ButtonLabel
+    button.SetWaiting, button.SetPicked = ButtonWaiting, ButtonPicked
     button:Snap()
 
     local text = Glass.Text(button, opts.size or Z.fontButton, "accent")
@@ -1051,98 +1196,13 @@ function Glass.Button(parent, label, opts)
         button.mark = mark
     end
 
-    --- Paints the button in `style` ("plain", "chosen", "picked" or "main"), lit while
-    --- the mouse is on it, sunk while it is held.
-    function button:SetStyle(style, lit)
-        self.style = style
-        local enabled = self:IsEnabled() and not self.waiting
-        local on = lit and enabled or false
-        local down = self.held and enabled or false
-        self.lit = lit and true or false
-        local look = BUTTON_STYLES[style] or BUTTON_STYLES.plain
-        local dim = enabled and 1 or Glass.DIM
-        local function Faded(key)
-            local c = Rgba(key)
-            c[4] = c[4] * dim
-            return c
-        end
-        local top, mid, bottom
-        if down and style == "plain" then
-            top, bottom = Faded("plateDownTop"), Faded("plateDownBottom")
-        else
-            top = Faded(on and look.litTop or look.top)
-            bottom = Faded(on and look.litBottom or look.bottom)
-            local midKey = on and look.litMid or look.mid
-            mid = midKey and Faded(midKey) or nil
-            if down then
-                for _, c in ipairs({ top, bottom, mid }) do
-                    for i = 1, 3 do c[i] = c[i] * 0.7 end
-                end
-            end
-        end
-        mid = mid or Mix(top, bottom, 0.3)
-        faceTop:SetColorTexture(1, 1, 1, 1)
-        Shade(faceTop, top, mid)
-        faceBottom:SetColorTexture(1, 1, 1, 1)
-        Shade(faceBottom, mid, bottom)
-        local edgeColor = Faded(on and look.litEdge or look.edge)
-        for _, line in ipairs(rims) do
-            line:SetColorTexture(edgeColor[1], edgeColor[2], edgeColor[3], edgeColor[4])
-        end
-        local light = Faded(down and "bevelDark" or look.bevel)
-        bevelTop:SetColorTexture(light[1], light[2], light[3], light[4])
-        local dark = Faded("bevelDark")
-        bevelBottom:SetColorTexture(dark[1], dark[2], dark[3], dark[4])
-        -- Words that can't be pressed keep their color, faded with the rest.
-        local words = down and style == "plain" and "downText" or (on and look.litText or look.text)
-        local wr, wg, wb, wa = Color(words)
-        self.label:SetTextColor(wr, wg, wb, wa * dim)
-        if self.mark then self.mark:SetVertexColor(wr, wg, wb, wa * dim) end
-    end
-
-    function button:SetLabel(words)
-        self.label:SetText(words or "")
-        if not self.fixedWidth then
-            local width = Glass.TextWidth(self.label) + 2 * Z.buttonPad
-            self:SetWidth(math.max(width, Z.button))
-        else
-            self:SetWidth(self.fixedWidth)
-        end
-    end
-
-    --- Grey for now, and still hears its clicks: Confirm, a moment after
-    --- the click that brought it up (ns.HoldConfirm).
-    function button:SetWaiting(waiting)
-        waiting = waiting and true or false
-        if (self.waiting or false) == waiting then return end
-        self.waiting = waiting
-        self:SetStyle(self.style, self.lit)
-    end
-
-    function button:SetPicked(picked)
-        if self.style == "main" then return end
-        self:SetStyle(picked and "picked" or "plain", self.lit)
-    end
-
-    button:SetScript("OnEnter", function(self) self:SetStyle(self.style, true) end)
-    button:SetScript("OnLeave", function(self) self:SetStyle(self.style, false) end)
-    button:SetScript("OnMouseDown", function(self)
-        if not self:IsEnabled() or self.waiting then return end
-        self.held = true
-        self.label:SetPoint("CENTER", self, "CENTER", 0, -Glass.Px(self, 2))
-        self:SetStyle(self.style, self.lit)
-    end)
-    local function Release(self)
-        self.label:SetPoint("CENTER", self, "CENTER", 0, 0)
-        if self.held then
-            self.held = nil
-            self:SetStyle(self.style, self.lit)
-        end
-    end
-    button:SetScript("OnMouseUp", Release)
-    button:HookScript("OnHide", Release)
-    button:HookScript("OnDisable", function(self) self:SetStyle(self.style, self.lit) end)
-    button:HookScript("OnEnable", function(self) self:SetStyle(self.style, self.lit) end)
+    button:SetScript("OnEnter", ButtonEnter)
+    button:SetScript("OnLeave", ButtonLeave)
+    button:SetScript("OnMouseDown", ButtonDown)
+    button:SetScript("OnMouseUp", ButtonRelease)
+    button:HookScript("OnHide", ButtonRelease)
+    button:HookScript("OnDisable", ButtonAgain)
+    button:HookScript("OnEnable", ButtonAgain)
     if opts.onClick then
         button:SetScript("OnClick", function(self, mouse)
             local ok, err = pcall(opts.onClick, self, mouse)
@@ -1202,6 +1262,34 @@ local function HoverArt(row)
     row.hover = { hover }
 end
 
+-- The row's own functions, shared by all of them.
+local function RowIndex(self, i)
+    self.index = i
+    self.band:SetShown(not self.noBand and i and i % 2 == 0)
+end
+
+local function RowHover(self, on)
+    self.hovered = on and true or false
+    local lit = self.hovered and not self.isPicked
+    if lit and not self.hover then HoverArt(self) end
+    if self.hover then
+        for _, tex in ipairs(self.hover) do tex:SetShown(lit) end
+    end
+end
+
+local function RowPicked(self, on)
+    self.isPicked = on and true or false
+    if self.isPicked and not self.picked then PickedArt(self) end
+    if self.picked then
+        for _, tex in ipairs(self.picked) do tex:SetShown(self.isPicked) end
+        self.pickedEdge:SetShown(self.isPicked)
+    end
+    if self.hovered then self:SetHover(true) end
+end
+
+local function RowEnter(self) self:SetHover(true) end
+local function RowLeave(self) self:SetHover(false) end
+
 --- A list row (the new look, 2026-12-15). Every other row is a touch
 --- lighter, with a dark line under each; the row under the mouse only gets
 --- lighter (no animation, no gold edge); the picked row has a bronze wash
@@ -1228,32 +1316,10 @@ function Glass.Row(parent, index, opts)
 
     row._px = px
 
-    function row:SetIndex(i)
-        self.index = i
-        self.band:SetShown(not opts.noBand and i and i % 2 == 0)
-    end
-
-    function row:SetPicked(on)
-        self.isPicked = on and true or false
-        if self.isPicked and not self.picked then PickedArt(self) end
-        if self.picked then
-            for _, tex in ipairs(self.picked) do tex:SetShown(self.isPicked) end
-            self.pickedEdge:SetShown(self.isPicked)
-        end
-        if self.hovered then self:SetHover(true) end
-    end
-
-    function row:SetHover(on)
-        self.hovered = on and true or false
-        local lit = self.hovered and not self.isPicked
-        if lit and not self.hover then HoverArt(self) end
-        if self.hover then
-            for _, tex in ipairs(self.hover) do tex:SetShown(lit) end
-        end
-    end
-
-    row:SetScript("OnEnter", function(self) self:SetHover(true) end)
-    row:SetScript("OnLeave", function(self) self:SetHover(false) end)
+    row.noBand = opts.noBand
+    row.SetIndex, row.SetPicked, row.SetHover = RowIndex, RowPicked, RowHover
+    row:SetScript("OnEnter", RowEnter)
+    row:SetScript("OnLeave", RowLeave)
     row:SetIndex(index or 1)
     row:SetPicked(false)
     return row
@@ -1274,6 +1340,13 @@ end
 --------------------------------------------------------------------------------
 -- Boxes
 --------------------------------------------------------------------------------
+
+local function Focus(self, on)
+    for _, line in ipairs(self.focusLine) do line:SetShown(on) end
+end
+local function FocusOn(self) Focus(self, true) end
+local function FocusOff(self) Focus(self, false) end
+local function LeaveBox(self) self:ClearFocus() end
 
 --- A typing box, sunk into the glass (the new look, 2026-12-15): dark,
 --- with no outline, a shade inside its top and a faint light along its
@@ -1336,12 +1409,9 @@ function Glass.Input(parent, opts)
     end
     box:SetTextInsets(left, pad, 0, 0)
 
-    local function Focus(self, on)
-        for _, line in ipairs(self.focusLine) do line:SetShown(on) end
-    end
-    box:HookScript("OnEditFocusGained", function(self) Focus(self, true) end)
-    box:HookScript("OnEditFocusLost", function(self) Focus(self, false) end)
-    box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    box:HookScript("OnEditFocusGained", FocusOn)
+    box:HookScript("OnEditFocusLost", FocusOff)
+    box:SetScript("OnEscapePressed", LeaveBox)
     return box
 end
 

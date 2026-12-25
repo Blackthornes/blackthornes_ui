@@ -469,8 +469,10 @@ end
 local function Read(info)
     local key = info.itemKey
     if type(key) ~= "table" then return nil end
+    local itemKey = {}
+    for k, v in pairs(key) do itemKey[k] = v end
     local row = {
-        itemKey = Copy(key),
+        itemKey = itemKey,
         itemID = key.itemID,
         count = tonumber(info.totalQuantity) or 0,
         price = tonumber(info.minPrice),

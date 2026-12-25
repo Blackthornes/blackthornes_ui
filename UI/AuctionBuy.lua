@@ -71,6 +71,8 @@ Buy.favoritesPicked = false
 Buy.upgradesOnly = false
 -- The list reads Searching (Redraw), with the gold line under it.
 Buy.searching = false
+-- How many times the results were drawn anew (Judge).
+Buy.drawn = 0
 
 -- Seconds Upgrades Only waits, once nothing is being asked, for rows whose
 -- name or item hasn't come, before it says what it has.
@@ -184,6 +186,17 @@ local function SortRows(rows, sort)
     end)
 end
 
+-- The row's value, its price in percent of it, and whether it is a
+-- favorite, asked once for each time the results are drawn anew.
+local function Judge(row)
+    if row.judged == Buy.drawn then return end
+    row.judged = Buy.drawn
+    local value = Buy.hasValue and TS():Price(row.itemID) or nil
+    row.value, row.percent = value, nil
+    if value and row.price then row.percent = math.floor(row.price / value * 100 + 0.5) end
+    row.favorite = Search:IsFavorite(row.itemKey)
+end
+
 -- A Tradeskills list's search: has the list all it needs of this item now
 -- (bought here, or in the bags), as Tradeskills counts it?
 local function Covered(ts, itemID)
@@ -212,14 +225,20 @@ function Buy:Redraw()
             if answer == nil then unknown[#unknown + 1] = row end
             if answer == false and self.picked and Buy.SameKey(self.picked.itemKey, row.itemKey) then pickedGone = true end
         else
-            row.value = hasValue and ts:Price(row.itemID) or nil
-            row.percent = nil
-            if row.value and row.price then row.percent = math.floor(row.price / row.value * 100 + 0.5) end
-            row.favorite = Search:IsFavorite(row.itemKey)
             rows[#rows + 1] = row
         end
     end
-    if self.localSort then SortRows(rows, self.localSort) end
+    -- What a row's price is of its value and whether it is a favorite are
+    -- asked as it is drawn (Judge), so a long list asks only for the rows in
+    -- view; a sort by value needs them all.
+    self.drawn = self.drawn + 1
+    self.hasValue = hasValue
+    if self.localSort then
+        if self.localSort.key == "value" then
+            for _, row in ipairs(rows) do Judge(row) end
+        end
+        SortRows(rows, self.localSort)
+    end
     local state = Search:State()
     -- While a search waits, the old rows aren't shown: nothing is asked.
     local asking = upgrades and state ~= "waiting" and Upgrades:Ask(unknown)
@@ -384,6 +403,7 @@ local function MakeResult(row)
 end
 
 local function FillResult(row, data)
+    Judge(data)
     row.star:SetShown(data.favorite == true)
     row.icon:SetTexture(data.icon)
     row.iconEdge:SetQuality(data.quality)

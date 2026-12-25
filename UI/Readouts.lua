@@ -329,8 +329,16 @@ function Readouts:AfterFight()
     self:CheckOpen()
 end
 
+-- One waiting name and one function a readout, kept: bag, loot and money
+-- events ask many times over.
+local soon = {}
 function Readouts:RefreshSoon(key)
-    ns.Coalesce("readout:" .. key, 0.25, function() Readouts:Refresh(key) end)
+    local job = soon[key]
+    if not job then
+        job = { name = "readout:" .. key, run = function() Readouts:Refresh(key) end }
+        soon[key] = job
+    end
+    ns.Coalesce(job.name, 0.25, job.run)
 end
 
 function Readouts:RefreshAllSoon()

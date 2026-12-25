@@ -75,14 +75,15 @@ function TS:Present()
     return type(_G[G]) == "table"
 end
 
+-- Each number asked for on its own: a readout asks only for what it shows.
+local function Total() return Read.Number((Read.Call(G, "GoldGoal.Total"))) end
+local function MadeToday() return Read.Number((Read.Call(G, "GoldGoal.Today"))) end
+local function Queued() return Read.Number((Read.Call(G, "Queue.Count"))) end
+
 --- { total = copper|nil, today = copper|nil, queued = n|nil }
 function TS:Values()
     if not self:Present() then return nil end
-    return {
-        total = Read.Number((Read.Call(G, "GoldGoal.Total"))),
-        today = Read.Number(Read.Call(G, "GoldGoal.Today")),
-        queued = Read.Number(Read.Call(G, "Queue.Count")),
-    }
+    return { total = Total(), today = MadeToday(), queued = Queued() }
 end
 
 local function Words(key) return Read.Words(G, key) end
@@ -137,12 +138,13 @@ Readouts.Register({
     tailRoom = 2,
     label = L["Goblin Gold:"],
     read = function()
-        local v = TS:Values()
-        if not (v and v.total) then return nil end
+        local total = TS:Present() and Total()
+        if not total then return nil end
         -- The coin kept a little off the big number, as the game does.
-        local gold = Glass.Gold(v.total, 2)
+        local gold = Glass.Gold(total, 2)
         if not gold then return nil end
-        local today = v.today and v.today ~= 0 and math.abs(v.today) >= 1 and Today(v.today)
+        local made = MadeToday()
+        local today = made and made ~= 0 and math.abs(made) >= 1 and Today(made)
         return gold, today or nil
     end,
     window = function() return Read.Field(G, "GoldGoalUI.card") end,
@@ -155,9 +157,9 @@ Readouts.Register({
     key = "tradeskills.queue", group = "tradeskills", order = 2,
     label = L["Craft Queue:"],
     read = function()
-        local v = TS:Values()
-        if not (v and v.queued and v.queued > 0) then return nil end
-        return Readouts.Format("%d to craft", Theme.Paint("text", v.queued))
+        local queued = TS:Present() and Queued()
+        if not (queued and queued > 0) then return nil end
+        return Readouts.Format("%d to craft", Theme.Paint("text", queued))
     end,
     window = function() return Read.Field(G, "UI.tabs.queue.container") end,
     hover = function() return Words("Queue") end,
@@ -330,14 +332,7 @@ end
 local function Plain(path, ...)
     local fn = Read.Field(G, path)
     if type(fn) ~= "function" then return nil end
-    local out = { n = 0 }
-    local function Keep(ok, ...)
-        out.n = select("#", ...)
-        for i = 1, out.n do out[i] = (select(i, ...)) end
-        return ok
-    end
-    if not Keep(pcall(fn, ...)) then return nil end
-    return unpack(out, 1, out.n)
+    return Read.Results(pcall(fn, ...))
 end
 TS.Plain = Plain
 
