@@ -309,6 +309,17 @@ local keep = tsfake.Called("KeepBox")
 suite.check("right-click opens Tradeskills' keep box", keep and keep[2] == 2840 and keep[3] == first)
 suite.check("and does not pick the row", Selling.item and Selling.item.itemID == 2840)
 
+-- An item dropped on the tab, or handed over by the game's own window: the
+-- rail still shows Ready to Sell, so its heading and count stay.
+local head, count = Text(Sell.railTitle), Text(Sell.railCount)
+Sell:PickFromGame(ItemLocation:CreateFromBagAndSlot(1, 2))
+suite.check("the dropped item is picked", Selling.item and Selling.item.itemID == 2770)
+suite.check("Ready to Sell keeps its heading after a drop", head == "Ready to Sell"
+    and Text(Sell.railTitle) == head, Text(Sell.railTitle))
+suite.check("and its count", Text(Sell.railCount) == count and count == tostring(#Ready.list.data),
+    Text(Sell.railCount))
+Sell:PickFromGame(ItemLocation:CreateFromBagAndSlot(0, 1))
+
 -- One length for List, List Next and Post.
 local durations = Sell.durationButtons
 Click(durations[3])

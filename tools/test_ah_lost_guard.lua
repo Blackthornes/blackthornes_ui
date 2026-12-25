@@ -32,7 +32,7 @@ local PREFIXES = { "api%.", "Api%(%)%.", "C_AuctionHouse%." }
 local NAMES = { "Send%w+", "Search%w+", "RequestMore%w+", "Query%w+", "Refresh%w+", "Start%w+",
     "Confirm%w+", "Post%w+", "PlaceBid", "CancelAuction" }
 
-local unknown, careless = {}, {}
+local unknown, careless, endless = {}, {}, {}
 for _, path in ipairs(env.TocFiles()) do
     local handle = io.open(lfs_cwd .. "/" .. path, "r")
     if handle then
@@ -44,6 +44,9 @@ for _, path in ipairs(env.TocFiles()) do
                 for call in text:gmatch(prefix .. "(" .. name .. ")%s*%(") do found[call] = true end
             end
         end
+        -- Asked once more and nothing after it: lost twice, the screen waits
+        -- for good (Buy, 2026-12-25). `if not X:AskAgain() then` settles it.
+        for call in text:gmatch("token then (%w+:AskAgain%b()) end") do endless[#endless + 1] = path .. " " .. call end
         local hears = text:find("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", 1, true) ~= nil
         local waits = text:find("ANSWER_WAIT", 1, true) ~= nil or text:find("BUY_WAIT", 1, true) ~= nil
         for call in pairs(found) do
@@ -60,5 +63,6 @@ table.sort(careless)
 suite.check("every ask is one this guard knows", #unknown == 0, table.concat(unknown, ", "))
 suite.check("every file that sends an ask hears the drop and waits for the answer", #careless == 0,
     table.concat(careless, ", "))
+suite.check("an ask lost twice stops waiting", #endless == 0, table.concat(endless, ", "))
 
 suite.done()

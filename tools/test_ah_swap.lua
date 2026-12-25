@@ -141,7 +141,34 @@ fake.Open()
 suite.check("the next visit opens ours, as last picked", frame:IsShown() and db.useGameAH == false)
 fake.Close()
 
--- An error in ours as the auction house opens: no button either.
+-- An error in ours as the auction house opens: no button either, and the
+-- window Tradeskills opened for the auction house stays (ours closes it
+-- only while ours stands in for it).
+local ui = _G.BlackthornesTS.UI
+function ui:CloseWithShop(which) if self.openedFor == which then self.openedFor = nil end end
+ui.openedFor = "auction"
+fake.Open()
+env.RunTimers(0.1)
+suite.check("ours open: Tradeskills' own window goes", ui.openedFor == nil)
+fake.Close()
+ui.openedFor = "auction"
+fail = true
+fake.Open()
+env.RunTimers(0.1)
+suite.check("an error on opening leaves Tradeskills' own window open", ui.openedFor == "auction")
+fake.Close()
+fail = false
+-- Ours opens, then fails as it looks again a moment later.
+game._shown = true
+env.Fire("AUCTION_HOUSE_SHOW")
+ui.openedFor = "auction"
+local cover = AH.Cover
+AH.Cover = function() error("boom") end
+env.RunTimers(0.1)
+AH.Cover = cover
+suite.check("so does an error a moment after", AH.failedThisVisit and ui.openedFor == "auction")
+ui.openedFor = nil
+fake.Close()
 fail = true
 fake.Open()
 suite.check("an error on opening brings the game's window back", not frame:IsShown() and game:GetAlpha() == 1)
