@@ -4,6 +4,15 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.8.3
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** Buy no longer gets stuck on Searching.
+- **Fix.** On Lists, a number typed in a Want box is saved when you pick another list.
+- **Fix.** Ready to Sell keeps its heading and count when you drop an item on Sell.
+- **Fix.** If our auction house can't open, the Tradeskills window stays open beside the game's own.
+
 ## 1.8.2
 
 **This round of updates is all about making the Blackthornes addons faster and lighter on memory.** Here is what got better, along with a few fixes.
