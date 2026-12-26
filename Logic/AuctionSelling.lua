@@ -580,7 +580,9 @@ function Selling:CatchUp()
 end
 
 --- The game refused something: a listing of ours on its way is not
---- counted when the next one goes up. The wheel still waits it out.
+--- counted when the next one goes up. The game does not say which it
+--- refused, so all still waiting are let go: no line beats a wrong one. The
+--- wheel still waits it out.
 function Selling:OnRefused()
     self.posted = nil
 end
