@@ -393,17 +393,30 @@ function Selling:SayNoStack(item)
     end
 end
 
---- Keeps a listing sent until it goes up. One sent right behind another
---- waits its turn in `after`: the game puts them up in the order sent. One
---- still not up after WAIT is taken as lost once the next is sent.
+--- Keeps a listing sent until it goes up, is refused or is lost. One sent
+--- before the last is up waits behind it in `after`.
 function Selling:KeepPosted(posted)
     local last = self.posted
     while last and last.after do last = last.after end
-    if last and posted.at - last.at < self.WAIT then
-        last.after = posted
-    else
-        self.posted = posted
+    if last then last.after = posted else self.posted = posted end
+end
+
+--- An auction went up: the listing of ours it was, or nil. The game does not
+--- say which, so it is the first one whose item left the bags, else the first
+--- one sent. The others keep waiting.
+function Selling:TakePosted()
+    local before, found = nil, self.posted
+    local last, entry = nil, self.posted
+    while entry do
+        if Bags():Held(entry.key) < entry.had then
+            before, found = last, entry
+            break
+        end
+        last, entry = entry, entry.after
     end
+    if not found then return nil end
+    if before then before.after = found.after else self.posted = found.after end
+    return found
 end
 
 --- Says in chat what went up and for how much. Only for our own Post:
@@ -532,8 +545,7 @@ end
 --- bid, the amount kept to what is left.
 function Selling:OnCreated()
     self.sentAt = nil
-    local posted = self.posted
-    self.posted = posted and posted.after
+    local posted = self:TakePosted()
     -- Ours went up: chat says so, and Tradeskills' Potential Sale Total counts it, as it
     -- counts its own listings. A listing sent too long ago never went up.
     if posted and Now() - (posted.at or 0) < self.POSTED_WAIT then

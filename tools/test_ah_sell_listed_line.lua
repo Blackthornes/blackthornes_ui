@@ -88,6 +88,35 @@ for _, withTS in ipairs({ true, false }) do
         and Has(Lines()[3], "3s 80c") and Has(Lines()[4], "3x") and Has(Lines()[4], " at 4s each."),
         table.concat(Lines(), "\n"))
 
+    -- A slow auction house: the first goes up after the second was sent.
+    Pick(2840, 5, 380)
+    env.Click(Sell.postButton)
+    Wait(4)
+    Selling:SetQuantity(2)
+    Selling:SetPrice(500, true)
+    env.Click(Sell.postButton)
+    fake.bags[0][1].count = 6
+    Up(51)
+    fake.bags[0][1].count = 4
+    Up(52)
+    Wait(1)
+    suite.check(name .. "slow ones each say their own", #Lines() == 6 and Has(Lines()[5], "5x")
+        and Has(Lines()[5], "3s 80c") and Has(Lines()[6], "2x") and Has(Lines()[6], " at 5s each."),
+        table.concat(Lines(), "\n"))
+
+    -- The first is lost without a word, the second goes up.
+    Pick(2840, 3, 380)
+    env.Click(Sell.postButton)
+    Pick(2589, 4, 120)
+    env.Click(Sell.postButton)
+    fake.bags[0][2].count = 6
+    Up(53)
+    Wait(1)
+    suite.check(name .. "a lost one is not said to be up", #Lines() == 7 and Has(Lines()[7], "4x")
+        and Has(Lines()[7], "Linen Cloth"), table.concat(Lines(), "\n"))
+    Wait(12)
+    suite.check(name .. "and the lost one is told", Has(env.ChatText(), "could not tell whether that listing went up"))
+
     -- Refused, then lost, each followed by a listing that is not ours.
     env.Click(Sell.postButton)
     env.Fire("AUCTION_HOUSE_SHOW_ERROR", 1)
@@ -96,14 +125,14 @@ for _, withTS in ipairs({ true, false }) do
     Wait(12)
     Up(7)
     Wait(1)
-    suite.check(name .. "a refused one and a lost one say nothing was listed", #Lines() == 4, table.concat(Lines(), "\n"))
+    suite.check(name .. "a refused one and a lost one say nothing was listed", #Lines() == 7, table.concat(Lines(), "\n"))
 
     if withTS then
         env.Click(Ready.list.rows[1].list)
         suite.check(name .. "Tradeskills' List was asked", tsfake.Count("ListRow") == 1)
         Up(8)
         Wait(1)
-        suite.check(name .. "its listing gets no second line from us", #Lines() == 4)
+        suite.check(name .. "its listing gets no second line from us", #Lines() == 7)
     end
 
     -- The game's own window in use: its listings are not ours.
@@ -111,7 +140,7 @@ for _, withTS in ipairs({ true, false }) do
     Wait(1)
     Up(9)
     Wait(1)
-    suite.check(name .. "nor does one from the game's window", #Lines() == 4)
+    suite.check(name .. "nor does one from the game's window", #Lines() == 7)
 end
 
 -- German.
