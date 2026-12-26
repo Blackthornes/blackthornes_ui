@@ -21,6 +21,14 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.8.3
+
+Fixes and changes:
+- Buy no longer gets stuck on Searching.
+- On Lists, a number typed in a Want box is saved when you pick another list.
+- Ready to Sell keeps its heading and count when you drop an item on Sell.
+- If our auction house can't open, the Tradeskills window stays open beside the game's own.
+
 ## 1.8.2
 
 **This round of updates is all about making the Blackthornes addons faster and lighter on memory.** Here is what got better, along with a few fixes.
