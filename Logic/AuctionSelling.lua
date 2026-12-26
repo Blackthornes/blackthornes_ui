@@ -393,12 +393,36 @@ function Selling:SayNoStack(item)
     end
 end
 
+--- Keeps a listing sent until it goes up. One sent right behind another
+--- waits its turn in `after`: the game puts them up in the order sent. One
+--- still not up after WAIT is taken as lost once the next is sent.
+function Selling:KeepPosted(posted)
+    local last = self.posted
+    while last and last.after do last = last.after end
+    if last and posted.at - last.at < self.WAIT then
+        last.after = posted
+    else
+        self.posted = posted
+    end
+end
+
+--- Says in chat what went up and for how much. Only for our own Post:
+--- Tradeskills' List says its own line.
+local function SayListed(posted)
+    local label, price = posted.label or "?", ns.Glass.CoinWords(posted.price)
+    if posted.quantity > 1 then
+        ns.Print(L.Format("Listed %dx %s at %s each.", posted.quantity, label, price))
+    else
+        ns.Print(L.Format("Listed %s for %s.", label, price))
+    end
+end
+
 --- A listing sent that the game neither put up nor refused by POSTED_WAIT,
 --- with the bags as full as before: the player is told.
 function Selling:WatchPosted(posted)
     ns.After(self.POSTED_WAIT, function()
         if self.posted ~= posted then return end
-        self.posted = nil
+        self.posted = posted.after
         if Bags():Held(posted.key) < posted.had then return end
         ns.Print(L["could not tell whether that listing went up. Check your Auctions tab"])
     end)
@@ -455,9 +479,11 @@ function Selling:Post()
         return false
     end
     self.armed = nil
-    self.posted = { key = item.key, itemID = item.itemID, quantity = quantity, price = price, at = Now(), had = had }
+    local posted = { key = item.key, itemID = item.itemID, label = item.link or item.name,
+        quantity = quantity, price = price, at = Now(), had = had }
+    self:KeepPosted(posted)
     self.sentAt = Now()
-    self:WatchPosted(self.posted)
+    self:WatchPosted(posted)
     Tell("posted")
     return true
 end
@@ -507,10 +533,11 @@ end
 function Selling:OnCreated()
     self.sentAt = nil
     local posted = self.posted
-    self.posted = nil
-    -- Ours went up: Tradeskills' Potential Sale Total counts it, as it
+    self.posted = posted and posted.after
+    -- Ours went up: chat says so, and Tradeskills' Potential Sale Total counts it, as it
     -- counts its own listings. A listing sent too long ago never went up.
     if posted and Now() - (posted.at or 0) < self.POSTED_WAIT then
+        SayListed(posted)
         local ts = TS()
         if ts and ts.NoteListed then ts:NoteListed(posted.itemID, posted.quantity, posted.price) end
     end

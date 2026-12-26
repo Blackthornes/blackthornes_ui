@@ -124,6 +124,10 @@ L["Nothing in your bags worth listing right now."] = "Rien dans tes sacs ne vaut
 L["No scans in the last 30 days. Scan the auction house to start the line."] = "Aucun scan ces 30 derniers jours. Scanne l'hôtel des ventes pour commencer la ligne."
 L["%d left for your goal."] = "Encore %d pour ton objectif."
 
+-- Post on the Sell tab, when a listing went up
+L["Listed %dx %s at %s each."] = "%dx %s mis en vente à %s l'unité."
+L["Listed %s for %s."] = "%s mis en vente pour %s."
+
 -- Post on the Sell tab, when nothing went up
 L["Still listing the last one. Try again in a moment."] = "La dernière mise en vente est encore en cours. Réessaie dans un instant."
 L["%s is in use right now. Put it back in your bags and try again."] = "%s est utilisé en ce moment. Remets-le dans tes sacs et réessaie."

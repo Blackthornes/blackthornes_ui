@@ -850,14 +850,8 @@ function TS:PostGuard(itemID, price, byHand)
     return "own", (under and under >= 1) and under or nil
 end
 
--- Money inside a line of words: only the coins it has ("8s", not "8s 0c").
 local function MoneyWords(copper)
-    local gold, silver, rest = Glass.CoinColumns(Read.Number(copper))
-    local parts = {}
-    for _, part in ipairs({ gold or false, silver or false, rest or false }) do
-        if part then parts[#parts + 1] = part end
-    end
-    return table.concat(parts, " ")
+    return Glass.CoinWords(Read.Number(copper))
 end
 
 --- PostGuard's answer in Tradeskills' own words, or nil.

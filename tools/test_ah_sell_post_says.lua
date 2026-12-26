@@ -56,7 +56,7 @@ suite.check("nothing stays picked once the keyboard leaves", not price.silver._p
 suite.check("Post stands over the pane that takes dropped items",
     (Sell.strip:GetFrameLevel() or 1) > (Sell.pane:GetFrameLevel() or 1))
 
--- A Post that goes up says nothing.
+-- A Post that goes up says what it listed, and nothing of a lost one.
 Click(Sell.postButton)
 suite.check("Post sends the listing", Posts() == 1)
 fake.bags[0][1].count = 15

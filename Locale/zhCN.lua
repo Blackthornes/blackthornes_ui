@@ -124,6 +124,10 @@ L["Nothing in your bags worth listing right now."] = "你的背包里现在没�
 L["No scans in the last 30 days. Scan the auction house to start the line."] = "最近 30 天没有扫描。扫描拍卖行开始画线。"
 L["%d left for your goal."] = "你的目标还差 %d 项。"
 
+-- Post on the Sell tab, when a listing went up
+L["Listed %dx %s at %s each."] = "已上架 %dx %s，每件 %s。"
+L["Listed %s for %s."] = "已上架 %s，价格 %s。"
+
 -- Post on the Sell tab, when nothing went up
 L["Still listing the last one. Try again in a moment."] = "上一件还在上架。请稍后再试。"
 L["%s is in use right now. Put it back in your bags and try again."] = "%s 正在使用中。请把它放回背包后再试一次。"
