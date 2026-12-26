@@ -1532,6 +1532,17 @@ function Glass.CoinColumns(copper, key)
         (rest > 0 or copper == 0) and Part("copper", rest) or nil
 end
 
+--- Money inside a line of words: only the coins it has ("8s", not "8s 0c").
+--- "" for no plain number.
+function Glass.CoinWords(copper)
+    local gold, silver, rest = Glass.CoinColumns(copper)
+    local parts = {}
+    for _, part in ipairs({ gold or false, silver or false, rest or false }) do
+        if part then parts[#parts + 1] = part end
+    end
+    return table.concat(parts, " ")
+end
+
 --- Copper as whole gold beside its coin once there is a gold ("159g"),
 --- else as Coins does. For the bar, where a long number crowds the rest.
 --- `room` sets the coin that many units off the number, as the game's own

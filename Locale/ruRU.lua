@@ -124,6 +124,10 @@ L["Nothing in your bags worth listing right now."] = "Сейчас в сумка
 L["No scans in the last 30 days. Scan the auction house to start the line."] = "За последние 30 дней сканирований нет. Просканируй аукцион, чтобы начать линию."
 L["%d left for your goal."] = "Для цели осталось: %d."
 
+-- Post on the Sell tab, when a listing went up
+L["Listed %dx %s at %s each."] = "Выставлено: %dx %s по %s за штуку."
+L["Listed %s for %s."] = "Выставлено: %s за %s."
+
 -- Post on the Sell tab, when nothing went up
 L["Still listing the last one. Try again in a moment."] = "Последний лот ещё выставляется. Попробуй ещё раз чуть позже."
 L["%s is in use right now. Put it back in your bags and try again."] = "%s сейчас занят. Верни его в сумки и попробуй ещё раз."

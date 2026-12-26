@@ -393,12 +393,49 @@ function Selling:SayNoStack(item)
     end
 end
 
+--- Keeps a listing sent until it goes up, is refused or is lost. One sent
+--- before the last is up waits behind it in `after`.
+function Selling:KeepPosted(posted)
+    local last = self.posted
+    while last and last.after do last = last.after end
+    if last then last.after = posted else self.posted = posted end
+end
+
+--- An auction went up: the listing of ours it was, or nil. The game does not
+--- say which, so it is the first one whose item left the bags, else the first
+--- one sent. The others keep waiting.
+function Selling:TakePosted()
+    local before, found = nil, self.posted
+    local last, entry = nil, self.posted
+    while entry do
+        if Bags():Held(entry.key) < entry.had then
+            before, found = last, entry
+            break
+        end
+        last, entry = entry, entry.after
+    end
+    if not found then return nil end
+    if before then before.after = found.after else self.posted = found.after end
+    return found
+end
+
+--- Says in chat what went up and for how much. Only for our own Post:
+--- Tradeskills' List says its own line.
+local function SayListed(posted)
+    local label, price = posted.label or "?", ns.Glass.CoinWords(posted.price)
+    if posted.quantity > 1 then
+        ns.Print(L.Format("Listed %dx %s at %s each.", posted.quantity, label, price))
+    else
+        ns.Print(L.Format("Listed %s for %s.", label, price))
+    end
+end
+
 --- A listing sent that the game neither put up nor refused by POSTED_WAIT,
 --- with the bags as full as before: the player is told.
 function Selling:WatchPosted(posted)
     ns.After(self.POSTED_WAIT, function()
         if self.posted ~= posted then return end
-        self.posted = nil
+        self.posted = posted.after
         if Bags():Held(posted.key) < posted.had then return end
         ns.Print(L["could not tell whether that listing went up. Check your Auctions tab"])
     end)
@@ -455,9 +492,11 @@ function Selling:Post()
         return false
     end
     self.armed = nil
-    self.posted = { key = item.key, itemID = item.itemID, quantity = quantity, price = price, at = Now(), had = had }
+    local posted = { key = item.key, itemID = item.itemID, label = item.link or item.name,
+        quantity = quantity, price = price, at = Now(), had = had }
+    self:KeepPosted(posted)
     self.sentAt = Now()
-    self:WatchPosted(self.posted)
+    self:WatchPosted(posted)
     Tell("posted")
     return true
 end
@@ -506,11 +545,11 @@ end
 --- bid, the amount kept to what is left.
 function Selling:OnCreated()
     self.sentAt = nil
-    local posted = self.posted
-    self.posted = nil
-    -- Ours went up: Tradeskills' Potential Sale Total counts it, as it
+    local posted = self:TakePosted()
+    -- Ours went up: chat says so, and Tradeskills' Potential Sale Total counts it, as it
     -- counts its own listings. A listing sent too long ago never went up.
     if posted and Now() - (posted.at or 0) < self.POSTED_WAIT then
+        SayListed(posted)
         local ts = TS()
         if ts and ts.NoteListed then ts:NoteListed(posted.itemID, posted.quantity, posted.price) end
     end
@@ -541,7 +580,9 @@ function Selling:CatchUp()
 end
 
 --- The game refused something: a listing of ours on its way is not
---- counted when the next one goes up. The wheel still waits it out.
+--- counted when the next one goes up. The game does not say which it
+--- refused, so all still waiting are let go: no line beats a wrong one. The
+--- wheel still waits it out.
 function Selling:OnRefused()
     self.posted = nil
 end
