@@ -22,7 +22,7 @@ _G.BlackthornesUI = ns
 -- The newest version in CHANGELOG.md. The release PR that writes that
 -- section changes this line too, and tools/check_release.py refuses a tag it
 -- does not match.
-ns.RELEASED_VERSION = "1.8.3"
+ns.RELEASED_VERSION = "1.9.0"
 
 --- The chat prefix, in the Theme's gold once UI/Theme.lua has loaded.
 local function Prefix()
