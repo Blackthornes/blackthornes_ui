@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.9.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Price in Chat:** When you post on the Sell tab, chat says what went up and for how much, like "Listed 5x Copper Bar at 3s 80c each."
+
 ## 1.8.3
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
