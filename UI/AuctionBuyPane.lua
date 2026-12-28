@@ -52,7 +52,8 @@ local WARN_GAP = S(18)
 --------------------------------------------------------------------------------
 -- Tradeskills' "Show Percent of Value:" on each price level and listing:
 -- the price as a percent of the item's Auction Value, green under 90%,
--- white to 110%, red over. Hovering the row shows "Auction Value:".
+-- white to 110%, red over. Hovering a price level shows "Auction Value:"; an
+-- auction shows its own card instead (AuctionEnter).
 --------------------------------------------------------------------------------
 
 local function PercentColor(percent)
