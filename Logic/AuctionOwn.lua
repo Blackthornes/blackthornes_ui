@@ -177,7 +177,8 @@ local function ReadAuctions()
             local row = rows[#rows]
             if row.commodity and row.buyout then
                 if row.sold then
-                    row.unit = math.floor(row.buyout / math.max(row.count, 1))
+                    -- Commodities only, so the count is a real stack.
+                    row.unit = math.floor(row.buyout / math.max(row.count, 1)) -- bug-pattern-ok: buyout-over-count
                 else
                     row.buyout = row.buyout * row.count
                 end
