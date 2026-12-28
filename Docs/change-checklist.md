@@ -194,12 +194,14 @@ Why: Post did nothing, with no words, when the stack was in use, the game
 ## A price for one or for all
 Lines: buyoutAmount|bidAmount|minBid|unitPrice|numOwnerItems|containsOwnerItem
 Check: 0 copper means none. A bid-only listing's bid is never a price to
-  post or buy at. A commodity's own buyout comes as the price of one. A
+  post or buy at. A commodity's own buyout comes as the price of one while it
+  is up and as the price of the whole stack once it sold. A
   commodity price level can hold some of the player's units and some of a
   rival's: count only the rival's part as buyable, and mark the player's
   part.
 Why: Bid-only bids became Price Each, shared levels were skipped, and the
   player's own commodity buyouts showed as the price of one (2026-12-14).
+  Sold stacks then showed many times too much (2026-12-28).
 
 ## The auction house closing
 Lines: AUCTION_HOUSE_CLOSED|OnAuctionHouseClosed|AuctionHouseClosed
