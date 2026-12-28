@@ -4,6 +4,14 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.9.2
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** On the Buy tab, hovering a green like "of the Monkey" shows its stats. The listings on the right show them too.
+- **Fix.** Value on the Buy and Sell tabs uses the price of that exact green. "Of the Monkey" and "of the Bear" each have their own.
+- **Fix.** On the Sell tab, Price Each for one of these greens starts from its own Value.
+
 ## 1.9.1
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
