@@ -170,11 +170,19 @@ local function ReadAuctions()
                 unit = Copper(info.buyoutAmount),
                 sold = info.status == sold,
             }, info)
-            -- A commodity's buyout comes as the price of one (it is listed by
-            -- unit price): the row's Buyout is the whole stack, as on the
-            -- other characters' rows.
+            -- A commodity's buyout comes as the price of one while it is up
+            -- (it is listed by unit price), and as the price of the whole
+            -- stack once it sold. The row's Buyout is the whole stack, as on
+            -- the other characters' rows, and its unit the price of one.
             local row = rows[#rows]
-            if row.commodity and row.buyout then row.buyout = row.buyout * row.count end
+            if row.commodity and row.buyout then
+                if row.sold then
+                    -- Commodities only, so the count is a real stack.
+                    row.unit = math.floor(row.buyout / math.max(row.count, 1)) -- bug-pattern-ok: buyout-over-count
+                else
+                    row.buyout = row.buyout * row.count
+                end
+            end
         end
     end
     return rows

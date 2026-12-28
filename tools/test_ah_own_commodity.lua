@@ -48,4 +48,27 @@ local a, b = Text(mine.cells.buyout), Text(alt.cells.buyout)
 suite.check("the same 20 Linen at 30c shows the same Buyout on both rows", a == b,
     "yours: " .. tostring(a) .. ", alt's: " .. tostring(b))
 
+-- A sold commodity comes with the price of the whole stack instead: 24 sold
+-- at 26s 69c each read 153g 73s 44c, 24 times too much.
+fake.owned = {
+    { auctionID = 51, itemKey = Key(2589), status = 1, quantity = 24, buyoutAmount = 64056 },
+    { auctionID = 52, itemKey = Key(2589), status = 0, quantity = 24, timeLeft = 2, buyoutAmount = 2669 },
+    { auctionID = 53, itemKey = Key(2589), status = 1, quantity = 1, buyoutAmount = 2669 },
+    { auctionID = 54, itemKey = Key(2589), status = 1, quantity = 24, buyoutAmount = 0 },
+}
+tsfake.auctionRows = {}
+env.Fire("OWNED_AUCTIONS_UPDATED")
+env.RunTimers(0.5)
+local byID, shown = {}, {}
+for _, row in ipairs(ns.AuctionOwn:Rows("auctions")) do byID[row.auctionID] = row end
+for i, data in ipairs(list.data) do shown[data.auctionID] = Text(list.rows[i].cells.buyout) end
+suite.check("a sold stack's buyout is what the stack sold for", byID[51].buyout == 64056, byID[51].buyout)
+suite.check("a sold stack's unit is the price of one", byID[51].unit == 2669, byID[51].unit)
+suite.check("the same stack still up: buyout of the stack, unit of one",
+    byID[52].buyout == 64056 and byID[52].unit == 2669, byID[52].buyout)
+suite.check("both show the same Buyout on screen", shown[51] ~= nil and shown[51] == shown[52],
+    "sold: " .. tostring(shown[51]) .. ", up: " .. tostring(shown[52]))
+suite.check("one sold: 26s 69c", byID[53].buyout == 2669 and byID[53].unit == 2669, byID[53].buyout)
+suite.check("sold with no buyout: none shown", byID[54].buyout == nil and byID[54].unit == nil, byID[54].buyout)
+
 suite.done()
