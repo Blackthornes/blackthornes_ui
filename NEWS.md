@@ -21,6 +21,11 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.9.1
+
+Fixes and changes:
+- A sold stack on the Auctions tab shows the right Buyout. It showed a price many times too high before.
+
 ## 1.9.0
 
 - Price in Chat: When you post on the Sell tab, chat says what went up and for how much, like "Listed 5x Copper Bar at 3s 80c each."
