@@ -21,6 +21,13 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.9.2
+
+Fixes and changes:
+- On the Buy tab, hovering a green like "of the Monkey" shows its stats. The listings on the right show them too.
+- Value on the Buy and Sell tabs uses the price of that exact green. "Of the Monkey" and "of the Bear" each have their own.
+- On the Sell tab, Price Each for one of these greens starts from its own Value.
+
 ## 1.9.1
 
 Fixes and changes:
