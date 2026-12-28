@@ -480,6 +480,14 @@ function Search:FillName(row)
     return false
 end
 
+--- The link of one auction under `itemKey`, its random stats in it, or nil
+--- when the game has none to give.
+function Search:SampleLink(itemKey)
+    local link = Call("GetItemKeySampleLink", itemKey)
+    local ok, isItem = pcall(function() return link:find("item:", 1, true) ~= nil end)
+    return ok and isItem and link or nil
+end
+
 --- Reads the game's rows in `list` onto the end of `rows`.
 local function ReadInto(rows, list)
     for _, info in ipairs(type(list) == "table" and list or {}) do

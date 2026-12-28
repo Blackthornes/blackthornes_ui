@@ -211,6 +211,10 @@ function fake.Install(env)
         return { itemID = key.itemID, itemName = info.name, quality = info.quality, iconFileID = info.icon,
             isCommodity = info.commodity, isEquipment = not info.commodity, isPet = false, battlePetSpeciesID = 0 }
     end
+    -- The link of one auction of a key's, its random stats in it (seen in
+    -- the game's own code; nil when it has none): fake.samples["id:suffix"].
+    fake.samples = {}
+    AH.GetItemKeySampleLink = function(key) return fake.samples[key.itemID .. ":" .. (key.itemSuffix or 0)] end
     AH.SendSearchQuery = function(key, sorts, separate) Note("SendSearchQuery", key.itemID, Copy(sorts), separate) end
     AH.GetNumCommoditySearchResults = function(id) return #(fake.commodities[id] or {}) end
     AH.GetCommoditySearchResultInfo = function(id, i) return Copy((fake.commodities[id] or {})[i]) end

@@ -84,6 +84,23 @@ local function PercentLeave(row)
     if tip and row.valueEach then tip:Hide() end
 end
 
+-- One auction: its own card, a random suffix's stats and all. A listing
+-- with no link shows its value, as a price level does.
+local function AuctionEnter(row, data)
+    local tip = rawget(_G, "GameTooltip")
+    local link = data and data.link
+    if not (tip and link) then return PercentEnter(row) end
+    TS():LearnSuffix(link, Buying.item and Buying.item.itemKey)
+    tip:SetOwner(row, "ANCHOR_RIGHT")
+    if not Buy().ShowLink(tip, link) then return PercentEnter(row) end
+    tip:Show()
+end
+
+local function AuctionLeave(row)
+    local tip = rawget(_G, "GameTooltip")
+    if tip and tip:IsOwned(row) then tip:Hide() end
+end
+
 local Big = Glass.Big
 
 --- The game's words for how long is left, from its band (0 to 3).
@@ -460,8 +477,8 @@ function Pane:BuildItem(pane)
         },
         clip = false,
         make = MakeAuction,
-        onEnter = PercentEnter,
-        onLeave = PercentLeave,
+        onEnter = AuctionEnter,
+        onLeave = AuctionLeave,
         fill = FillAuction,
         onClick = function(row, data)
             if data.mine then return end
@@ -553,7 +570,7 @@ function Pane:UpdatePercent(list)
     local ts = TS()
     local item = Buying.item
     self.percentOn = ts ~= nil and ts:PercentOn() == true and item ~= nil
-    self.valueEach = self.percentOn and ts:AuctionValue(item.itemID) or nil
+    self.valueEach = self.percentOn and ts:AuctionValue(item.itemID, ts.KeyLink(item.itemKey)) or nil
     list:ShowColumn("pct", self.percentOn)
 end
 
@@ -639,7 +656,7 @@ end
 function Pane:DrawValue()
     local ts = TS()
     local item = Buying.item
-    local each = ts and ts:Present() and item and ts:Price(item.itemID) or nil
+    local each = ts and ts:Present() and item and ts:Price(item.itemID, item.itemKey) or nil
     self.valueRow:SetShown(each ~= nil)
     local taken = STAR_GAP + STAR
     if each then

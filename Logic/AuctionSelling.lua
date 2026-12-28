@@ -152,7 +152,7 @@ function Selling:Pick(row)
     end
     self.quantity = row.commodity and self:Available() or 1
     local ts = TS()
-    self.price = ts and ts:Present() and ts:Price(row.itemID) or nil
+    self.price = ts and ts:Present() and ts:Price(row.itemID, row.itemKey) or nil
     self.state = "waiting"
     Tell("item")
     self:AskListings()

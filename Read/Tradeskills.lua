@@ -218,9 +218,33 @@ function TS.Percent(price, value)
     return math.floor(price * 100 / value + 0.5)
 end
 
---- Tradeskills' value for one of `itemID`, in copper, or nil.
-function TS:Price(itemID)
+--- The item string that names an auction house key's random suffix ("of
+--- the Monkey") to Tradeskills, in the link's old suffix field, as its own
+--- tooltip builds it for a key. Nil for a key with no suffix.
+function TS.KeyLink(itemKey)
+    if type(itemKey) ~= "table" then return nil end
+    local itemID, suffix = tonumber(itemKey.itemID), tonumber(itemKey.itemSuffix)
+    if not (itemID and suffix) or suffix == 0 then return nil end
+    return ("item:%d:0:0:0:0:0:%d"):format(itemID, suffix)
+end
+
+--- Joins a copy's link to its key's random suffix in Tradeskills, so the
+--- copy's tooltip is priced as that suffix (Prices:LearnSuffix).
+function TS:LearnSuffix(link, itemKey)
+    if not (self:Present() and type(link) == "string" and TS.KeyLink(itemKey)) then return end
+    Read.Call(G, "Prices.LearnSuffix", link, itemKey.itemSuffix)
+end
+
+--- Tradeskills' value for one of `itemID`, in copper, or nil. With an
+--- `itemKey` that names a random suffix, that suffix's own price
+--- (Prices:GetLinkValue, the item's when the suffix has none).
+function TS:Price(itemID, itemKey)
     if type(itemID) ~= "number" then return nil end
+    local link = self:Present() and TS.KeyLink(itemKey)
+    if link then
+        local own = Read.Number((Read.Call(G, "Prices.GetLinkValue", link, "market")))
+        if own and own > 0 then return own end
+    end
     local ok, value = pcall(function()
         local api = rawget(_G, "BlackthornesTS_API")
         return type(api) == "table" and type(api.GetPrice) == "function" and api.GetPrice(itemID) or nil
