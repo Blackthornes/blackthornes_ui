@@ -130,7 +130,7 @@ function Sell:DrawBags(read)
     local hasValue = ts ~= nil and ts:Present()
     local shown = {}
     for i, row in ipairs(rows) do
-        row.value = hasValue and ts:Price(row.itemID) or nil
+        row.value = hasValue and ts:Price(row.itemID, row.itemKey) or nil
         row.order = i
         shown[i] = row
     end

@@ -169,7 +169,7 @@ end
 local function Judge(row)
     if row.judged == Buy.drawn then return end
     row.judged = Buy.drawn
-    local value = Buy.hasValue and TS():Price(row.itemID) or nil
+    local value = Buy.hasValue and TS():Price(row.itemID, row.itemKey) or nil
     row.value, row.percent = value, nil
     if value and row.price then row.percent = math.floor(row.price / value * 100 + 0.5) end
     row.favorite = Search:IsFavorite(row.itemKey)
@@ -409,15 +409,28 @@ local function ResultClick(row, data, mouse)
     Buy:Pick(data)
 end
 
+--- Puts one auction's own card on `tip`, with no vendor price, as the
+--- game's auction house does. True when it went on.
+function Buy.ShowLink(tip, link)
+    return type(tip.SetHyperlink) == "function" and pcall(tip.SetHyperlink, tip, link, nil, nil, true)
+end
+
 local function ResultEnter(row, data)
     local tip = rawget(_G, "GameTooltip")
     if type(tip) ~= "table" then return end
     tip:SetOwner(row, "ANCHOR_RIGHT")
     local key = data.itemKey
-    if type(tip.SetItemKey) == "function" then
-        pcall(tip.SetItemKey, tip, key.itemID, key.itemLevel, key.itemSuffix)
-    elseif type(tip.SetItemByID) == "function" then
-        pcall(tip.SetItemByID, tip, key.itemID)
+    -- A key stands for every auction of that name, and its own card leaves
+    -- a random suffix's stats out. The game's window shows the card of one
+    -- of those auctions instead, so ours does too.
+    local link = Search:SampleLink(key)
+    if link then TS():LearnSuffix(link, key) end
+    if not (link and Buy.ShowLink(tip, link)) then
+        if type(tip.SetItemKey) == "function" then
+            pcall(tip.SetItemKey, tip, key.itemID, key.itemLevel, key.itemSuffix)
+        elseif type(tip.SetItemByID) == "function" then
+            pcall(tip.SetItemByID, tip, key.itemID)
+        end
     end
     tip:Show()
 end
