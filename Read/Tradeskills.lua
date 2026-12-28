@@ -1734,6 +1734,21 @@ function TS:SnipeQuantity(find)
     return qty > 1 and ("x" .. qty) or ""
 end
 
+--- A find with a random suffix: its full name ("... of the Monkey"), and
+--- the link of one auction of it, stats and all. Nil for a plain item, and
+--- from an older Tradeskills, whose finds name no suffix.
+function TS:SnipeSuffixName(find)
+    if type(find) ~= "table" or not find.suffix then return nil end
+    local name = Plain("Prices.SuffixName", find.itemID, find.suffix)
+    return type(name) == "string" and name or nil
+end
+
+function TS:SnipeLink(find)
+    if type(find) ~= "table" or not find.suffix then return nil end
+    local link = Plain("Snipe.LinkOf", find)
+    return type(link) == "string" and link or nil
+end
+
 --- The find's hover line for Below Vendor and My Lists, or nil.
 function TS:SnipeHover(find)
     if type(find) ~= "table" then return nil end

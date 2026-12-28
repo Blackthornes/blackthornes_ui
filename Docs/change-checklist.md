@@ -275,10 +275,12 @@ Why: Both stood still on the bar until the next loot, an hour out of date
   (2026-12-22).
 
 ## A random suffix in an auction key
-Lines: SetItemKey|itemKey\.itemID|browseResult|minPrice|GetPrice\(|:Price\(
+Lines: SetItemKey|itemKey\.itemID|browseResult|minPrice|GetPrice\(|:Price\(|SetItemByID
 Check: "of the Monkey" is part of the key (`itemSuffix`), so a price asked by
   item ID alone is every suffix's together: ask by the suffix too. A key's
   own card (`SetItemKey`) leaves the random stats out: show the card of
-  `C_AuctionHouse.GetItemKeySampleLink(itemKey)`, as the game does.
+  `C_AuctionHouse.GetItemKeySampleLink(itemKey)`, as the game does. A Snipe
+  find names its suffix (`find.suffix`): its card is Tradeskills'
+  `Snipe.LinkOf(find)`.
 Why: Every suffix showed one mixed value, and our auction house's hovers had
   no stats (2026-12-28).
