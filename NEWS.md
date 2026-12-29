@@ -21,6 +21,11 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.9.3
+
+Fixes and changes:
+- On the Snipe tab, hovering a green like "of the Monkey" shows its stats, and its row shows the full name. This needs Tradeskills 1.89.2 or newer.
+
 ## 1.9.2
 
 Fixes and changes:
