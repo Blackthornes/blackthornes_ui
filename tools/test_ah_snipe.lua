@@ -161,6 +161,43 @@ env.RunTimers(0.2)
 suite.check("a heading sorts Snipe's list", ts.SnipeView.sortKey == "price"
     and Snipe.finds.headings.price.arrow:IsShown())
 
+-- A random suffix ("of the Monkey", 2026-12-28): the row says which, and the
+-- hover is one auction's own card, its stats in it, from Tradeskills.
+local MONKEY = "|cff1eff00|Hitem:2852::::::::18:1485:::1:12721|h[Copper Chain Pants of the Monkey]|h|r"
+local tip, drawn = _G.GameTooltip, nil
+function tip:SetHyperlink(link, _, _, hideVendor) drawn = { "link", link, hideVendor } end
+function tip:SetItemByID(id) drawn = { "id", id } end
+local function Hover(find)
+    ts.Snipe.finds = { find }
+    ts.SnipeView:Hold(false)
+    ts.SnipeView:Changed()
+    env.RunTimers(0.2)
+    drawn = nil
+    rows[1]:GetScript("OnEnter")(rows[1])
+    return drawn or {}
+end
+local find = { itemID = 2852, suffix = 14455, price = 9758, worth = 14201, qty = 1, kind = "priced" }
+ts.Prices = ts.Prices or {}
+ts.Prices.SuffixName = function(id, suffix)
+    return id == 2852 and suffix == 14455 and "Copper Chain Pants of the Monkey" or nil
+end
+ts.Snipe.LinkOf = function(asked) return asked == find and MONKEY or nil end
+local got = Hover(find)
+suite.check("a suffix's hover is one auction's own card", got[1] == "link" and got[2] == MONKEY, tostring(got[1]))
+suite.check("its row says of the Monkey", Text(rows[1].cells.name) == "Copper Chain Pants of the Monkey",
+    Text(rows[1].cells.name))
+local clicked
+_G.IsModifiedClick = function() return true end
+_G.HandleModifiedItemClick = function(link) clicked = link end
+rows[1]:GetScript("OnClick")(rows[1], "LeftButton")
+_G.IsModifiedClick, _G.HandleModifiedItemClick = nil, nil
+suite.check("a Shift-click links that copy", clicked == MONKEY, tostring(clicked))
+got = Hover({ itemID = 2589, price = 80, worth = 100, qty = 1, kind = "priced" })
+suite.check("a plain find's hover is the item's card", got[1] == "id" and got[2] == 2589)
+ts.Snipe.LinkOf = nil
+suite.check("no auction to show: the item's card", Hover(find)[1] == "id")
+ts.SnipeView:Hold(false)
+
 -- Leaving the tab: Snipe no longer readies for our list.
 Window:SelectTab("buy")
 suite.check("leaving stops readying for our list", ts.Snipe.viewShown == false and ts.Snipe.topFn == nil)

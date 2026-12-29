@@ -97,7 +97,7 @@ local function FillRow(row, find)
     local name, quality, icon = ns.ItemLook("snipe", find.itemID)
     row.icon:SetTexture(icon)
     row.iconEdge:SetQuality(quality)
-    row.cells.name:SetText(name or ts:Words("that item"))
+    row.cells.name:SetText(ts:SnipeSuffixName(find) or name or ts:Words("that item"))
     row.cells.name:SetTextColor(Theme.NameColor(quality))
 
     local CoinsIn, trim = ns.AuctionSell.CoinsIn, Snipe.trim
@@ -133,7 +133,11 @@ local function RowEnter(row, find)
     local tip = rawget(_G, "GameTooltip")
     if type(tip) ~= "table" then return end
     tip:SetOwner(row, "ANCHOR_LEFT")
-    if type(tip.SetItemByID) == "function" then pcall(tip.SetItemByID, tip, find.itemID) end
+    -- "of the Monkey": one auction's own card, as the item's has no stats.
+    local link = ts:SnipeLink(find)
+    if not (link and ns.AuctionBuy.ShowLink(tip, link)) and type(tip.SetItemByID) == "function" then
+        pcall(tip.SetItemByID, tip, find.itemID)
+    end
     local line = ts:SnipeHover(find)
     if line then tip:AddLine(line, 1, 1, 1, true) end
     if find.fromScan then tip:AddLine(ts:Words("From your last scan. Snipe checks it first."), 1, 1, 1, true) end
@@ -305,6 +309,7 @@ function Snipe:Build(page)
         onClick = function(row, find, mouse)
             if ns.CallGlobal("IsModifiedClick") then
                 local _, _, _, link = ns.ItemLook("snipe", find.itemID)
+                link = TS():SnipeLink(find) or link
                 if link then ns.CallGlobal("HandleModifiedItemClick", link) end
                 return
             end
