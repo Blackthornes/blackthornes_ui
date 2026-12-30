@@ -357,7 +357,7 @@ function Selling:Guard()
     if not (item and price) then return nil end
     local ts = TS()
     if not (ts and ts.PostGuard) then return nil end
-    return ts:PostGuard(item.itemID, price, self.priceOwn == true)
+    return ts:PostGuard(item.itemID, price, self.priceOwn == true, item.link)
 end
 
 --- Does Post ask first: a vendor pays more, or far under its usual price?
@@ -492,7 +492,7 @@ function Selling:Post()
         return false
     end
     self.armed = nil
-    local posted = { key = item.key, itemID = item.itemID, label = item.link or item.name,
+    local posted = { key = item.key, itemID = item.itemID, link = item.link, label = item.link or item.name,
         quantity = quantity, price = price, at = Now(), had = had }
     self:KeepPosted(posted)
     self.sentAt = Now()
@@ -551,7 +551,7 @@ function Selling:OnCreated()
     if posted and Now() - (posted.at or 0) < self.POSTED_WAIT then
         SayListed(posted)
         local ts = TS()
-        if ts and ts.NoteListed then ts:NoteListed(posted.itemID, posted.quantity, posted.price) end
+        if ts and ts.NoteListed then ts:NoteListed(posted.itemID, posted.quantity, posted.price, posted.link) end
     end
     local item = self.item
     if not item then return end

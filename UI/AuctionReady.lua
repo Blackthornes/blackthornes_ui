@@ -467,8 +467,7 @@ function Ready:Build(page)
     })
     sell:PlaceRailList(list)
     list:SetPicked(function(line)
-        local item = Selling().item
-        return item ~= nil and item.itemID == line.itemID
+        return TS():IsForItem(line, Selling().item)
     end)
     self.list = list
 
