@@ -21,6 +21,11 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.9.4
+
+Fixes and changes:
+- On the Sell tab, two copies of an item with different stats, like one "of Strength" and one "of the Monkey", each keep their own price and amount. This needs Tradeskills 1.90.3 or newer.
+
 ## 1.9.3
 
 Fixes and changes:

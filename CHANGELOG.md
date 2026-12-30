@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.9.4
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Fix.** On the Sell tab, two copies of an item with different stats, like one "of Strength" and one "of the Monkey", each keep their own price and amount. This needs Tradeskills 1.90.3 or newer.
+
 ## 1.9.3
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
