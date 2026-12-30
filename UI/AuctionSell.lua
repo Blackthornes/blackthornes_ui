@@ -806,14 +806,16 @@ function Sell:KeepSoon(what)
     local ts = TS()
     if not (item and ts and ts:HasSell()) then return end
     self.keep = self.keep or {}
-    self.keep[what] = item.itemID
+    self.keep[what] = item.key
     ns.Coalesce("auctionSell.keep", 0.4, function()
         local keep = Sell.keep or {}
         Sell.keep = nil
         local now = Selling.item
         if not now then return end
-        if keep.price == now.itemID then ts:KeepPrice(now.itemID, Selling.price, now.commodity) end
-        if keep.quantity == now.itemID then ts:KeepQuantity(now.itemID, Selling.quantity, Selling:Available()) end
+        if keep.price == now.key then ts:KeepPrice(now.itemID, Selling.price, now.commodity, now.link) end
+        if keep.quantity == now.key then
+            ts:KeepQuantity(now.itemID, Selling.quantity, Selling:Available(), now.link)
+        end
     end)
 end
 

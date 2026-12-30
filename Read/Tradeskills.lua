@@ -780,11 +780,24 @@ function TS:WatchSell(fn)
     return self:After("PostPanel", "Refresh", fn)
 end
 
+-- The copy a row lists, for Tradeskills' calls: its link, or false for one
+-- with no random suffix. Two suffixes of one item are two rows
+-- (2026-12-30); an older Tradeskills leaves it be and goes by the item.
+local function Copy(line) return line.link or false end
+
+--- Is this line for the item in the form, its random suffix too? An older
+--- Tradeskills has one row an item, so the item alone decides.
+function TS:IsForItem(line, item)
+    if type(line) ~= "table" or type(item) ~= "table" or line.itemID ~= item.itemID then return false end
+    if line.link == item.link then return true end
+    return Plain("Posting.RowKey", line.itemID, line.link) == Plain("Posting.RowKey", item.itemID, item.link)
+end
+
 --- What the row's listing is doing (checking, asking, listing, listed,
 --- checked, missed) or nil.
 function TS:LineState(line)
     if type(line) ~= "table" then return nil end
-    return Read.Call(G, "Posting.RowState", line.itemID)
+    return Read.Call(G, "Posting.RowState", line.itemID, Copy(line))
 end
 
 --- The row's button words, as the drawer's List button reads.
@@ -819,7 +832,7 @@ function TS:LineDetail(line)
     local text = count < most and self:Format("%d of %d @ %s", count, most, each)
         or self:Format("%d @ %s", count, each)
     if line.priceBasis == "highest" then text = self:Format("%s (the most you set)", text) end
-    local far = Read.Call(G, "Posting.FarUnderUsual", line.itemID, line.unitPrice, line.priceBasis == "chosen")
+    local far = Read.Call(G, "Posting.FarUnderUsual", line.itemID, line.unitPrice, line.priceBasis == "chosen", Copy(line))
     if far then
         return text .. "   " .. Theme.Paint("warn", Words("Far under its usual price")), "muted"
     end
@@ -859,16 +872,16 @@ end
 --- or nil. "vendor" and "far" ask before Post lists; "own" only says so, as
 --- a price typed in Tradeskills stands its market guard aside (the vendor
 --- one still holds). With its Bypass Disallowed Postings on, nothing.
-function TS:PostGuard(itemID, price, byHand)
+function TS:PostGuard(itemID, price, byHand, link)
     price = Read.Number(price)
     if not (self:Present() and type(itemID) == "number" and price and price > 0) then return nil end
     if Read.Call(G, "Posting.PostsAnyway") == true then return nil end
-    local vendor, _, kind = Read.Call(G, "Posting.GetPriceFloor", itemID, true)
+    local vendor, _, kind = Read.Call(G, "Posting.GetPriceFloor", itemID, true, link)
     vendor = Read.Number(vendor)
     if kind == "vendor" and vendor and price < vendor then return "vendor", vendor end
-    if Read.Call(G, "Posting.FarUnderUsual", itemID, price, false) ~= true then return nil end
+    if Read.Call(G, "Posting.FarUnderUsual", itemID, price, false, link) ~= true then return nil end
     if not byHand then return "far" end
-    local _, _, market = Read.Call(G, "Posting.MarketAndLowest", itemID)
+    local _, _, market = Read.Call(G, "Posting.MarketAndLowest", itemID, link)
     market = Read.Number(market)
     local under = market and market > price and math.floor((market - price) / market * 100 + 0.5) or nil
     return "own", (under and under >= 1) and under or nil
@@ -986,7 +999,7 @@ end
 --- A price the player typed in our form, kept as Tradeskills' own price for
 --- the item this visit (as its price box keeps one), so its List and List
 --- Next use it. nil goes back to Tradeskills' price.
-function TS:KeepPrice(itemID, copper, commodity)
+function TS:KeepPrice(itemID, copper, commodity, link)
     if type(itemID) ~= "number" or not self:HasSell() then return false end
     local price = Read.Number(copper)
     if price and price >= 1 then
@@ -994,21 +1007,21 @@ function TS:KeepPrice(itemID, copper, commodity)
     else
         price = nil
     end
-    Read.Call(G, "Posting.SetChosenPrice", itemID, price)
+    Read.Call(G, "Posting.SetChosenPrice", itemID, price, link)
     Read.Call(G, "PostPanel.Refresh")
     return true
 end
 
 --- How many the player typed in our form, kept the same way. All of them
 --- (`most` or more) is not kept, as Tradeskills does not keep it.
-function TS:KeepQuantity(itemID, quantity, most)
+function TS:KeepQuantity(itemID, quantity, most, link)
     if type(itemID) ~= "number" or not self:HasSell() then return false end
     quantity = Read.Number(quantity)
     if not quantity or quantity < 1 then return false end
     if Read.Number(most) and quantity >= most then
-        Read.Call(G, "Posting.ClearChosenQuantity", itemID)
+        Read.Call(G, "Posting.ClearChosenQuantity", itemID, nil, link)
     else
-        Read.Call(G, "Posting.SetChosenQuantity", itemID, math.floor(quantity))
+        Read.Call(G, "Posting.SetChosenQuantity", itemID, math.floor(quantity), link)
     end
     Read.Call(G, "PostPanel.Refresh")
     return true
@@ -1018,7 +1031,7 @@ end
 --- question, Sell Anyway tells Butler first, Shift lists it anyway.
 function TS:ListLine(line, shift)
     if type(line) ~= "table" or not self:HasSell() then return false end
-    local asking = Read.Call(G, "Posting.AskingFor", line.itemID)
+    local asking = Read.Call(G, "Posting.AskingFor", line.itemID, Copy(line))
     if asking then
         Read.Call(G, "Posting.AcceptConfirm", asking)
         return true
@@ -1030,7 +1043,7 @@ end
 
 --- Skip, beside List It while "Ask Before Listing" asks on the row.
 function TS:SkipLine(line)
-    local asking = type(line) == "table" and Read.Call(G, "Posting.AskingFor", line.itemID)
+    local asking = type(line) == "table" and Read.Call(G, "Posting.AskingFor", line.itemID, Copy(line))
     if asking then Read.Call(G, "Posting.SkipConfirm", asking) end
 end
 
@@ -1146,9 +1159,9 @@ end
 
 --- A listing of ours went up: Tradeskills' Potential Sale Total counts it,
 --- as it counts its own (SaleTotal:NoteListed).
-function TS:NoteListed(itemID, quantity, unitPrice)
+function TS:NoteListed(itemID, quantity, unitPrice, link)
     if not self:Present() then return end
-    Read.Call(G, "SaleTotal.NoteListed", itemID, quantity, unitPrice)
+    Read.Call(G, "SaleTotal.NoteListed", itemID, quantity, unitPrice, link)
 end
 
 --- Tradeskills' Potential Sale Total, worked out as its counter does
@@ -1211,7 +1224,7 @@ function TS:PostCrafted(mouse)
         return
     end
     if type(line) == "table" then
-        Read.Call(G, "Posting.Request", line.itemID, line.postQuantity, line.unitPrice)
+        Read.Call(G, "Posting.Request", line.itemID, line.postQuantity, line.unitPrice, { link = Copy(line) })
     else
         Plain("Print", Words("nothing in your bags worth listing right now"))
     end

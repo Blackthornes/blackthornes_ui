@@ -75,8 +75,13 @@ function fake.New()
 
     ts.Posting = {
         Request = function(_, ...) Note("Request", ...) end,
-        RowState = function(_, id) return fake.states[id] end,
-        AskingFor = function(_, id) return fake.asking[id] end,
+        RowState = function(_, id, link) return fake.states[link or id] or fake.states[id] end,
+        -- As Tradeskills' own: the item, and its random suffix when it has one.
+        RowKey = function(id, link)
+            local suffix = type(link) == "string" and link:match("item:%d+::::::(%d+)")
+            return suffix and (id .. ":" .. suffix) or id
+        end,
+        AskingFor = function(_, id, link) return fake.asking[link or id] or fake.asking[id] end,
         AcceptConfirm = function(_, asking) Note("AcceptConfirm", asking) end,
         SkipConfirm = function(_, asking) Note("SkipConfirm", asking) end,
         SetIgnored = function(_, id, on) fake.ignored[#fake.ignored + 1] = id Note("SetIgnored", id, on) end,
@@ -107,7 +112,7 @@ function fake.New()
             if commodity == false then return math.floor(price / 100) * 100 end
             return math.floor(price)
         end,
-        SetChosenPrice = function(_, id, price) Note("SetChosenPrice", id, price) end,
+        SetChosenPrice = function(_, id, price, link) Note("SetChosenPrice", id, price, link) end,
         SetChosenQuantity = function(_, id, n) Note("SetChosenQuantity", id, n) end,
         ClearChosenQuantity = function(_, id) Note("ClearChosenQuantity", id) end,
     }
