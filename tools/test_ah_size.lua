@@ -140,6 +140,22 @@ ns.AuctionWindow:SetSize(50)
 suite.check("the first step counts on a small screen too", Near(select(3, Spot(frame)), width / 2), Says(frame))
 env.SCREEN_W, env.SCREEN_H = wide, tall
 
+-- Straight from 100 to 50 on a 1080p screen, where the rim is as wide at
+-- both: the grain in the glass is measured again all the same.
+local across4k, down4k = env.PHYSICAL_W, env.PHYSICAL_H
+env.PHYSICAL_W, env.PHYSICAL_H = 1920, 1080
+ns = Load()
+fake.Open()
+env.RunTimers(1)
+frame = ns.AuctionWindow.frame
+local function Grain() return frame.grain._texCoord[2] end
+ns.AuctionWindow:SetSize(50)
+local straight = Grain()
+ns.AuctionWindow:SetSize(60)
+ns.AuctionWindow:SetSize(50)
+suite.check("the grain fits after a big jump", Near(straight, Grain()), straight .. " " .. Grain())
+env.PHYSICAL_W, env.PHYSICAL_H = across4k, down4k
+
 -- A number no one picked (a save changed by hand) stays in range.
 ns = Load({ auctionHouseSize = 5 })
 suite.check("never under 50%", ns.AuctionWindow:Size() == 50)

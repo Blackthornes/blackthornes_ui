@@ -117,7 +117,10 @@ Every color is a key in `UI/Theme.lua`; every piece is drawn by
 `UI/Glass.lua`; every texture is our own art written by
 `tools/make_glass_art.py`. Sizes in `UI/Theme.lua` are the mockups' 4K
 pixels turned into game units, so one number tunes them all. Edges are
-snapped to whole screen pixels (`Glass.Pixel`). No blur of the world behind
+snapped to whole screen pixels (`Glass.Pixel`). The auction house
+window can be drawn smaller (`auctionHouseSize`, 50 to 100), so any size
+taken from `Glass.Pixel`, `Glass.Px` or `Glass.Whole` is set inside
+`Glass.Fit`, which measures it again when the window's scale changes. No blur of the world behind
 a panel: the game can't draw it. No animation on rows or hovers.
 
 ## Saved data

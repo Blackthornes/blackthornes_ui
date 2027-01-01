@@ -856,14 +856,17 @@ function Glass.Panel(parent, opts)
     end
 
     Glass.Fit(frame, function()
-        local now = Glass.Px(frame, 2)
+        local now, was = Glass.Px(frame, 2), px
         px = Glass.Pixel(frame)
         topLight:SetHeight(now)
         if frame.goldTop then frame.goldTop:SetHeight(math.max(px, Z.pickedLine)) end
-        if now == rim then return end
-        rim, glassCut = now, cut - now
-        frame.dark:SetInset(rim, cut - rim / 2)
-        frame.glass:SetInset(2 * rim, glassCut)
+        if now ~= rim then
+            rim, glassCut = now, cut - now
+            frame.dark:SetInset(rim, cut - rim / 2)
+            frame.glass:SetInset(2 * rim, glassCut)
+        elseif px == was then
+            return
+        end
         Layout(frame)
     end)
 
