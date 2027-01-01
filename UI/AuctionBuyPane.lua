@@ -400,7 +400,7 @@ function Pane:BuildCommodity(pane)
     warn:SetWordWrap(true)
     warn:Hide()
     self.warn = warn
-    PlaceList(list, view, warn)
+    Glass.Fit(list, function() PlaceList(list, view, warn) end)
 end
 
 --- Tradeskills' words for a costly buy, the sums in coin colors.
@@ -520,7 +520,7 @@ function Pane:BuildItem(pane)
     self.bidRow, self.bidButton = bidRow, bid
 
     self.buyoutButton = MainButton(strip, L["Buy Now"], function() Buying:Bid("buyout") end)
-    PlaceList(list, view)
+    Glass.Fit(list, function() PlaceList(list, view) end)
 end
 
 --- How wide a button is with `words` on it.

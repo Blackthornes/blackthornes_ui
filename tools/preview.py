@@ -94,7 +94,7 @@ def ours(value):
 K = 1.0
 
 
-def icon_spec(value, px):
+def icon_spec(value, px, scale=1.0):
     """One of our inline pictures: its side and its offset right, in
     pixels. A height of 0 means as tall as the line."""
     bits = str(value).split(":")
@@ -103,14 +103,14 @@ def icon_spec(value, px):
             return float(bits[i]) if len(bits) > i and bits[i] else 0.0
         except ValueError:
             return 0.0
-    side = num(1) * K if num(1) > 0 else px
-    return side, num(3) * K
+    side = num(1) * K * scale if num(1) > 0 else px
+    return side, num(3) * K * scale
 
 
-def piece_width(kind, value, px):
+def piece_width(kind, value, px, scale=1.0):
     if kind == "icon":
         if ours(value):
-            side, shift = icon_spec(value, px)
+            side, shift = icon_spec(value, px, scale)
             return side + shift
         return px * 0.72 + px * 0.27
     width = 0.0
@@ -120,7 +120,7 @@ def piece_width(kind, value, px):
     return width
 
 
-def wrap_pieces(pieces, px, width):
+def wrap_pieces(pieces, px, width, scale=1.0):
     """Pieces cut into lines no wider than `width`, a word at a time, as the
     game wraps a font string that has a width. One line when it fits."""
     words = []          # each word: a list of pieces, then the space after it
@@ -263,6 +263,8 @@ class Preview:
                 return None
             point, rel, x, y = spec[1], spec[2], spec[3] or 0, spec[4] or 0
             rel = rel if rel is not None else o._parent
+            scale = self.env.ScaleOf(o)
+            x, y = x * scale, y * scale
             rect = self.env.Rect(rel)
             if rect is None or rect[0] is None:
                 return None
@@ -277,7 +279,7 @@ class Preview:
         thickness across, in its color."""
         o = item["o"]
         (ax, ay), (bx, by) = item["ends"]
-        half = (o._thickness or 1) * self.k / 2
+        half = (o._thickness or 1) * self.env.ScaleOf(o) * self.k / 2
         x0, x1 = int(math.floor(min(ax, bx) - half - 1)), int(math.ceil(max(ax, bx) + half + 1))
         y0, y1 = int(math.floor(min(ay, by) - half - 1)), int(math.ceil(max(ay, by) + half + 1))
         x0, y0 = max(x0, 0), max(y0, 0)
@@ -319,7 +321,7 @@ class Preview:
                 continue
             if o._kind == "EditBox":
                 ins = o._insets
-                k = self.k
+                k = self.k * self.env.ScaleOf(o)
                 if ins:
                     box = (box[0] + ins[1] * k, box[1], box[2] - ins[2] * k, box[3])
                 o._justifyH = o._justifyH or "LEFT"
@@ -416,7 +418,9 @@ class Preview:
         dst[..., :3] = part[..., :3] * a + dst[..., :3] * (1 - a)
 
     def draw_text(self, canvas, o, box, alpha, clip, pieces=None):
-        size = (o._fontSize or 12) * self.k
+        # The window's own scale (Window Size:, a small screen) shrinks its words.
+        scale = self.env.ScaleOf(o)
+        size = (o._fontSize or 12) * self.k * scale
         if pieces is None:
             text = o._text
             if not text:
@@ -427,7 +431,7 @@ class Preview:
             # Words wrap at the font string's width, as in game.
             width = o._width
             if width and width > 0 and o._wordWrap is not False:
-                lines = wrap_pieces(pieces, size, width * self.k)
+                lines = wrap_pieces(pieces, size, width * self.k * scale, scale)
                 if len(lines) > 1:
                     x0, y0, x1, y1 = box
                     step = (y1 - y0) / len(lines)
@@ -435,7 +439,7 @@ class Preview:
                         self.draw_text(canvas, o, (x0, y0 + i * step, x1, y0 + (i + 1) * step),
                                        alpha, clip, line)
                     return
-        total = sum(piece_width(kind, value, size) for kind, value, _ in pieces)
+        total = sum(piece_width(kind, value, size, scale) for kind, value, _ in pieces)
         x0, y0, x1, y1 = box
         justify = o._justifyH or "CENTER"
         if justify == "LEFT":
@@ -458,20 +462,20 @@ class Preview:
             if kind == "icon" and ours(value):
                 bits = str(value).split(":")
                 img = self.texture(bits[0])
-                side_px, shift = icon_spec(value, size)
+                side_px, shift = icon_spec(value, size, scale)
                 side = max(1, int(round(side_px)))
                 if img is not None:
                     pic = img.resize((side, side), Image.BILINEAR)
                     top = int(round(cy + (ascent + descent) / 2 - side / 2 - descent * 0.25))
                     layer.alpha_composite(pic, (int(round(cx + shift)), max(0, top)))
-                cx += piece_width(kind, value, size)
+                cx += piece_width(kind, value, size, scale)
                 continue
             if kind == "icon":
                 d = size * 0.72
                 left = cx + size * 0.08
                 top = cy + ascent - d * 0.95
                 draw.rectangle((left, top, left + d, top + d), fill=(90, 90, 90, 255))
-                cx += piece_width(kind, value, size)
+                cx += piece_width(kind, value, size, scale)
                 continue
             for ch in value:
                 f2 = cjk_font(size) if is_cjk(ch) else f
@@ -485,8 +489,8 @@ class Preview:
             sc = o._shadowColor
             scol = (int(sc[1] * 255), int(sc[2] * 255), int(sc[3] * 255)) if sc else (0, 0, 0)
             sa = float(sc[4]) if sc and sc[4] is not None else 1.0
-            dx = int(round(float(shadow[1] or 0) * self.k))
-            dy = int(round(-float(shadow[2] or 0) * self.k))
+            dx = int(round(float(shadow[1] or 0) * self.k * scale))
+            dy = int(round(-float(shadow[2] or 0) * self.k * scale))
             mask = np.asarray(layer)[..., 3].astype(np.float32) * sa
             shade = Image.new("RGBA", layer.size, scol + (0,))
             shade.putalpha(Image.fromarray(mask.astype(np.uint8)))

@@ -1,7 +1,7 @@
 -- Settings: Blackthornes UI's page in the five addons' one Settings window,
 -- or with none of them loaded its own glass window: Show the Bar, Unlock
 -- Bar and Bar Location, one switch per readout, Use the Game's Auction
--- House and Open on the Last Tab. /bui and the emblem menu open it.
+-- House, Open on the Last Tab and Window Size. /bui and the emblem menu open it.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("settings")
@@ -61,7 +61,13 @@ suite.check("the heading sits between Bar Location and the first readout switch"
     and locationRow:GetTop() > heading:GetTop() and heading:GetTop() > Settings.switches[3]:GetTop())
 suite.check("and does not lie over that switch", heading
     and heading:GetBottom() >= Settings.switches[3]:GetTop() - 0.01)
-suite.check("its own window has that one heading only", #Settings.headings == 1, #Settings.headings)
+suite.check("and the auction house rows with Auction House", #Settings.headings == 2
+    and env.Plain(Settings.headings[2]._text) == "Auction House", #Settings.headings)
+local sizeRow = Settings.steppers[1]
+suite.check("Window Size last, under the auction house switches", #Settings.steppers == 1
+    and env.Plain(sizeRow.label._text) == "Window Size:"
+    and sizeRow:GetTop() <= Settings.switches[#Settings.switches]:GetBottom() + 0.01)
+suite.check("inside the window", sizeRow:GetBottom() > frame:GetBottom())
 for _, text in ipairs(labels) do
     suite.check(text .. " ends in a colon", text:sub(-1) == ":")
 end
@@ -171,6 +177,9 @@ do
     function kit:Button(label, hover, text, onClick)
         rows[#rows + 1] = { kind = "button", label = label, hover = hover, text = text, click = onClick }
     end
+    function kit:Stepper(label, hover, opts, get, set)
+        rows[#rows + 1] = { kind = "stepper", label = label, hover = hover, opts = opts, get = get, set = set }
+    end
     entry.page("settings", kit)
     local list = {}
     for _, row in ipairs(rows) do list[#list + 1] = row.kind .. ":" .. row.label end
@@ -182,8 +191,13 @@ do
     suite.check("Bar Location's hover", rows[3].hover == "Puts the bar back where it started.")
     suite.check("a switch per readout", all:find("switch:Kills & Loot:", 1, true) ~= nil, all)
     suite.check("the auction house last, under its own heading",
-        list[#list - 2] == "section:Auction House" and list[#list - 1] == "switch:Use the Game's Auction House:"
-            and list[#list] == "switch:Open on the Last Tab:", all)
+        list[#list - 3] == "section:Auction House" and list[#list - 2] == "switch:Use the Game's Auction House:"
+            and list[#list - 1] == "switch:Open on the Last Tab:" and list[#list] == "stepper:Window Size:", all)
+    local size = rows[#rows]
+    suite.check("Window Size starts at 100%", size.get() == 100 and size.opts.format(100) == "100%")
+    size.set(70)
+    suite.check("and keeps what is picked", ns3.DB().auctionHouseSize == 70 and size.get() == 70)
+    size.set(100)
     suite.check("no See-Through row", not all:find("See", 1, true), all)
     local headingAt, firstReadout
     for i, text in ipairs(list) do

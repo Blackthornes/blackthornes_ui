@@ -540,7 +540,7 @@ function Glass.List(parent, opts)
             -- backward.
             local under = button:CreateTexture(nil, "ARTWORK")
             Glass.Fill(under, "accent")
-            under:SetHeight(Glass.Px(button, 2))
+            Glass.Fit(button, function() under:SetHeight(Glass.Px(button, 2)) end)
             under:Hide()
             button.under = under
             local arrow = button:CreateTexture(nil, "ARTWORK")

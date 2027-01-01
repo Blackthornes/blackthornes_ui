@@ -52,6 +52,7 @@ L["Pet:"] = "Питомец:"
 L["Butler:"] = "Butler:"
 L["Use the Game's Auction House:"] = "Использовать аукцион игры:"
 L["Open on the Last Tab:"] = "Открывать на последней вкладке:"
+L["Window Size:"] = "Размер окна:"
 
 -- The bar, unlocked
 L["Click to lock it in place."] = "Нажми, чтобы закрепить на месте."

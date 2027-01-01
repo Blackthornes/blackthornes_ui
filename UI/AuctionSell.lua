@@ -113,7 +113,9 @@ end
 function Sell:PlaceRailList(list)
     list:ClearAllPoints()
     list:SetPoint("TOPLEFT", self.rail, "TOPLEFT", 0, -RAIL_LIST)
-    list:SetPoint("BOTTOMRIGHT", self.rail, "BOTTOMRIGHT", 0, Sell.FOOT_LINE + Glass.Px(self.rail, 2))
+    Glass.Fit(list, function()
+        list:SetPoint("BOTTOMRIGHT", self.rail, "BOTTOMRIGHT", 0, Sell.FOOT_LINE + Glass.Px(list, 2))
+    end)
 end
 
 --- A button at the rail's foot, at its right, on the strip's middle.
@@ -301,7 +303,7 @@ local function MakeListed(row)
     local edge = row:CreateTexture(nil, "BORDER", nil, 3)
     edge:SetPoint("TOPLEFT", row, "TOPLEFT")
     edge:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT")
-    edge:SetWidth(Glass.Px(row, 4))
+    Glass.Fit(row, function() edge:SetWidth(Glass.Px(row, 4)) end)
     Glass.Vertical(edge, "goldLight", "goldDeep")
     row.glow = { wash, rest, edge }
     local function Split(self)
@@ -955,7 +957,9 @@ function Sell:Build(page)
         end,
     })
     listed:SetPoint("TOPLEFT", body, "TOPLEFT", MAIN_LEFT, -LISTED_TOP)
-    listed:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -MAIN_RIGHT, Sell.FOOT_LINE + Glass.Px(page, 2))
+    Glass.Fit(listed, function()
+        listed:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -MAIN_RIGHT, Sell.FOOT_LINE + Glass.Px(listed, 2))
+    end)
     self.listed = listed
     self.listedNote = ns.AuctionBuyPane.NewNote(listed)
 

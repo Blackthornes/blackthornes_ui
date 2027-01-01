@@ -52,6 +52,7 @@ L["Pet:"] = "Familier :"
 L["Butler:"] = "Butler :"
 L["Use the Game's Auction House:"] = "Utiliser l'hôtel des ventes du jeu :"
 L["Open on the Last Tab:"] = "Ouvrir sur le dernier onglet :"
+L["Window Size:"] = "Taille de la fenêtre :"
 
 -- The bar, unlocked
 L["Click to lock it in place."] = "Clique pour la fixer en place."

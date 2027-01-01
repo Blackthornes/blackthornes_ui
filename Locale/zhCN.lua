@@ -52,6 +52,7 @@ L["Pet:"] = "宠物："
 L["Butler:"] = "Butler："
 L["Use the Game's Auction House:"] = "使用游戏自带的拍卖行："
 L["Open on the Last Tab:"] = "打开时显示上次的标签页："
+L["Window Size:"] = "窗口大小："
 
 -- The bar, unlocked
 L["Click to lock it in place."] = "点击将其固定在原位。"

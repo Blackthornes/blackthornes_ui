@@ -13,6 +13,8 @@
 --                                  reads it)
 --   Open on the Last Tab:          db.openLastTab (false; our auction house
 --                                  keeps the tab as db.lastTab)
+--   Window Size:                   db.auctionHouseSize (100; our auction
+--                                  house, UI/AuctionWindow.lua)
 --
 -- The one window is the five's (their UI/OneSettings.lua, shared through
 -- _G.BlackthornesOneSettings). This addon joins it as an entry with one
@@ -36,6 +38,7 @@ local Theme, Glass = ns.Theme, ns.Glass
 local Z = Theme.sizes
 
 Settings.switches = {}
+Settings.steppers = {}
 
 local NAME = "BlackthornesUISettings"
 --- Its key and place in the one Settings window's left column (after the
@@ -54,7 +57,8 @@ end
 
 -- Each row: a switch; its label, how it reads the save and what a change
 -- does. A row with kind "button" is a button instead: its words (text),
--- its hover and what a click does (click).
+-- its hover and what a click does (click). One with kind "stepper" is a
+-- number with a button on each side: min, max, step, get and set.
 local function Rows()
     local rows = {
         {
@@ -103,6 +107,7 @@ local function Rows()
         label = L["Use the Game's Auction House:"],
         lineBefore = true,
         section = L["Auction House"],
+        ownHeading = true,
         get = function() return DB().useGameAH == true end,
         set = function(on)
             local AH = ns.AuctionHouse
@@ -114,6 +119,14 @@ local function Rows()
         get = function() return DB().openLastTab == true end,
         set = function(on) DB().openLastTab = on and true or false end,
     }
+    local Window = ns.AuctionWindow
+    rows[#rows + 1] = {
+        kind = "stepper",
+        label = L["Window Size:"],
+        min = Window.SIZE_MIN, max = Window.SIZE_MAX, step = Window.SIZE_STEP,
+        get = function() return Window:Size() end,
+        set = function(size) Window:SetSize(size) end,
+    }
     return rows
 end
 Settings.Rows = Rows
@@ -121,6 +134,8 @@ Settings.Rows = Rows
 --------------------------------------------------------------------------------
 -- The page in the one Settings window
 --------------------------------------------------------------------------------
+
+local function Percent(value) return tostring(value) .. "%" end
 
 --- Builds the page with the one window's own rows (`kit`, from the copy
 --- that draws it).
@@ -133,6 +148,9 @@ function Settings.BuildPage(kit)
         end
         if row.kind == "button" then
             kit:Button(row.label, row.hover, row.text, function() row.click() end)
+        elseif row.kind == "stepper" then
+            kit:Stepper(row.label, nil, { min = row.min, max = row.max, step = row.step, format = Percent },
+                row.get, row.set)
         else
             kit:Switch(row.label, nil, row.get, function(on) row.set(on and true or false) end)
         end
@@ -243,7 +261,7 @@ function Settings:Build()
             y = y + 2 * Z.menuGap
         end
         if row.section and row.ownHeading then
-            -- The heading over the readout switches, as on the one window's page.
+            -- The same headings as on the one window's page.
             local heading = Glass.Text(frame, Z.fontRow, "accent")
             heading:SetPoint("TOPLEFT", frame, "TOPLEFT", Z.windowPad, -y)
             heading:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -Z.windowPad, -y)
@@ -255,6 +273,12 @@ function Settings:Build()
         local control
         if row.kind == "button" then
             control = Settings.ButtonRow(frame, row)
+        elseif row.kind == "stepper" then
+            control = Glass.Stepper(frame, row.label, {
+                min = row.min, max = row.max, step = row.step, format = Percent, onChange = row.set,
+            })
+            self.steppers[#self.steppers + 1] = control
+            control.get = row.get
         else
             control = Glass.Switch(frame, row.label)
             self.switches[#self.switches + 1] = control
@@ -269,11 +293,15 @@ function Settings:Build()
     return frame
 end
 
---- Sets every switch from the save.
+--- Sets every switch and number from the save.
 function Settings:Sync()
     for _, switch in ipairs(self.switches) do
         local ok, on = pcall(switch.get)
         switch:SetOn(ok and on)
+    end
+    for _, stepper in ipairs(self.steppers) do
+        local ok, value = pcall(stepper.get)
+        if ok then stepper:SetValue(value) end
     end
 end
 
