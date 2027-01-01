@@ -4,6 +4,12 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 1.10.0
+
+For WoW: Forever (interface 16001). `/reload` is enough after updating.
+
+- **Window Size:** Makes the auction house window smaller, down to half its size. It is under Auction House in Settings, and starts at 100%.
+
 ## 1.9.4
 
 For WoW: Forever (interface 16001). `/reload` is enough after updating.
