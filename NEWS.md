@@ -21,6 +21,10 @@ words, the way you'd tell a friend: no hype, no questions to the reader, no
 exclamation marks outside the thanks line, no dashes as punctuation, no
 "now you can".
 
+## 1.10.0
+
+- Window Size: Makes the auction house window smaller, down to half its size. It is under Auction House in Settings, and starts at 100%.
+
 ## 1.9.4
 
 Fixes and changes:
