@@ -57,7 +57,7 @@ Graph.WIDTH, Graph.HEIGHT = S(900), S(84)   -- the line's own room (Sell's width
 local ROOM_TOP, ROOM_BOTTOM = S(12), S(10)  -- the line keeps clear of these
 local EDGE = S(2)               -- where your price runs when it is off the scale
 local LINE, UNDER = S(2.5), S(6)            -- the line, and the dark edge under it
-local DASH, DASH_STEP, DASH_THICK = S(3), S(10), S(2)
+local DASH, DASH_STEP = S(3), S(10)
 local DOT, DOT_RING = S(10), S(15)
 local HOVER_DOT = S(9)
 local PRICE_LEFT = S(8)         -- from the line's room to the prices
@@ -298,9 +298,13 @@ function Graph:Build(parent, onDrop)
     -- 7 Day, 14 Day and 30 Day, one under another.
     self.tabs = {}
     local bar = frame:CreateTexture(nil, "ARTWORK")
-    bar:SetSize(VIEW_BAR, VIEW_BAR_HEIGHT)
+    bar:SetHeight(VIEW_BAR_HEIGHT)
     Glass.Vertical(bar, "goldLight", "goldDeep")
     self.viewBar = bar
+    Glass.Fit(frame, function()
+        bar:SetWidth(Glass.Px(frame, 3))
+        for _, dash in ipairs(self.dashes) do dash:SetHeight(Glass.Px(frame, 2)) end
+    end)
     for index, days in ipairs(Graph.VIEWS) do
         local tab = CreateFrame("Button", nil, frame)
         tab:SetHeight(VIEW_STEP)
@@ -552,7 +556,7 @@ function Graph:PlaceYour()
             if not dash then
                 dash = plot:CreateTexture(nil, "ARTWORK", nil, 0)
                 Glass.Fill(dash, "priceYours")
-                dash:SetHeight(DASH_THICK)
+                dash:SetHeight(Glass.Px(plot, 2))
                 self.dashes[count] = dash
             end
             dash:ClearAllPoints()

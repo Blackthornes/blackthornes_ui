@@ -203,7 +203,9 @@ local function MakeRow(list, index)
     if list.opts.icon then
         -- A faint edge; row.iconEdge:SetQuality(q) colors it for Uncommon and up.
         local holder, icon, edge = Glass.ItemIcon(row, list.opts.iconSize or Z.icon)
-        holder:SetPoint("LEFT", row, "LEFT", list.opts.iconLeft or Z.rowPad, 0)
+        Glass.Fit(row, function()
+            holder:SetPoint("LEFT", row, "LEFT", Glass.Whole(row, list.opts.iconLeft or Z.rowPad), 0)
+        end)
         row.icon, row.iconHolder, row.iconEdge = icon, holder, edge
     end
 
@@ -540,7 +542,7 @@ function Glass.List(parent, opts)
             -- backward.
             local under = button:CreateTexture(nil, "ARTWORK")
             Glass.Fill(under, "accent")
-            under:SetHeight(Glass.Px(button, 2))
+            Glass.Fit(button, function() under:SetHeight(Glass.Px(button, 2)) end)
             under:Hide()
             button.under = under
             local arrow = button:CreateTexture(nil, "ARTWORK")

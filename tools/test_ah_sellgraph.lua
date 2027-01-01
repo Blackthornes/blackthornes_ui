@@ -230,6 +230,16 @@ _G.BlackthornesTS = ts
 Pick(2840)
 suite.check("back again with Tradeskills", Graph.frame:IsShown())
 
+-- In a window made smaller, the thin lines are still whole pixels.
+ns.AuctionWindow:SetSize(50)
+local function Whole(what, size)
+    local pixels = size / ns.Glass.Pixel(Graph.frame)
+    suite.check(what, pixels > 0.99 and math.abs(pixels - math.floor(pixels + 0.5)) < 0.01, tostring(pixels))
+end
+Whole("the dots are whole pixels at 50%", Graph.dashes[1]:GetHeight())
+Whole("and so is the picked view's bar", Graph.viewBar:GetWidth())
+ns.AuctionWindow:SetSize(100)
+
 -- A saved view that is not one of the three starts on 7 Day.
 suite.check("an odd saved view is 7 Day", Graph.ViewDays(9) == 7 and Graph.ViewDays(30) == 30)
 

@@ -78,7 +78,7 @@ local function MakeRow(row)
     -- How long a material's price holds, a thin gold line under Buy.
     local hold = buy:CreateTexture(nil, "OVERLAY")
     Glass.Fill(hold, "accentHi")
-    hold:SetHeight(S(3))
+    Glass.Fit(buy, function() hold:SetHeight(Glass.Px(buy, 3)) end)
     hold:SetPoint("BOTTOMLEFT", buy, "BOTTOMLEFT", S(6), S(4))
     hold:Hide()
     row.hold = hold
@@ -172,7 +172,7 @@ local function DressWatch(button, picked)
         Glass.Vertical(edge, "pickedEdgeTop", "pickedEdgeBottom")
         edge:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
         edge:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
-        edge:SetWidth(S(5))
+        Glass.Fit(button, function() edge:SetWidth(Glass.Px(button, 5)) end)
         button.wash, button.washEdge = wash, edge
     end
     if button.wash then

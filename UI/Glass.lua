@@ -102,6 +102,58 @@ function Glass.Px(region, n)
     return math.max(1, math.floor(S(n) / px + 0.5)) * px
 end
 
+--- `size` (in the region's own units) as whole screen pixels. `odd`: an odd
+--- number of them when true, an even number when false.
+function Glass.Whole(region, size, odd)
+    local px = Glass.Pixel(region)
+    local n = math.max(1, math.floor(size / px + 0.5))
+    if odd ~= nil and (n % 2 == 1) ~= odd then n = n + 1 end
+    return n * px
+end
+
+-- [frame] = { its one pixel when last measured, fn, fn... }
+local fitted = setmetatable({}, { __mode = "k" })
+
+--- Runs fn(frame) now, and again whenever the frame's window is drawn at
+--- another size (Glass.Refit). For every size taken from Glass.Pixel or
+--- Glass.Px: a thin line measured at full size is under one pixel in a
+--- window made smaller, and the game may leave it out.
+function Glass.Fit(frame, fn)
+    local kept = fitted[frame]
+    if not kept then
+        kept = { px = Glass.Pixel(frame) }
+        fitted[frame] = kept
+    end
+    kept[#kept + 1] = fn
+    fn(frame)
+end
+
+local function Inside(frame, window)
+    while frame do
+        if frame == window then return true end
+        frame = frame:GetParent()
+    end
+    return false
+end
+
+--- Measures the thin lines in `window` again, after its scale changed.
+function Glass.Refit(window)
+    local moved = {}
+    for frame, kept in pairs(fitted) do
+        local px = Glass.Pixel(frame)
+        if math.abs(px - kept.px) > kept.px * 0.0001 and Inside(frame, window) then
+            kept.px = px
+            moved[#moved + 1] = kept
+            kept.frame = frame
+        end
+    end
+    for _, kept in ipairs(moved) do
+        local frame = kept.frame
+        kept.frame = nil
+        for _, fn in ipairs(kept) do fn(frame) end
+    end
+end
+
 local Color = Theme.Unpack
 Glass.Color = Color
 
@@ -205,36 +257,45 @@ function Glass.Text(parent, size, colorKey, layer)
     return fs
 end
 
---- A 1 pixel line along one side of `frame`: "TOP", "BOTTOM", "LEFT" or
---- "RIGHT".
-function Glass.Line(frame, side, key, layer)
+-- A line along one side of `frame`: "TOP", "BOTTOM", "LEFT" or "RIGHT".
+-- SetEdge gives it its thickness.
+local function SideLine(frame, side, key, layer)
     local line = frame:CreateTexture(nil, layer, nil, 0)
     Glass.Fill(line, key)
-    local px = Glass.Pixel(frame)
     if side == "TOP" or side == "BOTTOM" then
         line:SetPoint(side .. "LEFT", frame, side .. "LEFT", 0, 0)
         line:SetPoint(side .. "RIGHT", frame, side .. "RIGHT", 0, 0)
-        line:SetHeight(px)
     else
         line:SetPoint("TOP" .. side, frame, "TOP" .. side, 0, 0)
         line:SetPoint("BOTTOM" .. side, frame, "BOTTOM" .. side, 0, 0)
-        line:SetWidth(px)
     end
     return line
+end
+
+local function SetEdge(lines, thick)
+    for side, line in pairs(lines) do
+        if side == "TOP" or side == "BOTTOM" then line:SetHeight(thick) else line:SetWidth(thick) end
+    end
 end
 
 local SIDES = { "TOP", "BOTTOM", "LEFT", "RIGHT" }
 
 -- The dark line round an icon's outside, `px` wide: top and bottom run
--- past the corners, the sides fill between them.
-local function OuterLines(holder, px)
-    local lines = {}
+-- past the corners, the sides fill between them. `lines` is moved when
+-- there already.
+local function OuterLines(holder, px, lines)
+    lines = lines or {}
+    local at = 0
     local function Line(a, ax, ay, b, bx, by)
-        local line = holder:CreateTexture(nil, "BACKGROUND")
+        at = at + 1
+        local line = lines[at]
+        if not line then
+            line = holder:CreateTexture(nil, "BACKGROUND")
+            line:SetColorTexture(0, 0, 0, 0.7)
+            lines[at] = line
+        end
         line:SetPoint(a[1], holder, a[2], ax, ay)
         line:SetPoint(b[1], holder, b[2], bx, by)
-        line:SetColorTexture(0, 0, 0, 0.7)
-        lines[#lines + 1] = line
     end
     Line({ "BOTTOMLEFT", "TOPLEFT" }, -px, 0, { "TOPRIGHT", "TOPRIGHT" }, px, px)
     Line({ "TOPLEFT", "BOTTOMLEFT" }, -px, 0, { "BOTTOMRIGHT", "BOTTOMRIGHT" }, px, -px)
@@ -258,10 +319,8 @@ local function SetEdgeQuality(self, quality)
     -- A row drawn again mostly holds an item of the same quality.
     if self.r == r and self.g == g and self.b == b and self.a == a and self.thick == thick then return end
     self.r, self.g, self.b, self.a, self.thick = r, g, b, a, thick
-    for side, line in pairs(self.lines) do
-        line:SetColorTexture(r, g, b, a)
-        if side == "TOP" or side == "BOTTOM" then line:SetHeight(thick) else line:SetWidth(thick) end
-    end
+    for _, line in pairs(self.lines) do line:SetColorTexture(r, g, b, a) end
+    SetEdge(self.lines, thick)
 end
 
 --- An icon's frame: a faint edge until :SetQuality(quality) is called; then
@@ -270,8 +329,13 @@ end
 function Glass.IconEdges(holder)
     local edge = { lines = {}, holder = holder, SetQuality = SetEdgeQuality }
     for _, side in ipairs(SIDES) do
-        edge.lines[side] = Glass.Line(holder, side, "iconEdge", "OVERLAY")
+        edge.lines[side] = SideLine(holder, side, "iconEdge", "OVERLAY")
     end
+    Glass.Fit(holder, function()
+        if edge.thick then edge.thick = Glass.Px(holder, 2) end
+        SetEdge(edge.lines, edge.thick or Glass.Pixel(holder))
+        if edge.outer then OuterLines(holder, Glass.Px(holder, 2), edge.outer) end
+    end)
     return edge
 end
 
@@ -279,10 +343,16 @@ end
 --- `kind`), the picture inside its edge, and the edge (Glass.IconEdges).
 function Glass.ItemIcon(parent, size, kind)
     local holder = CreateFrame(kind or "Frame", nil, parent)
-    holder:SetSize(size, size)
     local icon = holder:CreateTexture(nil, "ARTWORK")
-    icon:SetPoint("TOPLEFT", holder, "TOPLEFT", Glass.Pixel(holder), -Glass.Pixel(holder))
-    icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -Glass.Pixel(holder), Glass.Pixel(holder))
+    Glass.Fit(holder, function()
+        -- Whole pixels, or the picture and its edge round apart and a dark
+        -- gap shows between them.
+        local whole = Glass.Whole(holder, size)
+        holder:SetSize(whole, whole)
+        local px = Glass.Pixel(holder)
+        icon:SetPoint("TOPLEFT", holder, "TOPLEFT", px, -px)
+        icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -px, px)
+    end)
     icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     return holder, icon, Glass.IconEdges(holder)
 end
@@ -435,14 +505,19 @@ function Glass.Shape(frame, opts)
             tex:SetTexCoord(corner[4], corner[5], corner[6], corner[7])
         end
     end
+    local function PlaceCorners()
+        for i, corner in ipairs(SHAPE_CORNERS) do
+            shape.corners[i]:SetPoint(corner[1], frame, corner[1], corner[2] * inset, corner[3] * inset)
+        end
+    end
     for i, corner in ipairs(SHAPE_CORNERS) do
         local tex = Tex()
         tex:SetSize(math.max(cut, 0.01), math.max(cut, 0.01))
-        tex:SetPoint(corner[1], frame, corner[1], corner[2] * inset, corner[3] * inset)
         Corner(tex, corner, corner[8] and opts.squareTop)
         tex._top = corner[8]
         shape.corners[i] = tex
     end
+    PlaceCorners()
     local topStrip = Tex()
     topStrip:SetPoint("TOPLEFT", shape.corners[1], "TOPRIGHT")
     topStrip:SetPoint("BOTTOMRIGHT", shape.corners[2], "BOTTOMLEFT")
@@ -495,6 +570,13 @@ function Glass.Shape(frame, opts)
         for i = #ys, #self.segments do self.segments[i]:Hide() end
     end
 
+    --- Another inset and corner, for a rim measured again.
+    function shape:SetInset(newInset, newCut)
+        inset, self.cut = newInset, math.max(0, newCut)
+        PlaceCorners()
+        self:Fit()
+    end
+
     --- Square top corners (a pop-up level with the bar) or cut ones.
     function shape:SetSquareTop(square)
         for i, corner in ipairs(SHAPE_CORNERS) do
@@ -519,29 +601,29 @@ end
 --- frame; it is two mockup pixels of each.
 function Glass.Etch(parent, vertical)
     local etch = CreateFrame("Frame", nil, parent)
-    local half = Glass.Px(parent, 2)
     local dark = etch:CreateTexture(nil, "BORDER")
     Glass.Fill(dark, "etchDark")
     local light = etch:CreateTexture(nil, "BORDER")
     Glass.Fill(light, "etchLight")
     if vertical then
-        etch:SetWidth(2 * half)
         dark:SetPoint("TOPLEFT", etch, "TOPLEFT")
         dark:SetPoint("BOTTOMLEFT", etch, "BOTTOMLEFT")
-        dark:SetWidth(half)
         light:SetPoint("TOPRIGHT", etch, "TOPRIGHT")
         light:SetPoint("BOTTOMRIGHT", etch, "BOTTOMRIGHT")
-        light:SetWidth(half)
     else
-        etch:SetHeight(2 * half)
         dark:SetPoint("TOPLEFT", etch, "TOPLEFT")
         dark:SetPoint("TOPRIGHT", etch, "TOPRIGHT")
-        dark:SetHeight(half)
         light:SetPoint("BOTTOMLEFT", etch, "BOTTOMLEFT")
         light:SetPoint("BOTTOMRIGHT", etch, "BOTTOMRIGHT")
-        light:SetHeight(half)
     end
     etch.dark, etch.light = dark, light
+    Glass.Fit(etch, function()
+        local half = Glass.Px(etch, 2)
+        local Set = vertical and "SetWidth" or "SetHeight"
+        etch[Set](etch, 2 * half)
+        dark[Set](dark, half)
+        light[Set](light, half)
+    end)
     return etch
 end
 
@@ -723,7 +805,6 @@ function Glass.Panel(parent, opts)
     -- A bright line along the glass's top.
     local topLight = frame:CreateTexture(nil, "BACKGROUND", nil, -3)
     Glass.Fill(topLight, "topLight")
-    topLight:SetHeight(Glass.Px(frame, 2))
     frame.topLight = topLight
 
     local function Layout(self)
@@ -770,10 +851,24 @@ function Glass.Panel(parent, opts)
         local gold = frame:CreateTexture(nil, "BORDER", nil, 3)
         gold:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
         gold:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-        gold:SetHeight(math.max(px, Z.pickedLine))
         Glass.Horizontal(gold, "accentHi", "accent", 1, 0.25)
         frame.goldTop = gold
     end
+
+    Glass.Fit(frame, function()
+        local now, was = Glass.Px(frame, 2), px
+        px = Glass.Pixel(frame)
+        topLight:SetHeight(now)
+        if frame.goldTop then frame.goldTop:SetHeight(math.max(px, Z.pickedLine)) end
+        if now ~= rim then
+            rim, glassCut = now, cut - now
+            frame.dark:SetInset(rim, cut - rim / 2)
+            frame.glass:SetInset(2 * rim, glassCut)
+        elseif px == was then
+            return
+        end
+        Layout(frame)
+    end)
 
     frame.shadow = Glass.Halo(frame, "shadow", S(26), S(27), nil, nil, "shadow_cut")
     return frame
@@ -984,7 +1079,7 @@ function Glass.Button(parent, label, opts)
     button.rim, button.rims, button.faceTop, button.faceBottom = rims[1], rims, faceTop, faceBottom
     button.Snap, button.SetStyle, button.SetLabel = ButtonSnap, ButtonStyle, ButtonLabel
     button.SetWaiting, button.SetPicked = ButtonWaiting, ButtonPicked
-    button:Snap()
+    Glass.Fit(button, ButtonSnap)
 
     local text = Glass.Text(button, opts.size or Z.fontButton, "accent")
     text:SetPoint("CENTER", button, "CENTER", 0, 0)
@@ -1047,17 +1142,19 @@ local function PickedArt(row)
     Glass.Fill(shine, "rowPickedShine")
     shine:SetPoint("TOPLEFT", row, "TOPLEFT")
     shine:SetPoint("TOPRIGHT", row, "TOPRIGHT")
-    shine:SetHeight(Glass.Px(row, 2))
     local shade = row:CreateTexture(nil, "BORDER", nil, 1)
     Glass.Fill(shade, "rowPickedShade")
     shade:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT")
     shade:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT")
-    shade:SetHeight(Glass.Px(row, 2))
     local pickedEdge = row:CreateTexture(nil, "BORDER", nil, 2)
     Glass.Vertical(pickedEdge, "pickedEdgeTop", "pickedEdgeBottom")
     pickedEdge:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
     pickedEdge:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
-    pickedEdge:SetWidth(Glass.Px(row, 4))
+    Glass.Fit(row, function()
+        shine:SetHeight(Glass.Px(row, 2))
+        shade:SetHeight(Glass.Px(row, 2))
+        pickedEdge:SetWidth(Glass.Px(row, 4))
+    end)
     row.picked, row.pickedEdge = { wash, washRest, shine, shade }, pickedEdge
 end
 
@@ -1094,6 +1191,8 @@ local function RowPicked(self, on)
     if self.hovered then self:SetHover(true) end
 end
 
+local function RowLine(self) self.line:SetHeight(Glass.Px(self, 2)) end
+
 local function RowEnter(self) self:SetHover(true) end
 local function RowLeave(self) self:SetHover(false) end
 
@@ -1116,8 +1215,8 @@ function Glass.Row(parent, index, opts)
         Glass.Fill(line, "rowLine")
         line:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT")
         line:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT")
-        line:SetHeight(Glass.Px(row, 2))
         row.line = line
+        Glass.Fit(row, RowLine)
     end
 
     row.noBand = opts.noBand
@@ -1182,14 +1281,12 @@ function Glass.Input(parent, opts)
     Glass.Fill(light, "inputLight")
     light:SetPoint("BOTTOMLEFT", box, "BOTTOMLEFT")
     light:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT")
-    light:SetHeight(Glass.Px(box, 2))
 
     -- The gold line under it while typing: brightest in the middle.
     local focus = {}
     for i, half in ipairs({ "LEFT", "RIGHT" }) do
         local line = box:CreateTexture(nil, "BORDER", nil, 1)
         line:SetPoint("BOTTOM" .. half, box, "BOTTOM" .. half)
-        line:SetPoint("TOP" .. (half == "LEFT" and "RIGHT" or "LEFT"), box, "BOTTOM", 0, Glass.Px(box, 3))
         if i == 1 then
             Glass.Horizontal(line, "inputFocusEnd", "inputFocus")
         else
@@ -1199,6 +1296,11 @@ function Glass.Input(parent, opts)
         focus[i] = line
     end
     box.focusLine = focus
+    Glass.Fit(box, function()
+        light:SetHeight(Glass.Px(box, 2))
+        focus[1]:SetPoint("TOPRIGHT", box, "BOTTOM", 0, Glass.Px(box, 3))
+        focus[2]:SetPoint("TOPLEFT", box, "BOTTOM", 0, Glass.Px(box, 3))
+    end)
 
     local pad = opts.pad or Z.inputPad
     local left = pad
@@ -1233,6 +1335,15 @@ end
 -- Gems and the emblem
 --------------------------------------------------------------------------------
 
+-- Lays `tex` over the gem and `out` mockup pixels past it on every side.
+local function Around(gem, tex, out)
+    Glass.Fit(gem, function()
+        local px = Glass.Px(gem, out)
+        tex:SetPoint("TOPLEFT", gem, "TOPLEFT", -px, px)
+        tex:SetPoint("BOTTOMRIGHT", gem, "BOTTOMRIGHT", px, -px)
+    end)
+end
+
 --- How much of the close gem's width its X is drawn.
 Glass.CLOSE_MARK = 0.66
 
@@ -1254,9 +1365,7 @@ function Glass.Gem(parent, kind, onClick)
     if not close then
         -- The smoky disc a pixel wider than the gem, under all of it.
         local backing = gem:CreateTexture(nil, "BACKGROUND", nil, -1)
-        local px = Glass.Px(gem, 1)
-        backing:SetPoint("TOPLEFT", gem, "TOPLEFT", -px, px)
-        backing:SetPoint("BOTTOMRIGHT", gem, "BOTTOMRIGHT", px, -px)
+        Around(gem, backing, 1)
         Glass.Art(backing, "disc", "foldBacking")
         gem.backing = backing
     end
@@ -1273,9 +1382,7 @@ function Glass.Gem(parent, kind, onClick)
         local inner = gem:CreateTexture(nil, "BORDER")
         Glass.Art(inner, "ring", "foldEdge")
         for out, tex in pairs({ [2] = ring, [1] = inner }) do
-            local px = Glass.Px(gem, out)
-            tex:SetPoint("TOPLEFT", gem, "TOPLEFT", -px, px)
-            tex:SetPoint("BOTTOMRIGHT", gem, "BOTTOMRIGHT", px, -px)
+            Around(gem, tex, out)
         end
         gem.innerRing = inner
     end
@@ -1287,9 +1394,7 @@ function Glass.Gem(parent, kind, onClick)
     gem.shine = shine
     if close then
         local outline = gem:CreateTexture(nil, "BACKGROUND", nil, -1)
-        local out = Glass.Px(gem, 2)
-        outline:SetPoint("TOPLEFT", gem, "TOPLEFT", -out, out)
-        outline:SetPoint("BOTTOMRIGHT", gem, "BOTTOMRIGHT", out, -out)
+        Around(gem, outline, 2)
         Glass.Art(outline, "disc", "closeOutline")
         gem.outline = outline
     end
@@ -1314,9 +1419,11 @@ function Glass.Gem(parent, kind, onClick)
         mark:SetPoint("CENTER", gem, "CENTER", 0, 0)
     else
         -- Its top on a whole pixel: centred, three pixels would straddle two.
-        mark:SetSize(Z.foldDash, Glass.Px(gem, 3))
         Glass.Fill(mark, "foldMark")
-        mark:SetPoint("TOP", gem, "TOP", 0, -Glass.Px(gem, 19))
+        Glass.Fit(gem, function()
+            mark:SetSize(Z.foldDash, Glass.Px(gem, 3))
+            mark:SetPoint("TOP", gem, "TOP", 0, -Glass.Px(gem, 19))
+        end)
     end
     gem.fill, gem.light, gem.ring, gem.mark = fill, light, ring, mark
     gem:SetScript("OnEnter", function(self)
@@ -1407,13 +1514,15 @@ function Glass.Switch(parent, label, opts)
     local shade = track:CreateTexture(nil, "BACKGROUND", nil, 1)
     shade:SetPoint("TOPLEFT", groove, "TOPLEFT")
     shade:SetPoint("TOPRIGHT", groove, "TOPRIGHT")
-    shade:SetHeight(Glass.Px(track, 3))
     Glass.Vertical(shade, "grooveShade", "grooveShade", nil, 0)
     local lip = track:CreateTexture(nil, "BACKGROUND", nil, 1)
     lip:SetPoint("TOPLEFT", groove, "BOTTOMLEFT")
     lip:SetPoint("TOPRIGHT", groove, "BOTTOMRIGHT")
-    lip:SetHeight(Glass.Pixel(track))
     Glass.Fill(lip, "grooveLight")
+    Glass.Fit(track, function()
+        shade:SetHeight(Glass.Px(track, 3))
+        lip:SetHeight(Glass.Pixel(track))
+    end)
     control.groove = groove
 
     local knob = track:CreateTexture(nil, "ARTWORK")
@@ -1445,6 +1554,87 @@ function Glass.Switch(parent, label, opts)
     control:SetScript("OnLeave", function() Glass.Fill(groove, "groove") end)
     control:SetOn(false)
     return control
+end
+
+-- A minus or plus on a button, in place of its words: bars of one
+-- thickness, in the words' spot and color (the font's hyphen is a speck).
+-- The button is `size` across.
+local function BarMark(button, plus, size)
+    button.label:Hide()
+    local across = button:CreateTexture(nil, "OVERLAY")
+    across:SetPoint("CENTER", button.label, "CENTER", 0, 0)
+    local bars = { across }
+    if plus then
+        -- Up and down from the bar across, never over it: a faded button's
+        -- mark would show a brighter spot where two lie together.
+        bars[2], bars[3] = button:CreateTexture(nil, "OVERLAY"), button:CreateTexture(nil, "OVERLAY")
+        bars[2]:SetPoint("BOTTOM", across, "TOP", 0, 0)
+        bars[3]:SetPoint("TOP", across, "BOTTOM", 0, 0)
+    end
+    Glass.Fit(button, function()
+        -- The thickness, the length and the button all odd or all even in
+        -- pixels, so the bars cross in the middle of the button.
+        local thick = Glass.Px(button, 3)
+        local odd = math.floor(thick / Glass.Pixel(button) + 0.5) % 2 == 1
+        local long = Glass.Whole(button, S(15), odd)
+        local side = Glass.Whole(button, size, odd)
+        button:SetSize(side, side)
+        across:SetSize(long, thick)
+        for i = 2, #bars do bars[i]:SetSize(thick, (long - thick) / 2) end
+    end)
+    button.mark = { bars = bars }
+    function button.mark:SetVertexColor(...)
+        for _, bar in ipairs(self.bars) do bar:SetColorTexture(...) end
+    end
+    button.paint = nil
+    button:SetStyle(button.style, button.lit)
+end
+
+--- A row with its label on the left and a number on the right, a minus
+--- button and a plus button round it. opts: min, max, step, format(value),
+--- onChange(value). row:SetValue(value) sets it quietly.
+function Glass.Stepper(parent, label, opts)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetHeight(Z.switchRow)
+    local function Step(by)
+        local value = math.max(opts.min, math.min(opts.max, row.value + by))
+        if value == row.value then return end
+        row:SetValue(value)
+        opts.onChange(value)
+    end
+    local function Button(mark, by)
+        local button = Glass.Button(row, mark, { width = Z.stepButton, height = Z.stepButton,
+            onClick = function() Step(by) end })
+        BarMark(button, by > 0, Z.stepButton)
+        return button
+    end
+    local plus = Button("+", opts.step)
+    plus:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+    local well = row:CreateTexture(nil, "BACKGROUND")
+    well:SetPoint("TOPRIGHT", plus, "TOPLEFT", -Z.stepGap, 0)
+    well:SetPoint("BOTTOMRIGHT", plus, "BOTTOMLEFT", -Z.stepGap, 0)
+    Glass.Fit(row, function() well:SetWidth(Glass.Whole(row, Z.stepNumber)) end)
+    Glass.Fill(well, "input")
+    local minus = Button("-", -opts.step)
+    minus:SetPoint("RIGHT", well, "LEFT", -Z.stepGap, 0)
+    local number = Glass.Text(row, Z.fontRow, "text")
+    number:SetPoint("CENTER", well, "CENTER", 0, 0)
+    number:SetJustifyH("CENTER")
+    local text = Glass.Text(row, Z.fontRow, "label")
+    text:SetPoint("LEFT", row, "LEFT", 0, 0)
+    text:SetPoint("RIGHT", minus, "LEFT", -Z.rowPad, 0)
+    text:SetWordWrap(true)
+    text:SetText(label)
+    row.label, row.minus, row.number, row.plus = text, minus, number, plus
+
+    function row:SetValue(value)
+        self.value = value
+        number:SetText(opts.format and opts.format(value) or tostring(value))
+        minus:SetEnabled(value > opts.min)
+        plus:SetEnabled(value < opts.max)
+    end
+    row:SetValue(opts.max)
+    return row
 end
 
 --------------------------------------------------------------------------------

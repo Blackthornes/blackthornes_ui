@@ -381,6 +381,8 @@ ns.DEFAULTS = {
     -- "Open on the Last Tab:" (off to start). The tab used last is kept as
     -- lastTab, with no default. Never rename these keys.
     openLastTab = false,
+    -- Our auction house's "Window Size:", in hundredths of its whole size.
+    auctionHouseSize = 100,
     -- Where each window was dragged: [key] = { point, relativePoint, x, y }.
     windowSpots = {},
     -- Auctions sold since the player last looked, per character GUID.
@@ -475,12 +477,23 @@ end)
 -- Each window kept, with the spot it was first given.
 local keptWindows = {}
 
+-- Puts a window in its first spot. That spot is for its whole size: offsets
+-- shrink with the window, so a smaller one's are larger by as much.
+local function PlaceFirst(kept)
+    local first = kept.first
+    if not first then return end
+    local size = kept.size and kept.size() or 1
+    kept.frame:ClearAllPoints()
+    kept.frame:SetPoint(first[1], first[2], first[3], first[4] / size, first[5] / size)
+end
+
 --- Lets the player drag `frame` and keeps where it was left, as
 --- db.windowSpots[key] = { point, relativePoint, x, y } (never rename).
---- Puts it back there now when a spot is kept.
-function ns.KeepSpot(frame, key)
+--- Puts it back there now when a spot is kept. size(): the share of its
+--- whole size the player has the window at, when that can be picked.
+function ns.KeepSpot(frame, key, size)
     local first = { pcall(frame.GetPoint, frame, 1) }
-    keptWindows[key] = { frame = frame, first = first[1] and first[2] and
+    keptWindows[key] = { frame = frame, size = size, first = first[1] and first[2] and
         { first[2], first[3], first[4], first[5], first[6] } or nil }
     frame:SetMovable(true)
     frame:SetClampedToScreen(true)
@@ -502,6 +515,7 @@ function ns.KeepSpot(frame, key)
         frame:SetPoint(spot[1], rawget(_G, "UIParent"), spot[2] or spot[1], tonumber(spot[3]) or 0, tonumber(spot[4]) or 0)
         return true
     end
+    if size then PlaceFirst(keptWindows[key]) end
     return false
 end
 
@@ -512,12 +526,6 @@ function ns.ResetSpots()
     local spots = ns.DB().windowSpots
     for key in pairs(spots) do spots[key] = nil end
     for _, kept in pairs(keptWindows) do
-        local first = kept.first
-        if first then
-            pcall(function()
-                kept.frame:ClearAllPoints()
-                kept.frame:SetPoint(first[1], first[2], first[3], first[4], first[5])
-            end)
-        end
+        pcall(PlaceFirst, kept)
     end
 end

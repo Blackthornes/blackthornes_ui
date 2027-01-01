@@ -151,15 +151,21 @@ function Object:GetEffectiveAlpha()
     end
     return alpha
 end
-function Object:SetScale(value) self._scale = value end
-function Object:GetScale() return self._scale end
-function Object:GetEffectiveScale()
-    local scale, current = 1, self
+-- As in the game, a frame's scale is its parents' too, and its sizes and
+-- offsets are in its own units: GetLeft, GetWidth and the like answer in
+-- them. env.Rect answers in the screen's (UIParent's).
+function env.ScaleOf(frame)
+    local scale, current = 1, frame
     while current do
         scale = scale * (current._scale or 1)
         current = current._parent
     end
-    return scale * (env.uiScale or 1)
+    return scale
+end
+function Object:SetScale(value) self._scale = value end
+function Object:GetScale() return self._scale end
+function Object:GetEffectiveScale()
+    return env.ScaleOf(self) * (env.uiScale or 1)
 end
 
 -- OnSizeChanged runs when a frame's laid-out size moves, as the game runs it
@@ -170,6 +176,8 @@ local function SizeChanged(self)
     if not fn then return end
     local ok, left, _, w, h = pcall(env.Rect, self)
     if not ok or not left or not w or not h then return end
+    local scale = env.ScaleOf(self)
+    w, h = w / scale, h / scale
     if self._firedW == w and self._firedH == h then return end
     self._firedW, self._firedH = w, h
     fn(self, w, h)
@@ -239,25 +247,29 @@ end
 
 local resolving = {}
 
---- left, bottom, width, height of a frame, or nil when its anchors can't
---- be worked out. A frame set with _rect (a fake game frame) answers that.
+--- left, bottom, width, height of a frame on the screen, in UIParent's
+--- units, or nil when its anchors can't be worked out. A frame set with
+--- _rect (a fake game frame, in its own units) answers that.
 function env.Rect(frame)
-    if frame._rect then return unpack(frame._rect) end
+    if frame._rect then
+        local r, scale = frame._rect, env.ScaleOf(frame)
+        return r[1] * scale, r[2] * scale, r[3] * scale, r[4] * scale
+    end
     if frame == rawget(_G, "UIParent") or frame._root then
         return 0, 0, env.SCREEN_W, env.SCREEN_H
     end
     if resolving[frame] then return nil end
     resolving[frame] = true
 
-    local scale = (frame._scale or 1)
+    local scale = env.ScaleOf(frame)
     local xs, ys = {}, {}
     for _, a in pairs(frame._anchors) do
         local fh, fv = Split(a[1])
         local rh, rv = Split(a[3])
         local rl, rb, rw, rhgt = env.Rect(a[2])
         if rl then
-            local px = rl + rw * rh + a[4]
-            local py = rb + rhgt * rv + a[5]
+            local px = rl + rw * rh + a[4] * scale
+            local py = rb + rhgt * rv + a[5] * scale
             -- Every point fixes both: "LEFT" is the left edge's middle.
             xs[#xs + 1] = { fh, px }
             ys[#ys + 1] = { fv, py }
@@ -296,19 +308,24 @@ function env.Rect(frame)
     return left, bottom, width, height
 end
 
-function Object:GetRect() return env.Rect(self) end
-function Object:GetLeft() local l = env.Rect(self) return l end
-function Object:GetBottom() local _, b = env.Rect(self) return b end
+function Object:GetRect()
+    local l, b, w, h = env.Rect(self)
+    if not l then return nil end
+    local scale = env.ScaleOf(self)
+    return l / scale, b / scale, w and w / scale, h and h / scale
+end
+function Object:GetLeft() local l = self:GetRect() return l end
+function Object:GetBottom() local _, b = self:GetRect() return b end
 function Object:GetRight()
-    local l, _, w = env.Rect(self)
+    local l, _, w = self:GetRect()
     return l and l + w or nil
 end
 function Object:GetTop()
-    local _, b, _, h = env.Rect(self)
+    local _, b, _, h = self:GetRect()
     return b and b + h or nil
 end
 function Object:GetCenter()
-    local l, b, w, h = env.Rect(self)
+    local l, b, w, h = self:GetRect()
     if not l then return nil end
     return l + w / 2, b + h / 2
 end

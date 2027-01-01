@@ -17,7 +17,8 @@
 --   AuctionWindow:OnShown(key, fn) -- fn() each time the tab comes into view
 --
 -- Sizes are the mockups' 4K pixels through Theme.S. Its spot is kept as
--- db.windowSpots.auctionHouse.
+-- db.windowSpots.auctionHouse, the size picked in Settings ("Window Size:")
+-- as db.auctionHouseSize, in hundredths of the size drawn at 100.
 --------------------------------------------------------------------------------
 
 local _, ns = ...
@@ -40,6 +41,19 @@ Window.pages = {}
 Window.tabButtons = {}
 
 local function AH() return ns.AuctionHouse end
+
+-- "Window Size:", in hundredths: 100 is the whole size, never more, so
+-- every step fits the screen and changes something.
+Window.SIZE_MIN, Window.SIZE_MAX, Window.SIZE_STEP = 50, 100, 10
+
+--- The size the player picked, in hundredths.
+function Window:Size()
+    local size = tonumber(ns.DB().auctionHouseSize) or self.SIZE_MAX
+    return math.max(self.SIZE_MIN, math.min(self.SIZE_MAX, size))
+end
+
+-- The same as a share of the whole size.
+local function Size() return Window:Size() / 100 end
 
 function Window:RegisterTab(key, def)
     def.key = key
@@ -85,7 +99,6 @@ local function Tab(parent, label)
     tab.text = text
     local line = tab:CreateTexture(nil, "ARTWORK")
     Glass.Vertical(line, "tabBarTop", "tabBarBottom")
-    line:SetHeight(Z.tabLine)
     line:SetPoint("TOP", tab, "TOP", 0, -(S(6) + Z.fontTab + Z.tabLineGap))
     line:Hide()
     tab.line = line
@@ -93,7 +106,10 @@ local function Tab(parent, label)
     Glass.Fill(shade, "tabBarShade")
     shade:SetPoint("TOPLEFT", line, "BOTTOMLEFT")
     shade:SetPoint("TOPRIGHT", line, "BOTTOMRIGHT")
-    shade:SetHeight(Glass.Px(tab, 2))
+    Glass.Fit(tab, function()
+        line:SetHeight(Glass.Whole(tab, Z.tabLine))
+        shade:SetHeight(Glass.Px(tab, 2))
+    end)
     shade:Hide()
     tab.shade = shade
     function tab:Fit()
@@ -147,10 +163,11 @@ function Window:Build()
     frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", S(24), -S(72))
     frame:SetToplevel(true)
     frame:Hide()
-    ns.KeepSpot(frame, "auctionHouse")
+    ns.KeepSpot(frame, "auctionHouse", Size)
     local special = rawget(_G, "UISpecialFrames")
     if type(special) == "table" then table.insert(special, NAME) end
     self.frame = frame
+    self:FitScreen()
 
     -- Closing ours (the gem, Escape) closes the auction house.
     frame:SetScript("OnHide", function()
@@ -567,6 +584,7 @@ local FIT_MARGIN = S(48)
 
 --- Makes the window smaller when the screen is too small for it (a large
 --- UI scale): its sizes are the mockups', which fit only small UI scales.
+--- Then to the size picked in Settings, a share of that.
 function Window:FitScreen()
     local frame = self.frame
     local parent = rawget(_G, "UIParent")
@@ -576,10 +594,11 @@ function Window:FitScreen()
     local scale = 1
     if width and width > 0 then scale = math.min(scale, (width - FIT_MARGIN) / self.WIDTH) end
     if height and height > 0 then scale = math.min(scale, (height - FIT_MARGIN) / self.HEIGHT) end
-    scale = math.max(0.4, scale)
+    scale = math.max(0.4, scale) * Size()
     if math.abs((tonumber(ns.Try(frame.GetScale, frame)) or 1) - scale) > 0.001 then
         frame:SetScale(scale)
     end
+    Glass.Refit(frame)
 end
 
 -- When the height changes, the top left corner stays where it is. The game
@@ -592,6 +611,29 @@ local function PinTop(frame)
     if not (parent and left and top) then return end
     frame:ClearAllPoints()
     frame:SetPoint("TOPLEFT", parent, "BOTTOMLEFT", left, top)
+end
+
+--- "Window Size:": the size picked, kept and shown at once. The window's
+--- top left corner stays where it is on the screen.
+function Window:SetSize(size)
+    local old = Size()
+    ns.DB().auctionHouseSize = tonumber(size)
+    local by = old / Size()
+    if by == 1 then return end
+    -- A spot is in the window's own units, so its numbers change with them.
+    local spot = ns.DB().windowSpots.auctionHouse
+    local frame = self.frame
+    if frame then
+        PinTop(frame)
+        local point, parent, relativePoint, x, y = frame:GetPoint(1)
+        x, y = (x or 0) * by, (y or 0) * by
+        self:FitScreen()
+        frame:ClearAllPoints()
+        frame:SetPoint(point, parent, relativePoint, x, y)
+        if spot then ns.DB().windowSpots.auctionHouse = { point, relativePoint, x, y } end
+    elseif spot then
+        spot[3], spot[4] = (tonumber(spot[3]) or 0) * by, (tonumber(spot[4]) or 0) * by
+    end
 end
 
 --- Folds the window to its top strip, or opens it out again.
