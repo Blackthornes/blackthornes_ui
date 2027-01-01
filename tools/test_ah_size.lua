@@ -63,6 +63,21 @@ local function Lines()
     Whole("the line under a heading", heading.line, heading.line.dark:GetHeight())
 end
 Lines()
+-- An icon that is not whole pixels across rounds apart from its edge.
+local holder = Glass.ItemIcon(frame, ns.Theme.sizes.icon)
+for size = 90, 50, -10 do
+    Window:SetSize(size)
+    Whole("an item icon at " .. size .. "%", holder, holder:GetWidth())
+end
+
+-- The plus: both bars one thickness, and in the middle of the button.
+local function Pixels(region, size) return math.floor(size / Glass.Pixel(region) + 0.5) end
+local across, up, down = unpack(row.plus.mark.bars)
+local thick, long, side = Pixels(row, across:GetHeight()), Pixels(row, across:GetWidth()), Pixels(row, row.plus:GetWidth())
+suite.check("the plus is even", Near(up:GetWidth(), across:GetHeight()) and Near(up:GetHeight(), down:GetHeight())
+    and Near(up:GetHeight() * 2 + across:GetHeight(), across:GetWidth()))
+suite.check("and in the middle of its button", (long - thick) % 2 == 0 and (side - long) % 2 == 0,
+    ("%d %d %d"):format(thick, long, side))
 
 -- Set Default on Window Locations: the first spot, on the screen the same
 -- place at any size.

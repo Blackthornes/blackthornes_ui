@@ -102,6 +102,15 @@ function Glass.Px(region, n)
     return math.max(1, math.floor(S(n) / px + 0.5)) * px
 end
 
+--- `size` (in the region's own units) as whole screen pixels. `odd`: an odd
+--- number of them when true, an even number when false.
+function Glass.Whole(region, size, odd)
+    local px = Glass.Pixel(region)
+    local n = math.max(1, math.floor(size / px + 0.5))
+    if odd ~= nil and (n % 2 == 1) ~= odd then n = n + 1 end
+    return n * px
+end
+
 -- [frame] = { its one pixel when last measured, fn, fn... }
 local fitted = setmetatable({}, { __mode = "k" })
 
@@ -334,9 +343,12 @@ end
 --- `kind`), the picture inside its edge, and the edge (Glass.IconEdges).
 function Glass.ItemIcon(parent, size, kind)
     local holder = CreateFrame(kind or "Frame", nil, parent)
-    holder:SetSize(size, size)
     local icon = holder:CreateTexture(nil, "ARTWORK")
     Glass.Fit(holder, function()
+        -- Whole pixels, or the picture and its edge round apart and a dark
+        -- gap shows between them.
+        local whole = Glass.Whole(holder, size)
+        holder:SetSize(whole, whole)
         local px = Glass.Pixel(holder)
         icon:SetPoint("TOPLEFT", holder, "TOPLEFT", px, -px)
         icon:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -px, px)
@@ -1543,7 +1555,8 @@ end
 
 -- A minus or plus on a button, in place of its words: bars of one
 -- thickness, in the words' spot and color (the font's hyphen is a speck).
-local function BarMark(button, plus)
+-- The button is `size` across.
+local function BarMark(button, plus, size)
     button.label:Hide()
     local across = button:CreateTexture(nil, "OVERLAY")
     across:SetPoint("CENTER", button.label, "CENTER", 0, 0)
@@ -1556,14 +1569,15 @@ local function BarMark(button, plus)
         bars[3]:SetPoint("TOP", across, "BOTTOM", 0, 0)
     end
     Glass.Fit(button, function()
-        -- The thickness and length both odd or both even in pixels, so the
-        -- bars cross in the middle.
-        local px = Glass.Pixel(button)
-        local thick = math.floor(Glass.Px(button, 3) / px + 0.5)
-        local long = math.floor(Glass.Px(button, 15) / px + 0.5)
-        if (long - thick) % 2 == 1 then long = long + 1 end
-        across:SetSize(long * px, thick * px)
-        for i = 2, #bars do bars[i]:SetSize(thick * px, (long - thick) / 2 * px) end
+        -- The thickness, the length and the button all odd or all even in
+        -- pixels, so the bars cross in the middle of the button.
+        local thick = Glass.Px(button, 3)
+        local odd = math.floor(thick / Glass.Pixel(button) + 0.5) % 2 == 1
+        local long = Glass.Whole(button, S(15), odd)
+        local side = Glass.Whole(button, size, odd)
+        button:SetSize(side, side)
+        across:SetSize(long, thick)
+        for i = 2, #bars do bars[i]:SetSize(thick, (long - thick) / 2) end
     end)
     button.mark = { bars = bars }
     function button.mark:SetVertexColor(...)
@@ -1588,14 +1602,15 @@ function Glass.Stepper(parent, label, opts)
     local function Button(mark, by)
         local button = Glass.Button(row, mark, { width = Z.stepButton, height = Z.stepButton,
             onClick = function() Step(by) end })
-        BarMark(button, by > 0)
+        BarMark(button, by > 0, Z.stepButton)
         return button
     end
     local plus = Button("+", opts.step)
     plus:SetPoint("RIGHT", row, "RIGHT", 0, 0)
     local well = row:CreateTexture(nil, "BACKGROUND")
-    well:SetSize(Z.stepNumber, Z.stepButton)
-    well:SetPoint("RIGHT", plus, "LEFT", -Z.stepGap, 0)
+    well:SetPoint("TOPRIGHT", plus, "TOPLEFT", -Z.stepGap, 0)
+    well:SetPoint("BOTTOMRIGHT", plus, "BOTTOMLEFT", -Z.stepGap, 0)
+    Glass.Fit(row, function() well:SetWidth(Glass.Whole(row, Z.stepNumber)) end)
     Glass.Fill(well, "input")
     local minus = Button("-", -opts.step)
     minus:SetPoint("RIGHT", well, "LEFT", -Z.stepGap, 0)

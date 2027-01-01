@@ -48,6 +48,12 @@ STRATA = ["BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN",
 LAYERS = ["BACKGROUND", "BORDER", "ARTWORK", "OVERLAY", "HIGHLIGHT"]
 
 
+def whole(v):
+    """The nearest whole pixel. A half always goes up: Python's own round()
+    sends 8.5 down and 9.5 up, which drew an icon apart from its edge."""
+    return math.floor(v + 0.5 + 1e-6)
+
+
 @lru_cache(maxsize=None)
 def font(px):
     path = next(p for p in FONT_FILES if os.path.isfile(p))
@@ -328,8 +334,8 @@ class Preview:
             self.draw_text(canvas, o, box, item["alpha"], item["clip"])
 
     def draw_texture(self, canvas, o, box, alpha, clip):
-        x0, y0 = int(round(box[0])), int(round(box[1]))
-        x1, y1 = int(round(box[2])), int(round(box[3]))
+        x0, y0 = whole(box[0]), whole(box[1])
+        x1, y1 = whole(box[2]), whole(box[3])
         if x1 <= x0:
             x1 = x0 + 1 if box[2] - box[0] > 0.3 else x0
         if y1 <= y0:
@@ -406,8 +412,8 @@ class Preview:
         cx0, cy0, cx1, cy1 = 0, 0, canvas.shape[1], canvas.shape[0]
         if clip:
             c = self.px_rect(clip)
-            cx0, cy0 = max(cx0, int(round(c[0]))), max(cy0, int(round(c[1])))
-            cx1, cy1 = min(cx1, int(round(c[2]))), min(cy1, int(round(c[3])))
+            cx0, cy0 = max(cx0, whole(c[0])), max(cy0, whole(c[1]))
+            cx1, cy1 = min(cx1, whole(c[2])), min(cy1, whole(c[3]))
         ax0, ay0 = max(x0, cx0), max(y0, cy0)
         ax1, ay1 = min(x0 + w, cx1), min(y0 + h, cy1)
         if ax1 <= ax0 or ay1 <= ay0:

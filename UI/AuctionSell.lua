@@ -161,7 +161,7 @@ end
 
 local function MakeBag(row)
     local holder, icon, edge = Glass.ItemIcon(row, Z.icon)
-    holder:SetPoint("LEFT", row, "LEFT", S(17), 0)
+    Glass.Fit(row, function() holder:SetPoint("LEFT", row, "LEFT", Glass.Whole(row, S(17)), 0) end)
     row.icon, row.edge = icon, edge
     local name = Glass.Text(row, Z.fontRow, "text")
     name:SetPoint("TOPLEFT", row, "TOPLEFT", BAG_TEXT, -BAG_TOP)
